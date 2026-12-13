@@ -1,0 +1,12 @@
+{
+"title":"Kora | Pocket sampler","logline":"Four taps on glass become a pocket groove.",
+"format":{"aspect":"16:9","fps":30},"music":{"src":"assets/mix.wav","bpm":120,"downbeat":0},"theme":"litt-light","register":"energetic",
+"scenes":[
+{"id":"hook","duration":2,"intent":"A question pulses through the grille.","text":{"title":"Hear that?"},"beats":[{"id":"ask","at":0.08}]},
+{"id":"meet","duration":3,"intent":"Reveal the whole instrument.","text":{"title":"Kora","sub":"Pocket sampler"},"beats":[{"id":"in","at":0.1},{"id":"land","at":1}]},
+{"id":"take","duration":3,"intent":"Watch the sample fill the screen.","text":{"title":"Record."},"beats":[{"id":"roll","at":0.5}]},
+{"id":"cut","duration":2,"intent":"Slice the four transients apart.","text":{"title":"Slice."},"beats":[{"id":"slice","at":0.5}]},
+{"id":"play","duration":4,"intent":"Trigger slices with tactile pads in time with the music.","text":{"title":"Play."},"beats":[{"id":"hit","at":0.5},{"id":"fill","at":3}]},
+{"id":"finish","duration":3.5,"intent":"Reveal three industrial finishes side by side.","text":{},"beats":[{"id":"fan","at":0.5},{"id":"settle","at":2}]},
+{"id":"sign","duration":3.5,"intent":"Leave the instrument and its promise with the listener.","text":{"title":"Kora","sub":"Make a beat anywhere."},"beats":[{"id":"sign","at":0.1}]}
+]}
