@@ -304,7 +304,7 @@
           "id": "sheet",
           "role": "ui",
           "anchor": "A3:C6",
-          "note": "<Card> (flat) 893×600: header 'sheet.png' / 'launch · 31.6s' (mono 26, the grey) over a 3×3 grid of 16:9 thumbnails, 267×150, 14px gaps."
+          "note": "<Card> (flat) 893×600: header 'sheet.png' / 'launch · 32.5s' (mono 26, the grey) over a 3×3 grid of 16:9 thumbnails, 267×150, 14px gaps."
         },
         {
           "id": "frames",
@@ -328,7 +328,7 @@
           "id": "term",
           "role": "ui",
           "anchor": "D3:F6",
-          "note": "<Window title=\"zsh\"> 803×600. Body stacks `cmd`, `scan`, the `report` box, `done`."
+          "note": "<Window title=\"Demo fixes · gate 904eb3ea2255\"> 803×600. Body stacks `cmd`, `scan`, the `report` box, `done`."
         },
         {
           "id": "cmd",
@@ -340,7 +340,7 @@
           "id": "scan",
           "role": "ui",
           "anchor": "D3",
-          "note": "<Terminal> '◆ 948 frames · 7 scenes' in the grey."
+          "note": "<Terminal> '◆ 975 frames · 7 scenes' in the grey."
         },
         {
           "id": "findings",
@@ -418,7 +418,7 @@
           "id": "chart",
           "role": "ui",
           "anchor": "D2:F5",
-          "note": "<Window title=\"ct motion · launch.mp4\"> 1024×600 on the right, vertically centred with the lockup. Body: the energy plot on top, the verdict row underneath."
+          "note": "<Window title=\"ct motion · 904eb3ea2255\"> 1024×600 on the right, vertically centred with the lockup. Body: the energy plot on top, the verdict row underneath."
         },
         {
           "id": "plot",
@@ -436,7 +436,7 @@
           "id": "eased",
           "role": "ui",
           "anchor": "D5",
-          "note": "<Tag tone=\"success\">100% eased</Tag>: status as a coloured word."
+          "note": "<Tag tone=\"success\">86% active</Tag>: status as a coloured word."
         },
         {
           "id": "dead",
@@ -481,7 +481,7 @@
         {
           "id": "b3",
           "at": 3.0,
-          "note": "verdict: 'Ships', best of 3"
+          "note": "verdict: 'Ships', saved review"
         }
       ],
       "text": {
@@ -518,13 +518,13 @@
           "id": "axes",
           "role": "ui",
           "anchor": "A2:C4",
-          "note": "5 rows ax0…ax4: label (small, the grey) 'Intent' 'Composition' 'Typography' 'Temporal' 'Craft'; <Meter ct=bar0…bar4 width=552> filled with fg, 0.92/0.88/0.96/0.90/0.94; mono counters v0…v4 → 4.6 / 4.4 / 4.8 / 4.5 / 4.7."
+          "note": "5 rows ax0…ax4: label (small, the grey) 'Intent' 'Composition' 'Typography' 'Temporal' 'Craft'; <Meter ct=bar0…bar4 width=552> filled with fg, 0.8/0.8/1/0.8/0.8; mono counters v0…v4 → 4 / 4 / 5 / 4 / 4."
         },
         {
           "id": "mean",
           "role": "stat",
           "anchor": "A5",
-          "note": "<Stat value={4.6} decimals={1} label=\"v3 · mean score\" unit=\"/ 5\">, title size: label above value, tabular."
+          "note": "<Stat value={4.2} decimals={1} label=\"v18 · mean score\" unit=\"/ 5\">, title size: label above value, tabular."
         },
         {
           "id": "ships",
@@ -542,7 +542,7 @@
           "id": "best",
           "role": "caption",
           "anchor": "B5",
-          "note": "<Caption> 'best of 3 versions', just before the tag."
+          "note": "<Caption> 'Saved review', just before the tag."
         }
       ],
       "motion": "Solid canvas. In: a match from measure's chart window (match v2): the card starts where the window was, at the window's speed (≈ 940 px/s, left), and decelerates on one curve to the safe left edge, 468px along — the chart becomes the score card on its way across. The card makes no entrance of its own; its meters and counters wait for it to land. b1: label slides in, headline masks up, sub rises — in the right column the window left. b2: meter fills scaleX 0 → 1 and the five counters run together (slow, inOut, list 40ms); the mean counts over linger. b3: `ships` `settle` — the scene's one moment — and `best` fades in. `ships-word` steps out at the instant tier as the portal starts. ≈ 1.2s of settled hold before the portal. Camera 1 → 1.03, landing as the portal starts (the portal is the scene's move). Out: a portal through the 'Ships' tag — the card and the copy fly past the camera, the tag fills the frame and opens onto the end card, so the field's colour arrives through the verdict instead of on a full-frame cut.",

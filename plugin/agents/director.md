@@ -14,7 +14,9 @@ and a brief (in `projects/<slug>/brief.md` or in your prompt).
 Select two contrasting profiles with `npx ct direction`. Write a provisional direction.json
 using the continuity guide. Identify the pilot scene, exact interaction, two framing and motion
 alternatives, and decision criteria for the orchestrator. Cite sources for claims and mark demo
-data and pending items. Give the hook, visible action and payoff a beat each.
+data and pending items. For product videos, give the builder stable element IDs for the
+wordmark, CTA, product states and claims. Map them to approved materials in assets/product.json
+as described in the continuity guide. Require a `ct proof` pass before sign-off. Give the hook, visible action and payoff a beat each.
 
 Deliverables, in `projects/<slug>/`:
 1. `brief.md` — complete it. If something essential is missing (audience, the one

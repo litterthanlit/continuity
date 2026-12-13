@@ -2,20 +2,11 @@ import { scene, El, Card, Meter, Counter, Stat, Tag, Caption } from "continuity"
 import { Chapter, SPLIT } from "../lib/chapter.js";
 import { SCENES } from "../lib/film.js";
 
-// 04 · Critique — the five-axis scorecard of this film's third iteration, beside the
-// lockup. litt: a flat card, meters filled with fg (no hue: the axes are not
-// categories that recur elsewhere), mono tabular scores, the mean as a Stat (label
-// above value), the verdict as a status word.
+import review from "../assets/scores.json" with { type: "json" };
 
-// UI data: the scorecard is imagery, not copy.
-const AXES = [
-  { label: "Intent", bar: 0.92, score: 4.6 },
-  { label: "Composition", bar: 0.88, score: 4.4 },
-  { label: "Typography", bar: 0.96, score: 4.8 },
-  { label: "Temporal", bar: 0.9, score: 4.5 },
-  { label: "Craft", bar: 0.94, score: 4.7 },
-];
-const MEAN = 4.6;
+// Saved critique of cut ac4d11c301f9. The bars, counters and mean share one source.
+const AXES = Object.entries(review.axes).map(([label, score]) => ({ label, score, bar: score / 5 }));
+const MEAN = AXES.reduce((sum, a) => sum + a.score, 0) / AXES.length;
 const CARD_H = 600;
 // 1024 − 2×48 padding − 224 label − 72 score − 2×40 gaps
 const BAR_W = SPLIT.width - 96 - 224 - 72 - 80;
@@ -43,9 +34,9 @@ export default scene({
         </El>
         <div class="my-[40px] h-[2px] bg-line" />
         <div class="flex items-end justify-between">
-          <Stat ct="mean" value={MEAN} decimals={1} label="v3 · mean score" unit="/ 5" />
+          <Stat ct="mean" value={MEAN} decimals={1} label={`v${review.iteration} · mean score`} unit="/ 5" />
           <div class="flex items-center gap-[16px]">
-            <Caption ct="best">best of 3 versions</Caption>
+            <Caption ct="best">Saved review</Caption>
             <Tag ct="ships" tone="success" class="w-[100px] justify-center">
               <El as="span" ct="ships-word">
                 Ships

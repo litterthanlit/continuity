@@ -5,6 +5,30 @@
   "action": "Follow one detected collision into a close-up and watch it resolve.",
   "payoff": "Return to the wider frame as the gate turns green.",
   "claims": [
-    {"text":"4.6/5 score and energy curve","kind":"illustrative"}
-  ]
+    {
+      "kind": "verified",
+      "text": "86% active",
+      "source": "measure.eased"
+    },
+    {
+      "kind": "verified",
+      "text": "0 dead zones",
+      "source": "measure.dead"
+    },
+    {
+      "kind": "verified",
+      "text": "0 jolts",
+      "source": "measure.jolts"
+    },
+    {
+      "kind": "verified",
+      "text": "4.2",
+      "source": "critic.mean"
+    },
+    {
+      "kind": "illustrative",
+      "text": "The two red findings and animated repair illustrate the workflow."
+    }
+  ],
+  "productSha256": "810fc2201a9b02f07b7e2769b074a48809a115f1e0312b285323ae1ee36f1cf9"
 }

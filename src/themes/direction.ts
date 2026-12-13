@@ -22,6 +22,7 @@ export const directionSchema = z.object({
   hook: line,
   action: line,
   payoff: line,
+  productSha256: z.string().regex(/^[a-f0-9]{64}$/).optional(),
   claims: z.array(z.object({
     text: line,
     kind: z.enum(["illustrative", "verified", "pending"]),

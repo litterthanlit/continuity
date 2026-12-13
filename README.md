@@ -27,7 +27,7 @@ No GSAP, no network at render time, byte-identical frames across worker counts.
 
 | | |
 |---|---|
-| ![example-launch contact sheet](projects/example-launch/.continuity/sheet.png) | **example-launch** — 32.5s 16:9 launch film for Continuity itself, in litt: left-aligned statements ranked by ink, the product's own artifacts as video-scale UI, one expressive moment per scene, carries, a match cut and a portal into the one centred end card. Gate 0/0/0. |
+| ![example-launch contact sheet](docs/example-launch.png) | **example-launch** — 32.5s 16:9 launch film (975 frames at 30 fps) for Continuity itself, in litt: left-aligned statements ranked by ink, the product's own artifacts as video-scale UI, one expressive moment per scene, carries, a match cut and a portal into the one centred end card. The chart and scorecard use saved data from earlier cuts. |
 | ![example-type contact sheet](projects/example-type/.continuity/sheet.png) | **example-type** — 14.3s 9:16 kinetic type in litt: one left edge for every line, emphasis by ink, hard cuts and one dip. Gate 0/0/0. |
 
 ## Install
@@ -94,7 +94,7 @@ npx ct check example-launch
 npx ct review example-launch
 ```
 
-The example’s checked-in sheets and report document an earlier cut. The two pilots compare a close-up of the repair with the full interface. The review command
+The two pilots compare a close-up of the repair with the full interface. The review command
 makes a draft when needed, extracts numbered frames around cuts and motion alerts, measures
 audio, and builds a local player with mobile and frame-step controls. Add `--at 15.9,16.7,17.1` to see adjacent frames at specific times. Follow the
 [agent guide](plugin/skills/continuity/SKILL.md#choose-a-direction-before-building-the-full-cut)
@@ -107,6 +107,31 @@ playback. Use `muted` for silent playback or `sampled` for frame inspection alon
 scores. It accepts a documented warning rationale via `--justify`. Playback is self-reported.
 Sampled review alone cannot approve release. Nothing is published. `ct report` summarizes
 the current iteration, keeping earlier winners separate.
+
+### Product and brand evidence
+
+Run `npx ct proof example-launch` (or MCP `product_proof`) to see the compiled text,
+element IDs and sources. Add `--json` for the inventory and blocking findings.
+The [launch manifest](projects/example-launch/assets/product.json) ties the check and
+motion curve to [draft 904eb3ea2255](projects/example-launch/assets/motion.json).
+The 4.2 score comes from [review ac4d11c301f9](https://github.com/litterthanlit/continuity/blob/f82d3c32d7842789b17d2ef9d352dc1e1bdeea1e/projects/example-launch/.continuity/report.md).
+The two animated repair findings are illustrative. After a clean `ct check example-launch`, run `pnpm exec tsx scripts/launch-sheet.ts` to refresh the README format facts and sheet from the same cut.
+
+1. From approved materials, write `projects/<slug>/assets/product.json`. Set `origin`,
+   `brand` (name, theme, type and optional color tokens), and `bindings`. Bind the wordmark
+   as `brand`, the CTA as `cta`, and product states, facts or explicit demos as `ui`,
+   `claim` or `illustrative`. Each entry needs an element ID, exact text and a source.
+   Pin reference files with optional `assets` entries containing project-relative
+   `file` paths under `assets/` and their SHA-256 digests.
+2. Run `ct proof <slug>`. Review the manifest against the originals before copying the
+   reported SHA-256 into `direction.json` as `productSha256`. For verified direction claims,
+   use the binding's element ID as `source` and match its text. A trusted CI runner can
+   also set `CT_PRODUCT_SHA256` independently to catch edits to both files.
+3. Recheck after edits. Drafts get warnings. Pending claims, changed evidence and missing
+   bindings block release even with `--justify`. The scan checks counter endpoints, retyped
+   phrases and common claim patterns such as percentages, prices and multipliers.
+   It checks consistency with supplied evidence. Reviewers still need to authenticate sources,
+   catch omitted facts and inspect images, canvas, embedded video and audio.
 
 ### Independent audiovisual critique
 
@@ -285,7 +310,7 @@ resources, and `make-video` / `review` are prompts.
 | Setup | `doctor` · `init_repo` · `list_projects` · `new_project` |
 | Project files (sandboxed to a project's sources; writes return lint findings) | `list_project_files` · `read_project_file` · `write_project_file` |
 | Gate | `lint` · `check` · `timeline` |
-| Eyes (images) | `direction` · `video_review` · `av_critic` · `stills` · `contact_sheet` · `motion_strip` · `motion_analysis` |
+| Eyes (images) | `direction` · `product_proof` · `video_review` · `av_critic` · `stills` · `contact_sheet` · `motion_strip` · `motion_analysis` |
 | Ship | `mix` · `render` · `release` · `report` |
 | Bookkeeping | `status` · `score` · `compare` · `verdict` · `restore` |
 | Reference | `catalog` |
@@ -299,7 +324,7 @@ Claude Code users don't need this: the plugin drives `npx ct` directly.
 ## CLI
 
 `npx ct <command>` — `init · new · build · lint · check · timeline · stills · sheet ·
-strip · direction · mix · review · critic · release · render · motion · status · score · compare · verdict · restore · report ·
+strip · direction · proof · mix · review · critic · release · render · motion · status · score · compare · verdict · restore · report ·
 docs · licenses · gate-status · doctor · mcp`. `npx ct <command> --help` for options.
 
 ## Design system: litt
