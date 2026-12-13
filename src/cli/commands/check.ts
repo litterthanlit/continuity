@@ -15,7 +15,7 @@ export const check: Command = {
   usage:
     "ct check <project> [--scene <id>] [--deep] [--json] [--snapshots]\n" +
     "  --scene  isolated check of one scene (parallel builders); not the project gate\n" +
-    "  --deep   also verify generated motion assertions in HyperFrames (slow; run before delivery)",
+    "  --deep   inspect text every frame and verify generated motion assertions (slow; run before delivery)",
   async run(a) {
     const slug = requireSlug(a);
     const json = flagBool(a, "json");
@@ -25,7 +25,7 @@ export const check: Command = {
     const all: Finding[] = [...findings];
     if (build.ok) {
       if (!json) step("browser audit (HyperFrames check + Continuity probe)…");
-      const [hf, probe] = await Promise.all([hfCheck(build, { snapshots: flagBool(a, "snapshots"), scene, deep: flagBool(a, "deep") }), probeProject(build, { scene })]);
+      const [hf, probe] = await Promise.all([hfCheck(build, { snapshots: flagBool(a, "snapshots"), scene, deep: flagBool(a, "deep") }), probeProject(build, { scene, deep: flagBool(a, "deep") })]);
       all.push(...hf.findings, ...probe);
     }
     // Scene mode builds the other scenes as placeholders: only this scene's findings count,

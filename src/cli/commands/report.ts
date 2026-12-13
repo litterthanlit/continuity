@@ -60,13 +60,16 @@ export const reportCmd: Command = {
       }
       if (it.release && evidence && it.release.digest === evidence.digest && it.release.editorial === editorialHash(slug)) lines.push(`- Released: ${it.release.at} · ${it.release.justification ?? "no exceptions"}`);
       else lines.push("- Release pending");
-      if (it.gate?.deep) lines.push(readFindings(dir, "findings.json").some(f => f.rule === "motion-assertions") ? "- Deep check · no applicable fade assertions" : "- Deep check requested");
+      const checks = readFindings(dir, "findings.json");
+      const coverage = checks.find(f => f.rule === "frame-coverage");
+      if (coverage) lines.push("- " + coverage.message);
+      if (it.gate?.deep) lines.push(checks.some(f => f.rule === "motion-assertions") ? "- Deep check · no applicable fade assertions" : "- Deep check requested");
       if (it.gate) lines.push(`- Gate: ${it.gate.ok ? "✅ pass" : "❌ fail"} — ${it.gate.errors} errors, ${it.gate.warnings} warnings`);
       if (it.scores) lines.push(`- Critique: ${AXES.map((k) => `${k} ${it.scores![k]}`).join(" · ")} (mean ${it.scores.mean})`);
       if (it.render) lines.push(`- Render: \`${it.render.file}\`${it.render.draft ? " (draft)" : ""}`);
       if (it.note) lines.push(`- Note: ${it.note}`);
       lines.push("");
-      const findings = [...readFindings(dir, "findings.json"), ...readFindings(dir, "render-findings.json")].filter((f) => f.severity !== "info");
+      const findings = [...checks, ...readFindings(dir, "render-findings.json")].filter((f) => f.severity !== "info");
       const c = countBySeverity(findings);
       if (findings.length) {
         lines.push(`### Known issues (${c.errors} errors, ${c.warnings} warnings)`, "");

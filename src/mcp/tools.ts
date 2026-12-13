@@ -218,7 +218,7 @@ export function registerTools(server: McpServer, ws: Workspace) {
     {
       title: "Check (THE gate)",
       description:
-        "Lint + browser audits: layout overflow/overlap/occlusion, contrast, safe areas, type size, clipping, collisions in motion. The full run records the result on the current iteration. scene=<id> checks one scene in isolation (faster; not the project gate). deep=true also verifies the generated motion assertions (slow; once before the final render).",
+        "Lint + browser audits: layout overflow/overlap/occlusion, contrast, safe areas, type size, clipping, collisions in motion. The full run records the result on the current iteration. scene=<id> checks one scene in isolation (faster; not the project gate). deep=true also checks text on every frame and verifies generated motion assertions (slow; once before the final render).",
       inputSchema: z.object({ slug, scene: sceneId.optional(), deep: z.boolean().optional() }),
     },
     async ({ slug, scene, deep }, ctx) =>
