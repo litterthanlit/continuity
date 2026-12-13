@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { proof } from "./commands/proof.js";
 import { critic } from "./commands/critic.js";
 import { mix } from "./commands/mix.js";
 import { release } from "./commands/release.js";
@@ -34,6 +35,7 @@ const COMMANDS: Command[] = [
   mix,
   review,
   critic,
+  proof,
   release,
   build,
   lint,

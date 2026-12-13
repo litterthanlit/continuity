@@ -83,16 +83,23 @@ register explicitly. Follow the brand and brief. Existing theme.ts overrides a b
   "action": "Follow one detected collision into a close-up and watch it resolve.",
   "payoff": "Pull back as the gate turns green.",
   "claims": [
-    { "text": "Demo score 4.6", "kind": "illustrative" },
-    { "text": "Supports MP4", "kind": "verified", "source": "Approved export specification" }
+    { "text": "Illustrative repair sequence", "kind": "illustrative" },
+    { "text": "4.2", "kind": "verified", "source": "critic.mean" }
   ]
 }
 ```
 
-Record every factual claim with its source. Use `pending` for unverified claims and
-`illustrative` only for clearly identified demo content. The release checker blocks declared
-pending claims. It cannot detect omissions or verify the source for you. Reviewers should
-compare copy, UI states, numbers and CTA against the approved brief and original materials.
+For product work, use the approved brief to write `assets/product.json` with `origin`,
+`brand` (name, theme, type, colors) and `bindings`. Bind each wordmark, CTA, UI state and
+factual number by full element ID, including counter endpoints and each retyped phrase.
+For example, use `{"element":"critic.mean","kind":"claim","text":"4.2","source":"Saved review ac4d11c301f9"}`.
+Use kinds `brand`, `cta`, `ui`, `claim` or `illustrative`. A verified direction claim's
+`source` is this element ID. Mark unverified claims `pending` and label demos clearly.
+
+Run `npx ct proof <slug>` or MCP `product_proof`. Compare the inventory and source files
+against approved originals before recording the manifest digest as `productSha256` in
+direction.json. Never silently repin changed evidence. Pending claims and proof failures
+block release. Check for omissions and review graphics and audio manually.
 
 Have one builder implement the key interaction in a pilot scene first. Both view and motion
 receive `ctx.direction` with these fields and the profile guidance. Use explicit alternatives

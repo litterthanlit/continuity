@@ -1,8 +1,9 @@
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { sourceHash } from "../../build/hash.js";
-import { projectDir, WORK_ROOT } from "../../paths.js";
-import { directionSchema } from "../../themes/direction.js";
+import { WORK_ROOT } from "../../paths.js";
+import { buildProject } from "../../build/build.js";
+import { productProof } from "../lib/proof.js";
 import { flagStr, requireSlug } from "../lib/args.js";
 import type { Command } from "../lib/command.js";
 import { probe } from "../lib/ffmpeg.js";
@@ -50,11 +51,10 @@ export const release: Command = {
       }
     }
     if (!existsSync(join(dir, "motion.json"))) issues.push("Missing motion analysis");
-    const treatment = join(projectDir(slug), "direction.json");
-    if (existsSync(treatment)) {
-      const d = directionSchema.parse(JSON.parse(readFileSync(treatment, "utf8")));
-      for (const claim of d.claims) if (claim.kind === "pending") issues.push("Unverified claim: " + claim.text);
-    }
+    const build = await buildProject(slug, { write: false });
+    if (!build.ok || build.hash !== it.hash) issues.push("Cannot verify current product copy");
+    else for (const f of productProof(build).issues) issues.push(f.rule + " · " + f.message);
+    if (sourceHash(slug).combined !== it.hash) issues.push("Sources changed during release");
     for (const name of ["findings.json", "render-findings.json", "qc-final-mp4.json"]) {
       if (!existsSync(join(dir, name))) issues.push("Missing " + name);
       for (const f of readFindings(dir, name)) {

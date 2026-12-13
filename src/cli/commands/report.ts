@@ -11,6 +11,7 @@ import { log, ok } from "../lib/log.js";
 import { iterationDir, readFindings, readState } from "../lib/store.js";
 import { fmtTime } from "../lib/times.js";
 import { emitResult } from "../lib/result.js";
+import { productProof } from "../lib/proof.js";
 import { AXES } from "./iterate.js";
 
 export const reportCmd: Command = {
@@ -37,6 +38,14 @@ export const reportCmd: Command = {
       const d = directionSchema.parse(JSON.parse(readFileSync(treatment, "utf8")));
       lines.push(`**Direction** · ${d.profile} · ${d.reason}`, "", `${d.hook} → ${d.action} → ${d.payoff}`, "");
       for (const c of d.claims) lines.push(`- ${c.kind} · ${c.text}${c.source ? " · " + c.source : ""}`);
+      lines.push("");
+    }
+    const proof = productProof(b);
+    if (proof.sha256 || proof.issues.length) {
+      lines.push("## Product evidence", "");
+      if (proof.sha256) lines.push(proof.origin ?? "Unresolved source", "", "SHA-256 `" + proof.sha256 + "`", "");
+      for (const f of proof.issues) lines.push("- **Blocked** " + f.rule + " · " + f.message);
+      for (const item of proof.inventory) lines.push("- " + [item.element, item.kind ?? "unmapped", item.text, item.source].filter(Boolean).join(" · "));
       lines.push("");
     }
     if (b.timeline && sb) {
@@ -66,7 +75,7 @@ export const reportCmd: Command = {
           }
         }
       }
-      if (it.release && evidence && it.release.digest === evidence.digest && it.release.editorial === editorialHash(slug)) lines.push(`- Released: ${it.release.at} · ${it.release.justification ?? "no exceptions"}`);
+      if (!proof.issues.length && it.release && evidence && it.release.digest === evidence.digest && it.release.editorial === editorialHash(slug)) lines.push(`- Released: ${it.release.at} · ${it.release.justification ?? "no exceptions"}`);
       else lines.push("- Release pending");
       const checks = readFindings(dir, "findings.json");
       const coverage = checks.find(f => f.rule === "frame-coverage");

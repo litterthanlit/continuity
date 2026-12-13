@@ -57,6 +57,8 @@ export interface BuildResult {
   typeKit?: TypeKit;
   timeline?: Timeline;
   elements: ElementInfo[];
+  /** Static text outside any named element, including unlabelled UI. */
+  unboundCopy?: { scene: string; text: string }[];
   partsEstimate: PartCounts;
   /** Scenes whose stage paints a moving gradient field: the contrast audit samples them through time. */
   fields: string[];
@@ -469,6 +471,20 @@ export async function buildProject(
   const roleOf = new Map<string, string>();
   for (const s of sb.scenes) for (const e of s.elements) if (e.role) roleOf.set(`${s.id}.${e.id}`, e.role);
 
+  // Walk actual text nodes. Subtracting descendant strings loses duplicate
+  // words and can fabricate a claim when an animated element is nested.
+  function ownedCopy(node: Element): string {
+    return Array.from(node.childNodes, child => {
+      if (child.nodeType === 3) return child.textContent;
+      if (child.nodeType !== 1) return "";
+      const el = child as Element;
+      if (el.matches("script,style")) return "";
+      const id = el.getAttribute("data-ct");
+      if (id && !RESERVED.has(id.slice(id.indexOf(".") + 1))) return " ";
+      return ownedCopy(el);
+    }).join("");
+  }
+
   const elements: ElementInfo[] = [];
   const seen = new Map<string, number>();
   const fontTargets = new Set(timeline.scenes.flatMap((sc) => Object.keys(sc.bases ?? {})));
@@ -487,14 +503,12 @@ export async function buildProject(
       const pid = p.getAttribute?.("data-ct");
       if (pid) ancestors.push(pid);
     }
-    let own = el.textContent ?? "";
-    for (const child of el.querySelectorAll("[data-ct]") as unknown as HTMLElement[]) own = own.replace(child.textContent ?? "", " ");
     elements.push({
       id,
       scene,
       tag: el.tagName.toLowerCase(),
       text: collapse(el.textContent ?? ""),
-      ownText: collapse(own),
+      ownText: collapse(ownedCopy(el)),
       role: roleOf.get(id),
       decor: el.hasAttribute("data-layout-ignore") || Boolean(el.closest("[data-layout-ignore]")),
       ancestors,
@@ -566,9 +580,12 @@ export async function buildProject(
     }
   }
 
+  const unboundCopy: { scene: string; text: string }[] = [];
   // Every visible character must be drawable by a vendored font (determinism).
   for (const sec of document.querySelectorAll("[data-ct-scene]") as unknown as HTMLElement[]) {
     const sceneId = sec.getAttribute("data-ct-scene")!;
+    const text = collapse(ownedCopy(sec));
+    if (text) unboundCopy.push({ scene: sceneId, text });
     const missing = missingGlyphs(sec.textContent ?? "", buildFamilies([sceneKit.get(sceneId) ?? kit]));
     if (missing.length) {
       findings.push({
@@ -584,7 +601,7 @@ export async function buildProject(
 
   const body = document.querySelector("#root")!.outerHTML;
   const ok = !findings.some((f) => f.severity === "error");
-  const result: BuildResult = { ok, slug, dir, storyboard: sb, music, theme, typeKit: kit, timeline, elements, partsEstimate, fields, findings, hash };
+  const result: BuildResult = { ok, slug, dir, storyboard: sb, music, theme, typeKit: kit, timeline, elements, unboundCopy, partsEstimate, fields, findings, hash };
   if (!write) return result;
 
   // ---- Emit the HyperFrames project.

@@ -1,3 +1,4 @@
+import saved from "../assets/motion.json" with { type: "json" };
 import type { ComponentChildren } from "preact";
 import { scene, El, Card, Window, Terminal, Tag } from "continuity";
 import { Chapter, STACKED, leaveLeft } from "../lib/chapter.js";
@@ -267,7 +268,7 @@ export default scene({
         </Card>
 
         {/* The gate */}
-        <Window ct="term" title="zsh" width={TERM_W} height={H}>
+        <Window ct="term" title="Demo fixes · gate 904eb3ea2255" width={TERM_W} height={H}>
           <div class="flex flex-col px-[40px] py-[36px]">
             {/* The kit Terminal's styling, with the prompt outside the typed span so it is
                 already waiting when the command types on. */}
@@ -309,7 +310,7 @@ export default scene({
                 ))}
               </El>
             </El>
-            <Terminal ct="done" class="mt-[32px]" lines={["✔ 0 errors · 0 warnings"]} />
+            <Terminal ct="done" class="mt-[32px]" lines={[`✔ ${saved.errors} errors · ${saved.warnings} warnings`]} />
           </div>
         </Window>
       </div>

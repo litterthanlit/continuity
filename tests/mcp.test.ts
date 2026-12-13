@@ -52,7 +52,7 @@ describe("MCP server (stdio)", () => {
   it("lists the studio's tools with input schemas", async () => {
     const { tools } = await client.listTools();
     const names = tools.map((t) => t.name);
-    for (const n of ["doctor", "init_repo", "new_project", "write_project_file", "lint", "check", "stills", "contact_sheet", "render", "direction", "mix", "video_review", "av_critic", "release", "score", "compare", "verdict", "restore", "catalog"]) {
+    for (const n of ["doctor", "init_repo", "new_project", "write_project_file", "lint", "check", "stills", "contact_sheet", "render", "direction", "mix", "video_review", "av_critic", "product_proof", "release", "score", "compare", "verdict", "restore", "catalog"]) {
       expect(names).toContain(n);
     }
     expect(tools.find((t) => t.name === "check")?.inputSchema.properties).toHaveProperty("deep");
@@ -63,6 +63,7 @@ describe("MCP server (stdio)", () => {
     expect(init.isError).toBeFalsy();
     const created = await call("new_project", { slug: "demo", aspect: "9:16" });
     expect(created.isError).toBeFalsy();
+    expect((await call("product_proof", { slug: "demo" })).structuredContent).toMatchObject({ ok: true });
     const lint = await call("lint", { slug: "demo", fast: true });
     expect(lint.isError).toBeFalsy();
     expect(lint.structuredContent).toMatchObject({ ok: true, errors: 0 });

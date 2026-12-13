@@ -1,0 +1,113 @@
+{
+  "origin": "Continuity launch • archived gate, motion analysis and critique",
+  "brand": {
+    "name": "Continuity",
+    "theme": "litt-dark",
+    "type": "litt",
+    "colors": {
+      "accent": "#2d57e5"
+    }
+  },
+  "bindings": [
+    {
+      "element": "end.wordmark",
+      "kind": "brand",
+      "text": "Continuity",
+      "source": "README.md"
+    },
+    {
+      "element": "end.cta",
+      "kind": "cta",
+      "text": "Open source",
+      "source": "Apache-2.0 LICENSE"
+    },
+    {
+      "element": "check.done-l0",
+      "kind": "ui",
+      "text": "✔ 0 errors · 0 warnings",
+      "source": "Draft 904eb3ea2255 · assets/motion.json"
+    },
+    {
+      "element": "measure.eased",
+      "kind": "claim",
+      "text": "86% active",
+      "source": "Draft 904eb3ea2255 · assets/motion.json"
+    },
+    {
+      "element": "measure.dead",
+      "kind": "claim",
+      "text": "0 dead zones",
+      "source": "Draft 904eb3ea2255 · assets/motion.json"
+    },
+    {
+      "element": "measure.jolts",
+      "kind": "claim",
+      "text": "0 jolts",
+      "source": "Draft 904eb3ea2255 · assets/motion.json"
+    },
+    {
+      "element": "critic.mean",
+      "kind": "claim",
+      "text": "4.2",
+      "source": "Saved review ac4d11c301f9 · assets/scores.json"
+    },
+    {
+      "element": "critic.v0",
+      "kind": "ui",
+      "text": "4.0",
+      "source": "Saved review ac4d11c301f9 · assets/scores.json"
+    },
+    {
+      "element": "critic.v1",
+      "kind": "ui",
+      "text": "4.0",
+      "source": "Saved review ac4d11c301f9 · assets/scores.json"
+    },
+    {
+      "element": "critic.v2",
+      "kind": "ui",
+      "text": "5.0",
+      "source": "Saved review ac4d11c301f9 · assets/scores.json"
+    },
+    {
+      "element": "critic.v3",
+      "kind": "ui",
+      "text": "4.0",
+      "source": "Saved review ac4d11c301f9 · assets/scores.json"
+    },
+    {
+      "element": "critic.v4",
+      "kind": "ui",
+      "text": "4.0",
+      "source": "Saved review ac4d11c301f9 · assets/scores.json"
+    },
+    {
+      "element": "check.title0",
+      "kind": "illustrative",
+      "text": "overlap · headline × cta",
+      "source": "Storyboard · simulated repair at f5"
+    },
+    {
+      "element": "check.title1",
+      "kind": "illustrative",
+      "text": "contrast 3.1:1 · caption",
+      "source": "Storyboard · simulated repair at f5"
+    },
+    {
+      "element": "check.scan-l0",
+      "kind": "ui",
+      "text": "◆ 975 frames · 7 scenes",
+      "source": "storyboard.json · 32.5 seconds at 30 fps"
+    }
+  ],
+  "assets": [
+    {
+      "file": "assets/scores.json",
+      "sha256": "2a145fd31054beb65c8540dc4b2c791c204e5dee533ff7a64281e93394f7ac53"
+    },
+    {
+      "file": "assets/motion.json",
+      "sha256": "889207e868ebacd265171f8798480b1bd168a71f6be9ef275face038525a8829"
+    }
+  ]
+}

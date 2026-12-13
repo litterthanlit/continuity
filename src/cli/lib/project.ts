@@ -1,5 +1,6 @@
 import { buildProject, type BuildResult } from "../../build/build.js";
 import { lintSources } from "../../lint/source.js";
+import { productProof } from "./proof.js";
 import { emitResult } from "./result.js";
 import { lintTimeline } from "../../lint/timeline.js";
 import { buildDir, projectDir, rel } from "../../paths.js";
@@ -49,6 +50,8 @@ export async function buildAndLint(slug: string, opts: { hf?: boolean; scene?: s
   const build = await buildFor(slug, opts.scene);
   let findings = [...build.findings];
   if (build.timeline) findings.push(...lintTimeline(build));
+  // Keep drafts inspectable. Proof failures are non-waivable at release.
+  if (build.ok) findings.push(...productProof(build, projectDir(slug), opts.scene).issues.map(f => ({ ...f, severity: "warning" as const })));
   findings.push(...lintSources(projectDir(slug)));
   if (build.ok && opts.hf !== false) findings.push(...(await hfLint(build.dir)));
   // Scene mode: other scenes are placeholders, so only this scene's findings mean anything.

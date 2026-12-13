@@ -1,38 +1,15 @@
 import { scene, El, Window, Tag } from "continuity";
 import { Chapter, INTO_CUT, SPLIT, leaveLeft } from "../lib/chapter.js";
-import { FILM_S, STARTS } from "../lib/film.js";
+import { STARTS } from "../lib/film.js";
 
-// 03 · Measure — the motion-energy curve of THIS film wipes on under a playhead,
-// then three verdicts. Peaks sit just after each cut (pushes, entrances),
-// shoulders on mid-scene beats, valleys on holds; never flat. litt: the line is
-// fg (data in its own ink, no area, no gradient); the playhead is the timeline's
-// caret, in the focus colour; the verdicts are status words.
+import saved from "../assets/motion.json" with { type: "json" };
 
-const FILM = FILM_S;
-
-/**
- * Energy shape per scene: [offset s, 0..1]. A positive offset is from the scene's start;
- * a negative one is seconds before the next cut (the hold before it).
- */
-const SHAPE: Record<string, [number, number][]> = {
-  hook: [[0, 0.1], [0.7, 0.62] /* words rise */, [1.3, 0.55] /* line 2 */, [-0.4, 0.15] /* hold → cut */],
-  studio: [[0.5, 0.8] /* the statement */, [1.9, 0.55] /* rail + stations */, [-0.5, 0.2]],
-  plan: [[0.6, 0.84] /* push + headline */, [1.6, 0.5] /* lanes + keyframes */, [-0.6, 0.18]],
-  check: [[0.6, 0.84] /* sheet + frames */, [2.6, 0.42] /* findings, hold the red */, [4.9, 0.92] /* the fix: the punch */, [-0.4, 0.2]],
-  measure: [[0.6, 0.82] /* push + headline */, [2.5, 0.48] /* verdicts */, [-0.7, 0.18]],
-  critic: [[0.6, 0.8] /* scorecard */, [1.3, 0.55] /* meters fill */, [2.9, 0.46] /* verdict */, [-0.4, 0.16] /* hold → dip */],
-  end: [[0.6, 0.76] /* wordmark */, [1.7, 0.44] /* button */, [3.0, 0.15] /* held end card */],
-};
-
-/** Motion energy over the film: [seconds, 0..1], strictly increasing in time. */
-const ENERGY: [number, number][] = STARTS.flatMap(([id, start], i) => {
-  const next = i + 1 < STARTS.length ? STARTS[i + 1][1] : FILM;
-  return (SHAPE[id] ?? []).map(([o, v]): [number, number] => [o < 0 ? next + o : start + o, v]);
-});
-ENERGY.push([FILM, 0.12]);
-for (let i = 1; i < ENERGY.length; i++) {
-  if (!(ENERGY[i][0] > ENERGY[i - 1][0])) throw new Error(`measure: energy keyframes out of order at ${ENERGY[i][0]}s`);
-}
+// Peak frame differences per quarter second, from the archived draft.
+// Square-root scale keeps quieter moves readable beside hard cuts.
+const FILM = saved.duration;
+const peak = Math.max(...saved.peakChanges);
+const ENERGY: [number, number][] = saved.peakChanges.map((v, i) => [i * saved.binSeconds, Math.sqrt(v / peak)]);
+ENERGY.push([FILM, ENERGY[ENERGY.length - 1][1]]);
 
 /**
  * Into the match: the window slides this far left on t² over the last 0.5s (≈ 944 px/s on the
@@ -86,7 +63,7 @@ const LINE = smooth(ENERGY.map(([t, v]) => [px(t), py(v)]));
 export default scene({
   view: ({ text, id }) => (
     <Chapter label={text.label} headline={text.headline} sub={text.sub} height={WIN_H}>
-      <Window ct="chart" title="ct motion · launch.mp4" width={WIN_W} height={WIN_H}>
+      <Window ct="chart" title="ct motion · 904eb3ea2255" width={WIN_W} height={WIN_H}>
         <div class="flex h-full flex-col">
           {/* plot region */}
           <div class="relative flex-1" style={{ paddingTop: `${CHART_TOP}px`, paddingLeft: `${PAD_X}px`, paddingRight: `${PAD_X}px` }}>
@@ -134,13 +111,13 @@ export default scene({
           {/* verdict row: status as words */}
           <div class="flex h-[96px] shrink-0 items-center gap-[16px] border-t-2 border-line" style={{ paddingLeft: `${PAD_X}px`, paddingRight: `${PAD_X}px` }}>
             <Tag ct="eased" tone="success">
-              100% eased
+              {saved.activePercent}% active
             </Tag>
             <Tag ct="dead" tone="success">
-              0 dead zones
+              {saved.deadZones} dead zones
             </Tag>
             <Tag ct="jolts" tone="success">
-              0 jolts
+              {saved.jolts} jolts
             </Tag>
           </div>
         </div>

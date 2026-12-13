@@ -371,6 +371,15 @@ export function registerTools(server: McpServer, ws: Workspace) {
     async ({ slug, rounds }, ctx) => ct(ws, ctx, ["critic", slug, ...flag("rounds", rounds)], { key: slug }),
   );
   server.registerTool(
+    "product_proof",
+    {
+      title: "Check brand and claim evidence",
+      description: "Compare compiled text, counters, typed phrases, brand tokens and asset hashes with the pinned product source. Unresolved issues block release.",
+      inputSchema: z.object({ slug }),
+    },
+    async ({ slug }, ctx) => ct(ws, ctx, ["proof", slug], { key: slug }),
+  );
+  server.registerTool(
     "release",
     {
       title: "Verify local release",

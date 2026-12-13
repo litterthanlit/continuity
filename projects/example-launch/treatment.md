@@ -4,17 +4,17 @@
 every station the agent *sees* something: a plan, a frame, a curve, a score. "Agents can't see"
 becomes "agents check everything" by the end.
 
-## Narrative arc (16:9 · 32.9s · 7 scenes)
+## Narrative arc (16:9 · 32.5s · 7 scenes)
 
 | | Scene | Time | Idea |
 |---|---|---|---|
 | Hook | `hook` | 0–3.6 | *Agents can write motion. They just can't **see** it.* Each line takes the ink, then everything but "see" steps back to the grey. |
 | Turn | `studio` | 3.6–8.0 | *Continuity. Give agents a studio. And **eyes**.* Onto the moving cobalt field; "eyes." lands on its own beat. A hairline pipeline draws: Plan · Check · Measure · Critique · Ship. |
 | Payoff 1 | `plan` | 7.1–12.1 | *Plan before pixels.* The storyboard of this very film, with beat lanes. |
-| Payoff 2 | `check` | 12.1–19.1 | *Eyes on every frame.* Contact sheet + `ct check`. A collision is caught ("error") and fixed ("fixed"). **The punch.** |
-| Payoff 3 | `measure` | 19.1–24.1 | *Motion, measured. Not vibes.* The motion-energy curve draws under a playhead. |
-| Payoff 4 | `critic` | 24.1–29.2 | *Every cut, scored.* Five meters fill and count; the verdict reads "Ships". |
-| CTA | `end` | 28.7–32.9 | **Continuity** · Motion design, as code. · [Open source] |
+| Payoff 2 | `check` | 12.1–19.1 | *Eyes on every frame.* Contact sheet + `ct check`. A simulated collision is caught ("error") and fixed ("fixed"). **The punch.** |
+| Payoff 3 | `measure` | 19.1–23.7 | *Motion, measured. Not vibes.* The motion-energy curve draws under a playhead. |
+| Payoff 4 | `critic` | 23.7–29.1 | *Every cut, scored.* Five meters fill and count; the verdict reads "Ships". |
+| CTA | `end` | 28.3–32.5 | **Continuity** · Motion design, as code. · [Open source] |
 
 The turn introduces the pipeline as a map. Each chapter scene is one stop on it, and its
 label (`01 · Plan` … `04 · Critique`) repeats the word of the matching station, so a muted
@@ -43,7 +43,7 @@ viewer always knows where they are. "Ship" is the end card.
   "eyes." answers by timing: it lands on its own beat.
 - **Colour.** Two inks. The accent appears as the turn's field, the caret, the focus ring on
   "Plan", the playhead, and the one primary button on the end card. Status is a word in a tag
-  (error / fixed / Ships / 100% eased) in danger or success; the only coloured mark is the danger
+  (error / fixed / Ships / 86% active) in danger or success; the only coloured mark is the danger
   ring on the defect frame. No data hue: nothing here is a recurring category.
 - **UI.** Kit components (`Window`, `Card`, `Tag`, `Terminal`, `Meter`, `Stat`, `Button`,
   `Path`), video-scale, with 5 rows or fewer per surface. Cards are flat (raised hairline +

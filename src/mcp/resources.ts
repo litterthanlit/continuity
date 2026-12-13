@@ -19,7 +19,7 @@ export const GUIDE_DIR = join(PKG_ROOT, "plugin", "skills");
 /** The guides speak `npx ct …`; over MCP the same operations are tools. */
 export const CLI_TO_TOOLS = `> **Using this guide over MCP:** where it says \`npx ct <command>\`, call the matching tool —
 > new → \`new_project\` · lint → \`lint\` · check → \`check\` · timeline → \`timeline\` · stills → \`stills\` ·
-> direction → \`direction\` · review → \`video_review\` · mix → \`mix\` · release → \`release\` ·
+> proof → \`product_proof\` · direction → \`direction\` · review → \`video_review\` · mix → \`mix\` · release → \`release\` ·
 > sheet → \`contact_sheet\` · strip → \`motion_strip\` · motion → \`motion_analysis\` · render → \`render\` ·
 > status → \`status\` · score → \`score\` · compare → \`compare\` · verdict → \`verdict\` · restore → \`restore\` ·
 > report → \`report\` · docs → \`catalog\` · doctor → \`doctor\` · init → \`init_repo\`.
