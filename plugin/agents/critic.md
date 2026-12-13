@@ -14,6 +14,7 @@ Procedure:
 2. `npx ct check <slug>` if the current iteration has no gate result. Any error
    → report "BLOCKED BY GATE" with the errors and stop scoring.
 3. Run `npx ct review <slug>` first. Read every encoded sheet and motion chart.
+   Run `npx ct critic <slug>` for local, digest-bound evidence and read critic.json. Compare the sound and picture peaks to the intended cues. Keep your creative judgment independent. Never upload media without explicit authorization.
    Play at 1× with audio, then muted at mobile width when available. Inspect close-up
    frames at joins. Cite timestamps, any masked copy and the legibility of the result.
    Use full only for both passes, muted for muted playback, sampled for images only.

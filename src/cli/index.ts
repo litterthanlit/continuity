@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { critic } from "./commands/critic.js";
 import { mix } from "./commands/mix.js";
 import { release } from "./commands/release.js";
 import { review } from "./commands/review.js";
@@ -32,6 +33,7 @@ const COMMANDS: Command[] = [
   direction,
   mix,
   review,
+  critic,
   release,
   build,
   lint,

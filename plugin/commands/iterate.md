@@ -18,6 +18,9 @@ latest critique in `npx ct status <slug>` / the critic.)
    subagents in parallel.
 3. `npx ct check <slug>` → 0 errors.
 4. Look: `npx ct review <slug>`, `npx ct sheet <slug>` and `npx ct stills <slug>`; read them.
+   For an isolated automatic trial on a deep-checked draft, use `npx ct critic <slug> --rounds 1`.
+   Inspect the winning project and original together. Keep the original on ties. The trial has
+   its own slug and iteration history. Recheck any edits brought back to the original.
 5. Spawn the `critic` to score the new iteration.
 6. `npx ct compare <slug> <best> <new>`; read both packs (A|B and B|A);
    `npx ct verdict <slug> <best> <new> --winner <n> --reason "…"`.

@@ -108,6 +108,47 @@ scores. It accepts a documented warning rationale via `--justify`. Playback is s
 Sampled review alone cannot approve release. Nothing is published. `ct report` summarizes
 the current iteration, keeping earlier winners separate.
 
+### Independent audiovisual critique
+
+After `ct review`, run `ct critic <slug>`. The local pass decodes the current MP4, measures
+programme loudness and true peak, and compares the loudest 50 ms audio window in each
+shot with its largest change in picture. Those moments need not coincide. Use them as
+inspection points. It collects timing and legibility warnings from the check and render.
+Local measurements cannot establish what a viewer understood.
+
+For an optional creative review, set `GEMINI_API_KEY` and explicitly pass
+`--gemini <video-model-name>` on the CLI. This sends **two video proxies and the contents
+of brief.md to Google per cut** and may incur charges. Use only with permission. The first
+request sees a silent 390px-wide video without the brief and reports the product, action
+and result. A separate request sees a 960px-wide version with any soundtrack and the
+brief. It returns five scores, timestamped observations and suggested fixes. Neither
+request sees the builder's notes, prior scores or preferred version. Each proxy is
+limited to 12 MB. Model sampling may miss brief events. No provider is called by default
+or through MCP.
+
+To try a revision, start with a draft project and run
+
+```bash
+npx ct check demo --deep
+npx ct review demo
+npx ct critic demo --rounds 1
+```
+
+- The default is zero rounds. Choose 1–3 to try one bounded edit per round. Final MP4s
+  are review-only. A trial copies the project into a new sibling folder and runs a deep
+  check, draft render, QC and independent critique. Trials remain on disk for comparison.
+- A mix outside −20 to −12 LUFS or over −1 dBTP can trigger a storyboard volume change
+  towards −16 LUFS with −1.5 dBTP headroom. The original stems stay intact. On silent
+  cuts without a music grid, a short reading window can add half a second, or a model
+  can suggest a timing adjustment up to 0.75 seconds. No model-generated code runs.
+- The loop stops on a failed check, tie, regression, or when no supported edit remains.
+  It selects a candidate only if it resolves an issue or improves a score without adding
+  issues or lowering any axis. Continue with the selected slug. The original is unchanged.
+- See `critic.json` in the iteration folder for measurements and any model observations.
+  `revisions.json` records the baseline, trials and winner. Both reference the encode
+  digest and editorial inputs. These are advisory. Review playback, score and release
+  separately.
+
 ### Frame-by-frame checks
 
 Run `ct check kora --deep` before delivery, then `ct review kora`. For faster iteration use
@@ -244,7 +285,7 @@ resources, and `make-video` / `review` are prompts.
 | Setup | `doctor` · `init_repo` · `list_projects` · `new_project` |
 | Project files (sandboxed to a project's sources; writes return lint findings) | `list_project_files` · `read_project_file` · `write_project_file` |
 | Gate | `lint` · `check` · `timeline` |
-| Eyes (images) | `direction` · `video_review` · `stills` · `contact_sheet` · `motion_strip` · `motion_analysis` |
+| Eyes (images) | `direction` · `video_review` · `av_critic` · `stills` · `contact_sheet` · `motion_strip` · `motion_analysis` |
 | Ship | `mix` · `render` · `release` · `report` |
 | Bookkeeping | `status` · `score` · `compare` · `verdict` · `restore` |
 | Reference | `catalog` |
@@ -258,7 +299,7 @@ Claude Code users don't need this: the plugin drives `npx ct` directly.
 ## CLI
 
 `npx ct <command>` — `init · new · build · lint · check · timeline · stills · sheet ·
-strip · direction · mix · review · release · render · motion · status · score · compare · verdict · restore · report ·
+strip · direction · mix · review · critic · release · render · motion · status · score · compare · verdict · restore · report ·
 docs · licenses · gate-status · doctor · mcp`. `npx ct <command> --help` for options.
 
 ## Design system: litt
