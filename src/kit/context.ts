@@ -14,6 +14,7 @@ export interface SceneContext {
   landscape: boolean;
   square: boolean;
   theme: Theme;
+  direction?: ReturnType<typeof import("../themes/direction.js").resolveDirection>;
   /** The scene's type kit (the video's, or the scene's own `type`). */
   typeKit: TypeKit;
   beats: Record<string, number>;

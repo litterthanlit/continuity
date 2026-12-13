@@ -1,3 +1,5 @@
+import { sourceHash } from "../../build/hash.js";
+import { digest } from "../lib/review.js";
 import { copyFileSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { OUT_DIR, buildDir, rel } from "../../paths.js";
@@ -9,7 +11,7 @@ import { probe, qc } from "../lib/ffmpeg.js";
 import { runHf } from "../lib/hf.js";
 import { color, fail, log, ok, secs, step, warn } from "../lib/log.js";
 import { buildAndLint, buildSummary, report } from "../lib/project.js";
-import { currentIteration, updateIteration, writeFindings } from "../lib/store.js";
+import { currentIteration, readState, updateIteration, writeFindings } from "../lib/store.js";
 import { emitResult } from "../lib/result.js";
 
 const FORMATS = new Set(["mp4", "webm", "mov", "gif"]);
@@ -23,7 +25,7 @@ export const render: Command = {
     "  --force   render even if lint reports errors",
   async run(a) {
     const slug = requireSlug(a);
-    const draft = flagBool(a, "draft");
+    const draft = flagBool(a, "draft") || flagStr(a, "quality") === "draft";
     const format = flagStr(a, "format") ?? "mp4";
     if (!FORMATS.has(format)) throw new Error(`--format must be one of ${[...FORMATS].join(", ")}`);
     const { build, findings } = await buildAndLint(slug, { hf: false });
@@ -36,11 +38,13 @@ export const render: Command = {
     }
     const tl = build.timeline!;
     const it = currentIteration(slug);
+    if (it.record.hash !== build.hash) throw new Error("Sources changed during build");
     const outDir = join(OUT_DIR, slug);
     mkdirSync(outDir, { recursive: true });
     const name = `${slug}-${build.hash}${draft ? "-draft" : ""}.${format}`;
     const file = join(outDir, name);
     const quality = flagStr(a, "quality") ?? (draft ? "draft" : "looks");
+    if (!["looks", "delivery"].includes(quality) && !(draft && quality === "draft")) throw new Error("Use looks or delivery quality, or --draft for previews");
     const workers = String(flagNum(a, "workers") ?? 4);
     step(`rendering ${tl.duration}s @${tl.fps}fps (${quality}, ${workers} workers)…`);
     const t0 = Date.now();
@@ -71,19 +75,28 @@ export const render: Command = {
     const elapsed = Date.now() - t0;
     const info = await probe(file);
     ok(`${rel(file)} · ${(info.size / 1e6).toFixed(1)} MB · ${info.width}×${info.height} · ${info.duration.toFixed(2)}s · rendered in ${secs(elapsed)}`);
-    copyFileSync(file, join(outDir, `latest${draft ? "-draft" : ""}.${format}`));
-    copyFileSync(file, join(it.dir, `render${draft ? "-draft" : ""}.${format}`));
 
     const qcFindings = format === "mp4" || format === "webm" || format === "mov" ? await qc(file, tl) : [];
     if (build.music && format !== "gif") qcFindings.push(...(await avSync(file, build)).findings);
-    writeFindings(it.dir, "render-findings.json", qcFindings);
-    updateIteration(slug, it.n, { render: { file: rel(file), draft, at: new Date().toISOString() } });
     const q = countBySeverity(qcFindings);
+    if (sourceHash(slug).combined !== build.hash) throw new Error("Sources changed during render. Output was not promoted.");
+    const previous = readState(slug).iterations.at(-1);
+    if (previous?.n !== it.n) throw new Error("Iteration changed during render");
+    const primary = !draft || !previous.render || previous.render.draft;
+    if (!q.errors) {
+      copyFileSync(file, join(it.dir, `render${draft ? "-draft" : ""}.${format}`));
+      copyFileSync(file, join(outDir, `latest${draft ? "-draft" : ""}.${format}`));
+      if (primary) {
+        writeFindings(it.dir, "render-findings.json", qcFindings);
+        updateIteration(slug, it.n, { release: undefined, render: { file: rel(file), draft, digest: digest(file), at: new Date().toISOString() } });
+      }
+    }
+    writeFindings(it.dir, `qc-${draft ? "draft" : "final"}-${format}.json`, qcFindings);
     emitResult({
       ok: q.errors === 0,
       iteration: it.n,
       output: file,
-      latest: join(outDir, `latest${draft ? "-draft" : ""}.${format}`),
+      latest: q.errors ? undefined : join(outDir, `latest${draft ? "-draft" : ""}.${format}`),
       draft,
       format,
       durationS: info.duration,

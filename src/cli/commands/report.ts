@@ -1,7 +1,9 @@
 import { copyFileSync, existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { buildProject } from "../../build/build.js";
-import { stateDir, rel } from "../../paths.js";
+import { digest, editorialHash, validReview } from "../lib/review.js";
+import { stateDir, rel, WORK_ROOT, projectDir } from "../../paths.js";
+import { directionSchema } from "../../themes/direction.js";
 import { countBySeverity } from "../../spec/findings.js";
 import { requireSlug } from "../lib/args.js";
 import type { Command } from "../lib/command.js";
@@ -13,19 +15,30 @@ import { AXES } from "./iterate.js";
 
 export const reportCmd: Command = {
   name: "report",
-  summary: "Write .continuity/report.md (+ poster.png, sheet.png) summarising the project, best iteration, scores and known issues.",
+  summary: "Write .continuity/report.md (+ poster.png, sheet.png) summarising the project, current iteration, scores and known issues.",
   usage: "ct report <project>",
   async run(a) {
     const slug = requireSlug(a);
     const b = await buildProject(slug, { write: false });
     const s = readState(slug);
     const last = s.iterations[s.iterations.length - 1];
-    const pick = s.best ?? last?.n;
-    const it = s.iterations.find((i) => i.n === pick);
+    if (!b.ok || !last || last.hash !== b.hash) throw new Error("No current build evidence. Run ct check before reporting.");
+    const it = last;
+    const artifact = it.render && resolve(WORK_ROOT, it.render.file);
+    if (artifact && (!existsSync(artifact) || (it.render?.digest && digest(artifact) !== it.render.digest))) {
+      throw new Error("The recorded render is missing or changed. Re-render before reporting.");
+    }
     const lines: string[] = [];
     const sb = b.storyboard;
     lines.push(`# ${sb?.title ?? slug}`, "");
     if (sb?.logline) lines.push(`> ${sb.logline}`, "");
+    const treatment = join(projectDir(slug), "direction.json");
+    if (existsSync(treatment)) {
+      const d = directionSchema.parse(JSON.parse(readFileSync(treatment, "utf8")));
+      lines.push(`**Direction** · ${d.profile} · ${d.reason}`, "", `${d.hook} → ${d.action} → ${d.payoff}`, "");
+      for (const c of d.claims) lines.push(`- ${c.kind} · ${c.text}${c.source ? " · " + c.source : ""}`);
+      lines.push("");
+    }
     if (b.timeline && sb) {
       lines.push(`**Format:** ${sb.format.aspect} · ${b.timeline.width}×${b.timeline.height} · ${b.timeline.fps}fps · ${b.timeline.duration}s · theme \`${sb.theme}\``, "");
       lines.push("| # | Scene | In | Duration | Intent | Transition out |", "|---|---|---|---|---|---|");
@@ -38,12 +51,22 @@ export const reportCmd: Command = {
     if (it) {
       const dir = iterationDir(slug, it.n);
       lines.push(`## Iteration #${it.n}${s.best === it.n ? " (best)" : ""}`, "");
+      lines.push(`- Sources: \`${it.hash}\``);
+      if (s.best && s.best !== it.n) lines.push(`- Earlier best: #${s.best} (excluded from this report)`);
+      if (it.review) lines.push(`- Playback: ${it.review.playback} (${it.review.editorial !== editorialHash(slug) ? "brief changed" : it.review.digest !== it.render?.digest ? "earlier encode" : "current encode"})`);
+      const evidence = validReview(slug, dir, it.hash);
+      if (evidence && evidence.digest === it.render?.digest) {
+        lines.push(evidence.audio.present ? `- Audio · ${evidence.audio.lufs} LUFS · ${evidence.audio.truePeakDb} dBTP` : "- Audio · silent");
+      }
+      if (it.release && evidence && it.release.digest === evidence.digest && it.release.editorial === editorialHash(slug)) lines.push(`- Released: ${it.release.at} · ${it.release.justification ?? "no exceptions"}`);
+      else lines.push("- Release pending");
+      if (it.gate?.deep) lines.push(readFindings(dir, "findings.json").some(f => f.rule === "motion-assertions") ? "- Deep check · no applicable fade assertions" : "- Deep check requested");
       if (it.gate) lines.push(`- Gate: ${it.gate.ok ? "✅ pass" : "❌ fail"} — ${it.gate.errors} errors, ${it.gate.warnings} warnings`);
       if (it.scores) lines.push(`- Critique: ${AXES.map((k) => `${k} ${it.scores![k]}`).join(" · ")} (mean ${it.scores.mean})`);
       if (it.render) lines.push(`- Render: \`${it.render.file}\`${it.render.draft ? " (draft)" : ""}`);
       if (it.note) lines.push(`- Note: ${it.note}`);
       lines.push("");
-      const findings = readFindings(dir, "findings.json").filter((f) => f.severity !== "info");
+      const findings = [...readFindings(dir, "findings.json"), ...readFindings(dir, "render-findings.json")].filter((f) => f.severity !== "info");
       const c = countBySeverity(findings);
       if (findings.length) {
         lines.push(`### Known issues (${c.errors} errors, ${c.warnings} warnings)`, "");
@@ -57,7 +80,7 @@ export const reportCmd: Command = {
       }
       const sheets = existsSync(dir) ? readdirSync(dir).filter((f) => /^sheet(-1)?\.png$/.test(f)) : [];
       if (sheets.length) copyFileSync(join(dir, sheets[0]), join(stateDir(slug), "sheet.png"));
-      if (existsSync(join(stateDir(slug), "sheet.png"))) lines.push("![contact sheet](sheet.png)", "");
+      if (sheets.length) lines.push("![contact sheet](sheet.png)", "");
       if (existsSync(join(dir, "critique.md"))) lines.push("### Critique", "", readFileSafe(join(dir, "critique.md")), "");
     }
     if (s.verdicts.length) {

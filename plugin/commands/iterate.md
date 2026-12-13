@@ -17,7 +17,7 @@ latest critique in `npx ct status <slug>` / the critic.)
    the critique said to keep. Scene-local work can go to `scene-builder`
    subagents in parallel.
 3. `npx ct check <slug>` → 0 errors.
-4. Look: `npx ct sheet <slug>` and `npx ct stills <slug>`; read them.
+4. Look: `npx ct review <slug>`, `npx ct sheet <slug>` and `npx ct stills <slug>`; read them.
 5. Spawn the `critic` to score the new iteration.
 6. `npx ct compare <slug> <best> <new>`; read both packs (A|B and B|A);
    `npx ct verdict <slug> <best> <new> --winner <n> --reason "…"`.

@@ -61,11 +61,13 @@ brief.md → storyboard.json → style frames → scenes → GATE → LOOK → f
 ## Definition of done
 
 - `npx ct check <p>` → 0 errors; every remaining warning justified.
-- You have read the latest `sheet.png` and the settled stills, and the critique
+- Use `npx ct direction` to compare two treatments on one pilot before building an entire launch.
+- Review the encoded draft with `npx ct review <p>`. You have read the latest `sheet.png` and the settled stills, and the critique
   scores ≥ 4/5 on every axis (see the `critique` skill).
 - `npx ct check <p> --deep` passed once before the final render (adds HyperFrames'
   verification of the generated motion assertions).
 - `npx ct render <p>` succeeded with clean render QC.
+- Review and score the final encode with its actual playback coverage. Use `npx ct release <p>` for local MP4 sign-off. Disclose pending playback and other blockers.
 - `projects/<p>/.continuity/report.md` summarises what was made and known gaps.
 
 ## Where things are

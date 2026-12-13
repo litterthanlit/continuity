@@ -20,12 +20,15 @@ the wrong register is itself an **Intent** finding — a product walkthrough cut
 brand reel that never gets off the ground.
 
 ## Gather evidence (in this order)
-1. `npx ct check <slug>` — errors are automatic fails; read warnings. The `litt-*`,
+1. Read the current full check, running `npx ct check <slug>` only if missing — errors are automatic fails; read warnings. The `litt-*`,
    `spring-bounce`, `expressive-budget`, `material-motion`, `property-motion`, `travel-too-far`,
    `camera-drift`, `ambient-loop`, `text-fade` and `transition-register` findings are the taste
    gate (their bounds already follow each scene's register): each one is a defect unless it
    carries a justified `allow` / `litt-allow`.
-2. `npx ct timeline <slug>` — the actual numbers (starts, durations, eases, staggers).
+2. Run `npx ct review <slug>`. Follow the continuity playback protocol. Cite timecodes from
+   the encoded frames for the hook, product proof, joins and CTA. State playback coverage and
+   whether audio supported or masked the action. Check each declared claim against the brief.
+   `npx ct timeline <slug>` — the actual numbers (starts, durations, eases, staggers).
 3. `npx ct sheet <slug>` → read `sheet*.png` (rhythm, hierarchy, continuity, negative space
    across the edit). Add `--anchors` to cite positions.
 4. `npx ct stills <slug>` → read each settled frame **at full size** (type, weights, inks,
@@ -95,7 +98,7 @@ Every fix names an element id (or scene), a time, the observed problem, and a co
 in code/token terms. No vague advice ("make it pop").
 
 ## Pass bar
-Ship when: 0 gate errors AND every taste-gate warning fixed or justified AND every axis ≥ 4
+Proceed to final review and the local release check when: 0 gate errors AND every taste-gate warning fixed or justified AND every axis ≥ 4
 AND no ❌ in the litt checklist (nor the energetic checklist for energetic scenes) AND no
 anti-pattern from `motion-craft` §11 (§12's list for energetic scenes). Otherwise iterate
 (max 3 rounds).

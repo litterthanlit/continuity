@@ -1,4 +1,8 @@
 #!/usr/bin/env node
+import { mix } from "./commands/mix.js";
+import { release } from "./commands/release.js";
+import { review } from "./commands/review.js";
+import { direction } from "./commands/direction.js";
 import { beats } from "./commands/beats.js";
 import { build } from "./commands/build.js";
 import { check } from "./commands/check.js";
@@ -25,6 +29,10 @@ import { color, fail, log } from "./lib/log.js";
 const COMMANDS: Command[] = [
   init,
   newProject,
+  direction,
+  mix,
+  review,
+  release,
   build,
   lint,
   check,
@@ -51,7 +59,7 @@ const COMMANDS: Command[] = [
 function help() {
   log(`${color.bold("continuity")} — motion design as code, with eyes.
 
-${color.bold("Loop:")} lint → check (gate) → stills / sheet / strip (look) → score → fix → render → motion → compare/verdict → report
+${color.bold("Loop:")} direction → lint → check → review → score → fix → render → release → report
 
 ${COMMANDS.map((c) => `  ${c.name.padEnd(10)} ${c.summary}`).join("\n")}
 

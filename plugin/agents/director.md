@@ -11,6 +11,11 @@ You are the director in the Continuity motion design studio. Load the
 Input: a project slug (created with `npx ct new <slug> --aspect … --theme …`)
 and a brief (in `projects/<slug>/brief.md` or in your prompt).
 
+Select two contrasting profiles with `npx ct direction`. Write a provisional direction.json
+using the continuity guide. Identify the pilot scene, exact interaction, two framing and motion
+alternatives, and decision criteria for the orchestrator. Cite sources for claims and mark demo
+data and pending items. Give the hook, visible action and payoff a beat each.
+
 Deliverables, in `projects/<slug>/`:
 1. `brief.md` — complete it. If something essential is missing (audience, the one
    message, CTA, format), make the most reasonable assumption and write it down

@@ -63,6 +63,9 @@ export async function qc(file: string, expect: { duration: number; width: number
   if (Math.abs(info.duration - expect.duration) > 1.5 / expect.fps) {
     findings.push({ source: "render", rule: "duration", severity: "error", message: `rendered ${info.duration.toFixed(3)}s, timeline is ${expect.duration}s` });
   }
+  if (Math.abs(info.fps - expect.fps) > 0.01) {
+    findings.push({ source: "render", rule: "frame-rate", severity: "error", message: `rendered ${info.fps} fps, expected ${expect.fps}` });
+  }
   if (info.width !== expect.width || info.height !== expect.height) {
     findings.push({ source: "render", rule: "resolution", severity: "error", message: `rendered ${info.width}×${info.height}, expected ${expect.width}×${expect.height}` });
   }
@@ -71,6 +74,7 @@ export async function qc(file: string, expect: { duration: number; width: number
     "-vf", "blackdetect=d=0.25:pic_th=0.998,freezedetect=n=-60dB:d=1.5",
     "-an", "-f", "null", "-",
   ]);
+  if (r.code) throw new Error("QC decode failed: " + r.stderr.slice(-500));
   for (const m of r.stderr.matchAll(/black_start:([\d.]+) black_end:([\d.]+) black_duration:([\d.]+)/g)) {
     const [start, , dur] = [Number(m[1]), Number(m[2]), Number(m[3])];
     const leadIn = start < 0.05 && dur <= 0.6;

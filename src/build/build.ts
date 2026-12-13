@@ -3,6 +3,7 @@ import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "nod
 import { pathToFileURL } from "node:url";
 import { parseHTML } from "linkedom";
 import { renderToString } from "preact-render-to-string";
+import { directionSchema, resolveDirection, type Direction } from "../themes/direction.js";
 import { sceneMusic } from "../audio/grid.js";
 import { loadMusic, type Music } from "../audio/music.js";
 import type { SceneDefinition } from "../index.js";
@@ -177,6 +178,8 @@ export async function buildProject(
     write?: boolean;
     srcDir?: string;
     outDir?: string;
+    /** Temporary treatment for isolated art direction tests. */
+    previewDirection?: Direction;
     /** Build only this scene; the others become timed placeholders (isolates parallel scene-builders). */
     only?: string;
   } = {},
@@ -195,6 +198,17 @@ export async function buildProject(
   findings.push(...sbFindings);
   if (!sb) return { ...empty, findings };
 
+  let direction;
+  try {
+    const file = join(src, "direction.json");
+    const chosen = opts.previewDirection ?? (existsSync(file) ? directionSchema.parse(JSON.parse(readFileSync(file, "utf8"))) : undefined);
+    if (chosen) {
+      direction = resolveDirection(chosen);
+      if (chosen.theme) sb.theme = chosen.theme;
+    }
+  } catch (e) {
+    return { ...empty, storyboard: sb, findings: [{ source: "build", rule: "direction", severity: "error", message: errMsg(e) }] };
+  }
   let theme: Theme;
   let kit: TypeKit;
   try {
@@ -311,6 +325,7 @@ export async function buildProject(
           landscape: width > height,
           square: width === height,
           theme,
+          direction,
           typeKit: sceneKit.get(sc.id) ?? kit,
           beats,
           duration: sc.duration,

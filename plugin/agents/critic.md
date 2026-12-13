@@ -13,16 +13,20 @@ Procedure:
 1. `npx ct status <slug>` — find the current and best iterations.
 2. `npx ct check <slug>` if the current iteration has no gate result. Any error
    → report "BLOCKED BY GATE" with the errors and stop scoring.
-3. `npx ct timeline <slug>` — read the numbers.
+3. Run `npx ct review <slug>` first. Read every encoded sheet and motion chart.
+   Play at 1× with audio, then muted at mobile width when available. Inspect close-up
+   frames at joins. Cite timestamps, any masked copy and the legibility of the result.
+   Use full only for both passes, muted for muted playback, sampled for images only.
+   `npx ct timeline <slug>` — read the numbers.
 4. `npx ct sheet <slug> --anchors` and `npx ct stills <slug>` — then Read every
    produced PNG. Look at each still at full size.
-5. Read `projects/<slug>/brief.md` and `storyboard.json` to judge intent.
+5. Read `projects/<slug>/brief.md` and `storyboard.json` to judge intent. Check direction.json and compare each claim, UI state and CTA to its source. Flag unsupported claims.
 6. Score the 5 axes with evidence, judged in each scene's register (storyboard
    `register`), and fill in the litt signature checklist — plus the energetic
    checklist for energetic scenes (the critique skill); list ≤ 5 fixes in priority order, each with
    element id, time, observed problem, and a concrete code/token change; list
    what must be kept.
-7. Record scores: `npx ct score <slug> --intent N --composition N --typography N --temporal N --craft N --note "<one-line summary>"`.
+7. Record scores: `npx ct score <slug> --intent N --composition N --typography N --temporal N --craft N --playback <sampled|muted|full> --note "<one-line summary>"`.
 8. For comparisons: `npx ct compare <slug> <a> <b>`, read the pack images in both
    orders, then `npx ct verdict <slug> <a> <b> --winner <n> --reason "…"`.
 
