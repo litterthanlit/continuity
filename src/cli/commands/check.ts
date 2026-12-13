@@ -33,7 +33,7 @@ export const check: Command = {
     const scoped = scene ? all.filter((f) => !f.scene || f.scene === scene) : all;
     // The audit ran on the sources as they were when the build started (build.hash): the result
     // is recorded for those sources only, never for an edit that landed while it ran.
-    const rec = recordCheck(slug, build.hash, scoped, scene);
+    const rec = recordCheck(slug, build.hash, scoped, scene, flagBool(a, "deep"));
     emitResult({ iteration: rec.iteration, scene: scene ?? null, findingsFile: rec.findingsFile });
     const passed = report(`check (iteration ${rec.iteration}${scene ? `, scene ${scene}` : ""})`, rec.findings, { json });
     if (!json && rec.findingsFile) log(`findings → ${rel(rec.findingsFile)}${scene ? "  (scene check — run the full `ct check` before calling the project done)" : ""}`);

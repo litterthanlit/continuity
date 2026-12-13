@@ -315,7 +315,7 @@ export default scene({
       </div>
     </Chapter>
   ),
-  motion: (m) => {
+  motion: (m, { direction }) => {
     // In: plan's layered carry lands the sheet (its frames already on it: the bench is never
     // empty) and the terminal still travelling left, the sheet first, the terminal a step behind.
     // The label slides in the same way; then the statement.
@@ -348,7 +348,13 @@ export default scene({
     // Camera: a quiet drift, then a short focus move on the red (b3) that holds
     // through the fix. 1.03 in all: the surfaces span the full safe width.
     m.camera({ scale: [1, 1.01] }, { at: 0, duration: m.time("b3") });
-    m.camera({ scale: [1.01, 1.03] }, { at: "b3", duration: "slow", ease: "inOut" });
+    if (direction?.profile === "cinematic") {
+      // Hold on the actual repair, then return to the result in context.
+      m.zoomTo("f5", { at: "b3+0.35", fill: 0.62, duration: 1 });
+      m.camera({ scale: [null, 1], x: [null, 0], y: [null, 0] }, { at: "b4+0.28", duration: 0.72, ease: "inOut" });
+    } else {
+      m.camera({ scale: [1.01, 1.03] }, { at: "b3", duration: "slow", ease: "inOut" });
+    }
 
     // Out: the lockup leaves left first, then the carry takes the surfaces into measure.
     leaveLeft(m);

@@ -5,6 +5,7 @@ import { z } from "zod";
 import { catalog } from "../cli/commands/docs.js";
 import { readWorkConfig } from "../paths.js";
 import { themes } from "../themes/index.js";
+import { profileName } from "../themes/direction.js";
 import { KIT_NAMES } from "../themes/kits.js";
 import { NEW_SLUG, SandboxError, SLUG, listProjectFiles, readProjectFile, writeProjectFile } from "./files.js";
 import { imageBlocks } from "./images.js";
@@ -148,7 +149,7 @@ export function registerTools(server: McpServer, ws: Workspace) {
   // ── project files (sandboxed) ────────────────────────────────────────
   server.registerTool(
     "list_project_files",
-    { title: "List project files", description: "Source files of a project (brief, treatment, storyboard, theme, scenes, lib, text assets).", inputSchema: z.object({ slug }), annotations: { readOnlyHint: true } },
+    { title: "List project files", description: "Source files of a project (brief, treatment, direction, sound, storyboard, theme, scenes, lib, text assets).", inputSchema: z.object({ slug }), annotations: { readOnlyHint: true } },
     async ({ slug }) => {
       try {
         const files = listProjectFiles(await projectsDir(ws), slug);
@@ -163,7 +164,7 @@ export function registerTools(server: McpServer, ws: Workspace) {
     "read_project_file",
     {
       title: "Read project file",
-      description: "Read one source file of a project. Paths are relative to the project: brief.md, treatment.md, storyboard.json, theme.ts, scenes/<id>.tsx, lib/…, assets/….",
+      description: "Read one source file of a project. Paths are relative to the project: brief.md, treatment.md, direction.json, sound.json, storyboard.json, theme.ts, scenes/<id>.tsx, lib/…, assets/….",
       inputSchema: z.object({ slug, path: z.string().max(200) }),
       annotations: { readOnlyHint: true },
     },
@@ -181,7 +182,7 @@ export function registerTools(server: McpServer, ws: Workspace) {
     {
       title: "Write project file",
       description:
-        "Create or overwrite one source file of a project (brief.md, treatment.md, storyboard.json, theme.ts, scenes/<id>.tsx, lib/**/*.ts(x)|json, assets/**/*.svg|json|css|txt). Code and storyboard writes run the fast lint and return its findings — fix errors before moving on.",
+        "Create or overwrite one source file of a project (brief.md, treatment.md, direction.json, sound.json, storyboard.json, theme.ts, scenes/<id>.tsx, lib/**/*.ts(x)|json, assets/**/*.svg|json|css|txt). Code and storyboard writes run the fast lint and return its findings — fix errors before moving on.",
       inputSchema: z.object({ slug, path: z.string().max(200), content: z.string() }),
       annotations: { destructiveHint: true, idempotentHint: true },
     },
@@ -319,7 +320,7 @@ export function registerTools(server: McpServer, ws: Workspace) {
 
   server.registerTool(
     "report",
-    { title: "Report", description: "Write .continuity/report.md (+ poster and contact sheet) for the best iteration and return the markdown.", inputSchema: z.object({ slug }) },
+    { title: "Report", description: "Write .continuity/report.md (+ poster and contact sheet) for the current iteration and return the markdown.", inputSchema: z.object({ slug }) },
     async ({ slug }, ctx) => ct(ws, ctx, ["report", slug], { key: slug, headline: (r) => String(r.markdown ?? "") }),
   );
 
@@ -330,19 +331,59 @@ export function registerTools(server: McpServer, ws: Workspace) {
     async ({ slug }, ctx) => ct(ws, ctx, ["status", slug], { key: slug, headline: (r) => `best: ${r.best ? `#${String(r.best)}` : "none"} · current: ${r.current ? `#${String(r.current)}` : "unchecked"}` }),
   );
 
+  server.registerTool(
+    "mix",
+    {
+      title: "Mix local audio cues",
+      description: "Build assets/mix.wav and mix.vtt from sound.json and local audio files. Refuses existing exports.",
+      inputSchema: z.object({ slug }),
+    },
+    async ({ slug }, ctx) => ct(ws, ctx, ["mix", slug], { key: slug }),
+  );
+  const pilotTheme = z.enum(["litt-dark", "litt-light"]).optional();
+  server.registerTool(
+    "direction",
+    {
+      title: "Compare art directions",
+      description: "Test two profiles on a pilot scene using ctx.direction. Returns a comparison sheet and two silent clips. Record the choice in direction.json.",
+      inputSchema: z.object({ slug, scene: sceneId, a: profileName, b: profileName, themeA: pilotTheme, themeB: pilotTheme, at: z.number().nonnegative().optional() }),
+    },
+    async ({ slug, scene, a, b, themeA, themeB, at }, ctx) => ct(ws, ctx,
+      ["direction", slug, ...flag("scene", scene), ...flag("a", a), ...flag("b", b), ...flag("theme-a", themeA), ...flag("theme-b", themeB), ...flag("at", at)],
+      { key: slug, images: r => r.image ? [String(r.image)] : [] }),
+  );
+  server.registerTool(
+    "video_review",
+    {
+      title: "Inspect encoded motion",
+      description: "After the gate, render a draft if needed and inspect encoded frames around joins, energy, audio levels and playback paths.",
+      inputSchema: z.object({ slug, at: z.array(z.number().nonnegative()).max(100).optional() }),
+    },
+    async ({ slug, at }, ctx) => ct(ws, ctx, ["review", slug, ...flag("at", at?.join(","))], { key: slug, images: r => strs(r, "images") }),
+  );
+  server.registerTool(
+    "release",
+    {
+      title: "Verify local release",
+      description: "Verify final MP4, deep gate, claims and scored playback. Does not publish.",
+      inputSchema: z.object({ slug, justify: z.string().max(2000).optional() }),
+    },
+    async ({ slug, justify }, ctx) => ct(ws, ctx, ["release", slug, ...flag("justify", justify)], { key: slug }),
+  );
+
   const axis = z.number().int().min(1).max(5);
   server.registerTool(
     "score",
     {
       title: "Record critique scores",
       description: "Record 1–5 scores on the five axes (and the critique) for the current iteration. The bar to ship: every axis ≥ 4 with a clean gate.",
-      inputSchema: z.object({ slug, intent: axis, composition: axis, typography: axis, temporal: axis, craft: axis, note: z.string().max(300).optional(), critique: z.string().max(60_000).optional().describe("Full critique markdown") }),
+      inputSchema: z.object({ slug, intent: axis, composition: axis, typography: axis, temporal: axis, craft: axis, playback: z.enum(["full", "muted", "sampled"]).optional(), note: z.string().max(300).optional(), critique: z.string().max(60_000).optional().describe("Full critique markdown") }),
     },
-    async ({ slug, intent, composition, typography, temporal, craft, note, critique }, ctx) =>
+    async ({ slug, intent, composition, typography, temporal, craft, playback, note, critique }, ctx) =>
       ct(
         ws,
         ctx,
-        ["score", slug, `--intent=${intent}`, `--composition=${composition}`, `--typography=${typography}`, `--temporal=${temporal}`, `--craft=${craft}`, ...flag("note", note), ...flag("critique", critique)],
+        ["score", slug, `--intent=${intent}`, `--composition=${composition}`, `--typography=${typography}`, `--temporal=${temporal}`, `--craft=${craft}`, ...flag("playback", playback), ...flag("note", note), ...flag("critique", critique)],
         { key: slug, headline: (r) => `iteration ${String(r.iteration ?? "?")} scored · mean ${String((r.scores as { mean?: number } | undefined)?.mean ?? "?")}${r.passesBar ? " · passes the bar" : " · below the bar"}` },
       ),
   );

@@ -27,3 +27,15 @@ on the gate.
 - **Typography** — format-appropriate sizes, tight display tracking, meaningful breaks, legible holds.
 - **Temporal** — everything eases and settles, lead → follow, varied rhythm, holds match reading.
 - **Craft** — consistent physics and transitions, ambient life, polish, no glitches.
+
+## Repeating and comparing runs
+
+Use `pnpm bench run --repeat 3` for three trials per brief. Each trial has a distinct
+project. Summary separates agent process completion, technical checks, reviewed scores and
+actual release approval. A sampled review can pass the creative rubric while playback
+approval remains pending. Earlier results with missing evidence stay unverified. Cost
+per approval includes failed attempts.
+
+`pnpm bench compare <runA> <runB>` pairs matching briefs in trial order. Keep the rendered
+files available locally. Send each judge only one pass and the brief. The second pass reverses
+the randomized first order. Keep key.json separate until both verdicts are recorded.

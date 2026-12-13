@@ -68,6 +68,67 @@ Then `storyboard.json` (schema: `reference/api.md` → Storyboard; `npx ct lint 
   incoming element must have no entrance of its own during it.
 - `npx ct lint <slug>` validates the storyboard immediately.
 
+## Choose a direction before building the full cut
+
+Write a provisional `direction.json` next to storyboard.json. This is optional for existing projects.
+Use `npx ct direction` to list cinematic, playful, enterprise, editorial, social and material.
+Each gives a composition, camera move, rhythm and suggested register. Choose the storyboard
+register explicitly. Follow the brand and brief. Existing theme.ts overrides a built-in theme.
+
+```json
+{
+  "profile": "cinematic",
+  "reason": "At mobile size the repair is too small in the overview.",
+  "hook": "A headline collides with a button.",
+  "action": "Follow one detected collision into a close-up and watch it resolve.",
+  "payoff": "Pull back as the gate turns green.",
+  "claims": [
+    { "text": "Demo score 4.6", "kind": "illustrative" },
+    { "text": "Supports MP4", "kind": "verified", "source": "Approved export specification" }
+  ]
+}
+```
+
+Record every factual claim with its source. Use `pending` for unverified claims and
+`illustrative` only for clearly identified demo content. The release checker blocks declared
+pending claims. It cannot detect omissions or verify the source for you. Reviewers should
+compare copy, UI states, numbers and CTA against the approved brief and original materials.
+
+Have one builder implement the key interaction in a pilot scene first. Both view and motion
+receive `ctx.direction` with these fields and the profile guidance. Use explicit alternatives
+for framing, type hierarchy and the handoff, keeping copy and task identical. For example
+the launch example's check scene uses `m.zoomTo("f5", …)` for cinematic and a restrained
+camera drift for enterprise. A profile supplies guidance, the scene implements the visuals.
+
+```sh
+npx ct direction example-launch --scene check --a cinematic --b enterprise --at 2.65
+```
+
+This previews up to three seconds from a scene-local offset at 15 fps. Optional
+`--theme-a litt-dark --theme-b litt-light` compares palettes. Inspect the paired PNG and both
+silent MP4s under .continuity/pilots. Compare legibility at mobile size, time to understand the
+result, brand recognition, and whether the eye follows the action. If identical, implement the
+branches. Write the winning profile, optional theme and reason into direction.json. Preserve
+its hook, action, payoff and camera logic in the other scenes. Pass the decision to all builders.
+
+## Sound and playback
+
+For layered audio, put approved files in assets/ and write sound.json with duration in seconds
+and a cues array. Each cue has src, role (music, voice or effect), at and duration in seconds,
+optional gainDb and optional caption. `npx ct mix <slug>` renders assets/mix.wav with voice
+ducking and loudness normalization (targetLufs defaults to -16) plus assets/mix.vtt.
+Set storyboard music.src to assets/mix.wav, verify the beat grid and deliver the VTT separately.
+Existing exports must be moved before remixing. Keep originals and the cue sheet.
+
+After a full gate, run `npx ct review <slug>` before scoring. It uses this iteration's final MP4
+or draft, rendering a draft if needed. Read the motion chart and all encoded sheets. Use the
+local player for two passes, first at 1× with sound, then muted at mobile width. Inspect
+frames around each transition, especially overlapping type, camera crops and short flashes.
+Cite frame numbers or timestamps for the hook, proof and end card. Test whether the benefit
+survives muted playback. Record `--playback full` only after both passes, `muted` after
+silent playback, or `sampled` if limited to images. Never infer playback from measurements.
+Sampled scores are provisional. A reviewer with playback can repeat review and score.
+
 ## 2 · Style frames (builder)
 Build every scene's *settled* layout with minimal motion. `npx ct stills <slug>`
 → read each PNG at full size. Fix hierarchy (weight and ink first, then space,
@@ -93,6 +154,7 @@ bounds follow each scene's register: fix them, or justify a deliberate exception
 register instead.
 
 ## 5 · Look (critic)
+Run `npx ct review <slug>` and complete the playback procedure above.
 `npx ct sheet <slug>` + `npx ct stills <slug>` → read the images.
 `npx ct strip <slug> --scene <id>` shows a scene's motion paths in one image; with music,
 `npx ct beats <slug>` charts the cuts and every move's start against the beats;
@@ -108,7 +170,9 @@ zones/jolts. Load the `critique` skill and score the 5 axes with evidence
 - Change one thing per finding; don't refactor a working scene to fix a nit.
 
 ## 7 · Deliver
-`npx ct check <slug> --deep`, then `npx ct render <slug>` (final), check QC output, write
+`npx ct check <slug> --deep`, then `npx ct render <slug>` (final), check QC output, repeat review and score on the final MP4.
+Run `npx ct release <slug>` (local status only, add --justify for reviewed warnings).
+If blocked, list the outstanding checks and describe the file as unapproved. Write
 `.continuity/report.md` (`npx ct report <slug>`), and show the user the MP4 +
 contact sheet.
 

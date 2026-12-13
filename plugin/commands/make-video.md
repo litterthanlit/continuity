@@ -24,20 +24,25 @@ a plugin they are namespaced (`continuity:director`, `continuity:scene-builder`,
 2. **Direct.** Spawn the `director` subagent with the slug and brief. Review its
    storyboard yourself: one idea per scene, copy budget, read times, a clear arc.
    `npx ct lint <slug> --storyboard` must pass.
-3. **Build in parallel.** Spawn one `scene-builder` per scene in a single message
+3. **Pilot first.** Dispatch one builder for the key interaction with the two proposed
+   profiles. Run `npx ct direction <slug> --scene <id> --a <profile> --b <profile>`.
+   Compare both clips and the sheet, record the winner and reason in direction.json.
+   Give all builders that file. For the remaining scenes, spawn one `scene-builder` per scene in a single message
    (they work on separate files and queue for the browser automatically). Give each:
    slug, scene id, the storyboard entry, and the shared-layout rule ("put shared
    components in projects/<slug>/lib/ — only the first builder creates them; others
    import"). If the scenes share a layout, write `lib/` yourself first.
 4. **Gate.** `npx ct check <slug>` on the whole video. Fix cross-scene issues
    (transitions, continuity, overlaps) yourself or re-dispatch a builder.
-5. **Critique.** Spawn the `critic` subagent. It scores 5 axes plus litt's signature
+5. **Critique.** Require encoded draft review before scoring. Spawn the `critic` subagent. It scores 5 axes plus litt's signature
    checklist and returns ≤ 5 fixes.
 6. **Iterate (max 3 rounds).** Apply the fixes (dispatch builders for scene-local
    fixes), gate, re-critique. If a round scores lower, `npx ct compare` the two
    iterations, record a `verdict`, and `npx ct restore <slug> best` if needed.
-   Ship when the gate has 0 errors, the litt warnings are fixed or justified, and
+   Proceed to final review when the gate has 0 errors, the litt warnings are fixed or justified, and
    every axis ≥ 4.
-7. **Deliver.** `npx ct render <slug>`, `npx ct motion <slug>`,
-   `npx ct report <slug>`. Send the user the MP4, the contact sheet and the
+7. **Deliver.** Run `npx ct check <slug> --deep` and `npx ct render <slug>`.
+   Ask the critic to review and score this final encode, preserving the deep gate.
+   Run `npx ct release <slug>` then `npx ct report <slug>`. If playback is unavailable
+   or release fails, list the blockers and label the cut unapproved. Send the user the MP4, the contact sheet and the
    report summary (scores, known issues, what you'd do with another round).

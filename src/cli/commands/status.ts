@@ -33,7 +33,9 @@ export const status: Command = {
       const best = s.best === it.n ? color.green(" ★ best") : "";
       const gate = it.gate ? (it.gate.ok ? color.green(`gate ✔ (${it.gate.warnings}w)`) : color.red(`gate ✖ ${it.gate.errors}e ${it.gate.warnings}w`)) : color.dim("gate —");
       const scores = it.scores ? " scores " + Object.entries(it.scores).map(([k, v]) => `${k[0]}${v}`).join(" ") : "";
-      log(`#${it.n} ${it.hash} ${gate}${it.render ? " · " + (it.render.draft ? "draft" : "final") + " render" : ""}${scores}${best}${cur}`);
+      const playback = it.review ? " · playback " + it.review.playback : "";
+      const release = it.release ? " · signed off " + it.release.at : "";
+      log(`#${it.n} ${it.hash} ${gate}${it.render ? " · " + (it.render.draft ? "draft" : "final") + " render" : ""}${scores}${playback}${release}${best}${cur}`);
       const dir = iterationDir(slug, it.n);
       if (existsSync(dir)) {
         const files = readdirSync(dir).filter((f) => f !== "src" && !f.startsWith("."));

@@ -27,7 +27,7 @@ No GSAP, no network at render time, byte-identical frames across worker counts.
 
 | | |
 |---|---|
-| ![example-launch contact sheet](projects/example-launch/.continuity/sheet.png) | **example-launch** — 31.6s 16:9 launch film for Continuity itself, in litt: left-aligned statements ranked by ink, the product's own artifacts as video-scale UI, one expressive moment per scene, cuts and blurred pushes, a dip into the one centred end card. Gate 0/0/0. |
+| ![example-launch contact sheet](projects/example-launch/.continuity/sheet.png) | **example-launch** — 32.5s 16:9 launch film for Continuity itself, in litt: left-aligned statements ranked by ink, the product's own artifacts as video-scale UI, one expressive moment per scene, carries, a match cut and a portal into the one centred end card. Gate 0/0/0. |
 | ![example-type contact sheet](projects/example-type/.continuity/sheet.png) | **example-type** — 14.3s 9:16 kinetic type in litt: one left edge for every line, emphasis by ink, hard cuts and one dip. Gate 0/0/0. |
 
 ## Install
@@ -82,6 +82,31 @@ jobs:
 ```
 
 Build locally with `docker build -t continuity .` (`--target toolchain` for the other one).
+
+## Art direction and encoded review
+
+Test a real scene before committing to the full edit.
+
+```bash
+npx ct direction
+npx ct direction example-launch --scene check --a cinematic --b enterprise --at 2.65
+npx ct check example-launch
+npx ct review example-launch
+```
+
+The example’s checked-in sheets and report document an earlier cut. The two pilots compare a close-up of the repair with the full interface. The review command
+makes a draft when needed, extracts numbered frames around cuts and motion alerts, measures
+audio, and builds a local player with mobile and frame-step controls. Add `--at 15.9,16.7,17.1` to see adjacent frames at specific times. Follow the
+[agent guide](plugin/skills/continuity/SKILL.md#choose-a-direction-before-building-the-full-cut)
+for direction.json, cue sheets and scoring. Existing projects work without either JSON file.
+
+For local MP4 sign-off run `ct check <slug> --deep`, `ct render <slug>`, then `ct review <slug>`.
+Inspect the final encode and pass `--playback full` to `ct score` after normal and muted mobile
+playback. Use `muted` for silent playback or `sampled` for frame inspection alone.
+`ct release <slug>` verifies the final MP4, declared claims, gate, QC, playback record and five
+scores. It accepts a documented warning rationale via `--justify`. Playback is self-reported.
+Sampled review alone cannot approve release. Nothing is published. `ct report` summarizes
+the current iteration, keeping earlier winners separate.
 
 ## How it works
 
@@ -194,8 +219,8 @@ resources, and `make-video` / `review` are prompts.
 | Setup | `doctor` · `init_repo` · `list_projects` · `new_project` |
 | Project files (sandboxed to a project's sources; writes return lint findings) | `list_project_files` · `read_project_file` · `write_project_file` |
 | Gate | `lint` · `check` · `timeline` |
-| Eyes (images) | `stills` · `contact_sheet` · `motion_strip` · `motion_analysis` |
-| Ship | `render` · `report` |
+| Eyes (images) | `direction` · `video_review` · `stills` · `contact_sheet` · `motion_strip` · `motion_analysis` |
+| Ship | `mix` · `render` · `release` · `report` |
 | Bookkeeping | `status` · `score` · `compare` · `verdict` · `restore` |
 | Reference | `catalog` |
 
@@ -208,7 +233,7 @@ Claude Code users don't need this: the plugin drives `npx ct` directly.
 ## CLI
 
 `npx ct <command>` — `init · new · build · lint · check · timeline · stills · sheet ·
-strip · render · motion · status · score · compare · verdict · restore · report ·
+strip · direction · mix · review · release · render · motion · status · score · compare · verdict · restore · report ·
 docs · licenses · gate-status · doctor · mcp`. `npx ct <command> --help` for options.
 
 ## Design system: litt
@@ -264,7 +289,7 @@ CT_SLOW=1 pnpm test                 # + browser tests: every seeded defect is ca
 npx ct licenses                     # OSI-only production dependencies
 node scripts/pack-smoke.mjs --browser [--pm pnpm]   # the packed tarball, driven in a fresh repo
 claude plugin validate ./plugin --strict
-pnpm bench run                      # headless /make-video over bench/briefs (slow; costs tokens)
+pnpm bench run --repeat 3           # headless /make-video over bench/briefs (slow; costs tokens)
 ```
 
 **Releasing:** bump `version` in `package.json` and `plugin/.claude-plugin/plugin.json`,

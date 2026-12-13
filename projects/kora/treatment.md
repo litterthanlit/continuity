@@ -1,0 +1,3 @@
+# Tap into it
+The soundtrack starts as a question. Four little transients become the notes of a groove. The circular grille becomes an equalizer. A hard cut reveals the same holes on the instrument. Punch through the faceplate into its screen, follow four numbered cuts, then see the keys firing in rhythm. Finish with three finishes and a clean brand lock-up.
+Art direction draws on printed Japanese audio catalogs, soft industrial plastics and lacquered orange. A single physical object owns every angle. The red-orange on the record key, LCD and pad lights ties shots together. Energetic camera with longer landings, editorial sans against engraved mono. All art, industrial design, tone synthesis and music created for this film.

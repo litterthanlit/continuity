@@ -32,6 +32,7 @@ export async function energyCurve(file: string): Promise<EnergyCurve> {
     "-f", "null", "-",
   ]);
   const points = parseEnergy(r.stdout + r.stderr);
+  if (r.code || !points.length) throw new Error("No usable motion data: " + r.stderr.slice(-500));
   const sorted = points.map((p) => p[1]).sort((a, b) => a - b);
   const baseline = sorted[Math.floor(sorted.length * 0.1)] ?? 0;
   const fps = points.length > 1 ? Math.round(1 / (points[1][0] - points[0][0])) : 30;

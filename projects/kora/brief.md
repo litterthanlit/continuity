@@ -1,0 +1,2 @@
+# Kora K–01
+A 21-second concept launch for a fictional handheld sampler. For producers who hear rhythms in ordinary objects. The listener should be able to follow a glassy four-note tap through capture, slicing and performance even on mute. Introduce the instrument by second three and close on the mark and promise. 1920 × 1080 at 30 fps. A speculative product film, with no price, availability or real endorsements.

@@ -1,0 +1,10 @@
+{
+  "profile": "cinematic",
+  "reason": "The overlap needs to be recognizable even in a small feed.",
+  "hook": "Agents can write motion but cannot see it.",
+  "action": "Follow one detected collision into a close-up and watch it resolve.",
+  "payoff": "Return to the wider frame as the gate turns green.",
+  "claims": [
+    {"text":"4.6/5 score and energy curve","kind":"illustrative"}
+  ]
+}

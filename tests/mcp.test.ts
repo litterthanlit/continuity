@@ -52,7 +52,7 @@ describe("MCP server (stdio)", () => {
   it("lists the studio's tools with input schemas", async () => {
     const { tools } = await client.listTools();
     const names = tools.map((t) => t.name);
-    for (const n of ["doctor", "init_repo", "new_project", "write_project_file", "lint", "check", "stills", "contact_sheet", "render", "score", "compare", "verdict", "restore", "catalog"]) {
+    for (const n of ["doctor", "init_repo", "new_project", "write_project_file", "lint", "check", "stills", "contact_sheet", "render", "direction", "mix", "video_review", "release", "score", "compare", "verdict", "restore", "catalog"]) {
       expect(names).toContain(n);
     }
     expect(tools.find((t) => t.name === "check")?.inputSchema.properties).toHaveProperty("deep");
@@ -137,5 +137,19 @@ describe("MCP server (stdio)", () => {
     expect(r.isError).toBeFalsy();
     expect(r.structuredContent).toMatchObject({ ok: true, draft: true });
     expect(String(r.structuredContent?.output)).toMatch(/demo-.*-draft\.mp4$/);
+  }, 300_000);
+
+  it("compares pilot treatments and returns encoded evidence without approving a draft", async () => {
+    const pilot = await call("direction", { slug: "demo", scene: "hook", a: "cinematic", b: "editorial" });
+    expect(pilot.structuredContent).toMatchObject({ identical: false });
+    expect(pilot.content.some(c => c.type === "image")).toBe(true);
+    const review = await call("video_review", { slug: "demo", at: [0.35] });
+    expect(review.structuredContent).toMatchObject({ video: "render-draft.mp4", audio: { present: false } });
+    expect(review.content.filter(c => c.type === "image").length).toBeGreaterThanOrEqual(2);
+    const marks = { slug: "demo", playback: "sampled", intent: 4, composition: 4, typography: 4, temporal: 4, craft: 4 };
+    expect((await call("score", marks)).structuredContent).toMatchObject({ passesBar: true });
+    expect((await call("release", { slug: "demo" })).structuredContent).toMatchObject({ ok: false });
+    await call("write_project_file", { slug: "demo", path: "brief.md", content: "A new objective" });
+    expect((await call("score", marks)).isError).toBe(true);
   }, 300_000);
 });

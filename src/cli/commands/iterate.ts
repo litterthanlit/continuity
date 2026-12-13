@@ -1,3 +1,4 @@
+import { validReview } from "../lib/review.js";
 import { copyFileSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { buildProject } from "../../build/build.js";
@@ -17,7 +18,7 @@ export const AXES = ["intent", "composition", "typography", "temporal", "craft"]
 export const score: Command = {
   name: "score",
   summary: "Record critique scores (1–5 per axis) and an optional critique file on the current iteration.",
-  usage: "ct score <project> --intent N --composition N --typography N --temporal N --craft N [--note \"…\"] [--file critique.md | --critique \"markdown\"]",
+  usage: "ct score <project> --intent N --composition N --typography N --temporal N --craft N [--playback sampled|muted|full] [--note \"…\"] [--file critique.md | --critique \"markdown\"]",
   async run(a) {
     const slug = requireSlug(a);
     const scores: Record<string, number> = {};
@@ -28,8 +29,13 @@ export const score: Command = {
       scores[ax] = v;
     }
     const it = currentIteration(slug);
+    const playback = a.flags.playback;
+    if (playback !== undefined && playback !== "sampled" && playback !== "muted" && playback !== "full") throw new UsageError("Invalid playback mode");
+    const evidence = validReview(slug, it.dir, it.record.hash);
+    if (playback && (!evidence || evidence.digest !== it.record.render?.digest)) throw new UsageError("Run ct review on this cut and brief before recording playback");
+    const review = evidence && playback ? { playback, digest: evidence.digest, editorial: evidence.editorial } as const : undefined;
     const mean = Math.round((AXES.reduce((s, k) => s + scores[k], 0) / AXES.length) * 10) / 10;
-    updateIteration(slug, it.n, { scores: { ...scores, mean }, note: flagStr(a, "note") ?? it.record.note });
+    updateIteration(slug, it.n, { review, release: undefined, scores: { ...scores, mean }, note: flagStr(a, "note") ?? it.record.note });
     const file = flagStr(a, "file");
     if (file) copyFileSync(file, join(it.dir, "critique.md"));
     const critique = flagStr(a, "critique");
@@ -38,13 +44,14 @@ export const score: Command = {
     const pass = AXES.every((k) => scores[k] >= 4);
     const st = readState(slug);
     const rec = st.iterations.find((i) => i.n === it.n);
-    if (st.best === undefined && rec?.gate?.ok) {
+    if (st.best === it.n && !pass) { delete st.best; writeState(slug, st); }
+    if (pass && st.best === undefined && rec?.gate?.ok) {
       st.best = it.n;
       writeState(slug, st);
       ok(`iteration ${it.n} is the first scored iteration with a clean gate — marked best`);
     }
     emitResult({ iteration: it.n, scores: { ...scores, mean }, passesBar: pass, best: readState(slug).best ?? null });
-    log(pass ? "passes the bar (all axes ≥ 4) — if the gate is clean, it can ship." : "below the bar (every axis must be ≥ 4) — fix the top issues and iterate.");
+    log(pass ? "Creative scores pass. Run ct release to verify delivery readiness." : "below the bar (every axis must be ≥ 4) — fix the top issues and iterate.");
     return 0;
   },
 };
@@ -67,6 +74,7 @@ export const verdict: Command = {
     const best = s.best ? get(s.best) : undefined;
     const gateOk = w.gate?.ok ?? false;
     if (!gateOk) warn(`#${winner} has no passing gate — not promoting to best`);
+    else if (!AXES.every(k => (w.scores?.[k] ?? 0) >= 4)) warn("Winner is below the creative bar");
     else if (!best || (w.gate!.errors <= (best.gate?.errors ?? Infinity) && s.best !== winner)) {
       s.best = winner;
       ok(`#${winner} is now the best iteration`);

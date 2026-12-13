@@ -13,8 +13,10 @@ export interface IterationRecord {
   n: number;
   hash: string;
   createdAt: string;
-  gate?: { ok: boolean; errors: number; warnings: number; at: string };
-  render?: { file: string; draft: boolean; at: string };
+  gate?: { deep?: boolean; ok: boolean; errors: number; warnings: number; at: string };
+  render?: { file: string; draft: boolean; at: string; digest?: string };
+  review?: { playback: import("./review.js").Playback; digest: string; editorial: string };
+  release?: { digest: string; editorial: string; at: string; justification?: string };
   scores?: Record<string, number>;
   note?: string;
 }
@@ -82,7 +84,7 @@ export function iterationDir(slug: string, n: number) {
   return join(stateDir(slug), "iterations", pad(n));
 }
 
-const SNAPSHOT = ["storyboard.json", "scenes", "lib", "theme.ts", "assets"];
+const SNAPSHOT = ["storyboard.json", "direction.json", "sound.json", "scenes", "lib", "theme.ts", "assets"];
 
 /** The iteration matching the project's current sources (created on first use). */
 export function currentIteration(slug: string): { n: number; dir: string; record: IterationRecord; isNew: boolean } {
@@ -149,7 +151,7 @@ export interface CheckRecord {
  * that were audited. `builtHash` is the build's hash, taken before the audit: if the sources on
  * disk no longer match it, the result belongs to an earlier version and nothing is recorded.
  */
-export function recordCheck(slug: string, builtHash: string, findings: Finding[], scene?: string): CheckRecord {
+export function recordCheck(slug: string, builtHash: string, findings: Finding[], scene?: string, deep = false): CheckRecord {
   const it = currentIteration(slug);
   if (it.record.hash !== builtHash) {
     const changed: Finding = {
@@ -164,7 +166,7 @@ export function recordCheck(slug: string, builtHash: string, findings: Finding[]
   const name = scene ? `findings-${scene}.json` : "findings.json";
   writeFindings(it.dir, name, findings);
   const c = countBySeverity(findings);
-  if (!scene) updateIteration(slug, it.n, { gate: { ok: c.errors === 0, errors: c.errors, warnings: c.warnings, at: new Date().toISOString() } });
+  if (!scene) updateIteration(slug, it.n, { release: undefined, gate: { deep, ok: c.errors === 0, errors: c.errors, warnings: c.warnings, at: new Date().toISOString() } });
   return { iteration: it.n, findingsFile: join(it.dir, name), findings, stale: false };
 }
 

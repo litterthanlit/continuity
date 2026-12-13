@@ -96,3 +96,31 @@ describe("restoreIteration", () => {
     expect(readFileSync(join(store.iterationDir("demo", saved), "src", "scenes", "a.tsx"), "utf8")).toBe("export default 11;\n");
   });
 });
+
+it("restores the treatment and sound cues with the source snapshot", () => {
+  const files = ["direction.json", "sound.json"].map(f => join(root, "projects", "demo", f));
+  for (const f of files) writeFileSync(f, "first");
+  const original = store.currentIteration("demo").n;
+  for (const f of files) writeFileSync(f, "second");
+  store.restoreIteration("demo", original);
+  for (const f of files) expect(readFileSync(f, "utf8")).toBe("first");
+});
+
+it("invalidates review when only the brief or the encoded bytes change", async () => {
+  const { digest, editorialHash, validReview } = await import("../src/cli/lib/review.js");
+  const slug = "demo";
+  const it = store.currentIteration(slug);
+  const video = "render.mp4";
+  const file = join(it.dir, video);
+  const brief = join(root, "projects", slug, "brief.md");
+  writeFileSync(file, "first");
+  writeFileSync(brief, "one");
+  const hash = it.record.hash;
+  writeFileSync(join(it.dir, "review.json"), JSON.stringify({ video, hash, digest: digest(file), editorial: editorialHash(slug) }));
+  expect(validReview(slug, it.dir, hash)).toBeDefined();
+  writeFileSync(brief, "two");
+  expect(validReview(slug, it.dir, hash)).toBeUndefined();
+  writeFileSync(brief, "one");
+  writeFileSync(file, "replacement");
+  expect(validReview(slug, it.dir, hash)).toBeUndefined();
+});
