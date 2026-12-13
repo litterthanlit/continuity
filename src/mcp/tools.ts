@@ -362,6 +362,15 @@ export function registerTools(server: McpServer, ws: Workspace) {
     async ({ slug, at }, ctx) => ct(ws, ctx, ["review", slug, ...flag("at", at?.join(","))], { key: slug, images: r => strs(r, "images") }),
   );
   server.registerTool(
+    "av_critic",
+    {
+      title: "Inspect audiovisual evidence and try bounded revisions",
+      description: "After video_review, analyze the actual encode locally. Optional rounds create isolated trial projects from a deep-checked draft. No uploads, source replacement, playback approval or publication.",
+      inputSchema: z.object({ slug, rounds: z.number().int().min(0).max(3).optional() }).strict(),
+    },
+    async ({ slug, rounds }, ctx) => ct(ws, ctx, ["critic", slug, ...flag("rounds", rounds)], { key: slug }),
+  );
+  server.registerTool(
     "release",
     {
       title: "Verify local release",

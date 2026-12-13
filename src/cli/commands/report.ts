@@ -57,6 +57,14 @@ export const reportCmd: Command = {
       const evidence = validReview(slug, dir, it.hash);
       if (evidence && evidence.digest === it.render?.digest) {
         lines.push(evidence.audio.present ? `- Audio · ${evidence.audio.lufs} LUFS · ${evidence.audio.truePeakDb} dBTP` : "- Audio · silent");
+        const criticFile = join(dir, "critic.json");
+        if (existsSync(criticFile)) {
+          const critic = JSON.parse(readFileSync(criticFile, "utf8"));
+          if (critic.hash === it.hash && critic.digest === evidence.digest && critic.editorial === evidence.editorial) {
+            const mode = critic.creative ? "local measurements and model review" : "local measurements";
+            lines.push(`- Independent critic · ${mode} · Technical issues ${critic.issues.length} · Shots ${critic.shots.length}`);
+          }
+        }
       }
       if (it.release && evidence && it.release.digest === evidence.digest && it.release.editorial === editorialHash(slug)) lines.push(`- Released: ${it.release.at} · ${it.release.justification ?? "no exceptions"}`);
       else lines.push("- Release pending");
