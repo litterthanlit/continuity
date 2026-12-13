@@ -5,6 +5,7 @@ import { projectDir, WORK_ROOT } from "../../paths.js";
 import { directionSchema } from "../../themes/direction.js";
 import { flagStr, requireSlug } from "../lib/args.js";
 import type { Command } from "../lib/command.js";
+import { probe } from "../lib/ffmpeg.js";
 import { fail, ok } from "../lib/log.js";
 import { emitResult } from "../lib/result.js";
 import { digest, validReview, type Review } from "../lib/review.js";
@@ -40,6 +41,14 @@ export const release: Command = {
     const issues = releaseIssues(it, review, justification);
     const file = it.render && resolve(WORK_ROOT, it.render.file);
     if (!file || !existsSync(file) || digest(file) !== it.render?.digest) issues.push("Delivery file missing or changed");
+    else if (!it.render?.draft && file.endsWith(".mp4")) {
+      const info = await probe(file);
+      const coverage = readFindings(dir, "findings.json").find(f => f.rule === "frame-coverage")?.data;
+      if (coverage?.first !== 0 || coverage.fps !== info.fps || typeof coverage.count !== "number" ||
+          !info.frames || coverage.count < info.frames) {
+        issues.push("Missing full frame coverage for this encode. Run ct check --deep");
+      }
+    }
     if (!existsSync(join(dir, "motion.json"))) issues.push("Missing motion analysis");
     const treatment = join(projectDir(slug), "direction.json");
     if (existsSync(treatment)) {

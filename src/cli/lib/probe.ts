@@ -1,3 +1,4 @@
+import { auditFrames } from "./frame-audit.js";
 import type { BuildResult } from "../../build/build.js";
 import type { Finding } from "../../spec/findings.js";
 import { fonts, hasTabularFigures, symbolFonts } from "../../themes/fonts.js";
@@ -6,6 +7,7 @@ import { fieldContrast } from "./field-contrast.js";
 import { fieldTimes, keyTimes } from "./times.js";
 
 interface Measured {
+  allow: string[];
   id: string;
   /** inside a UI-kit mockup */
   ui: boolean;
@@ -108,6 +110,7 @@ window.__ctMeasure = function (time, neutral) {
     out.push({
       // (camera transforms restored below)
       clip: clip,
+      allow: (el.getAttribute("data-ct-allow-overlap") || "").split(/\\s+/),
       anc: anc,
       id: id,
       scene: id.slice(0, id.indexOf(".")),
@@ -230,15 +233,16 @@ function midMotionTimes(build: BuildResult, max = 48): number[] {
  * need our timeline semantics — safe areas at settled frames, minimum
  * effective type size, text-on-text collisions mid-motion, font loading.
  */
-export async function probeProject(build: BuildResult, opts: { scene?: string } = {}): Promise<Finding[]> {
+export async function probeProject(build: BuildResult, opts: { scene?: string; deep?: boolean } = {}): Promise<Finding[]> {
   if (!build.timeline || !build.storyboard) return [];
   const { width, height } = build.timeline;
+  const { fps, duration } = build.timeline;
   const portrait = height > width;
   const findings: Finding[] = [];
   const win = opts.scene ? build.timeline.scenes.find((s) => s.scene === opts.scene) : undefined;
   const inWin = (t: number) => !win || (t >= win.start && t <= win.start + win.duration);
   const settled = keyTimes(build).filter((k) => inWin(k.t));
-  const moving = midMotionTimes(build).filter(inWin);
+  const moving = opts.deep ? [] : midMotionTimes(build).filter(inWin);
   const srv = await serveDir(build.dir);
   try {
     await withBrowser(async (browser) => {
@@ -342,6 +346,7 @@ export async function probeProject(build: BuildResult, opts: { scene?: string } 
       }
 
       await page.evaluate(MEASURE_SCRIPT);
+      if (opts.deep) findings.push(...await auditFrames(page, fps, win?.start ?? 0, win ? win.start + win.duration : duration));
       const measure = (t: number, neutral = false): Promise<Measured[]> =>
         page.evaluate(
           (time: number, n: boolean) => (window as unknown as { __ctMeasure: (t: number, n: boolean) => Measured[] }).__ctMeasure(time, n),
@@ -467,7 +472,7 @@ export async function probeProject(build: BuildResult, opts: { scene?: string } 
           for (let j = i + 1; j < ms.length; j++) {
             const a = ms[i];
             const b = ms[j];
-            if (a.scene !== b.scene) continue;
+            if (a.scene !== b.scene || a.allow.includes(b.id) || b.allow.includes(a.id)) continue;
             // UI layered over UI (a toast over a window) is composition, not a collision.
             if (a.ui && b.ui) continue;
             const ix = Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x));

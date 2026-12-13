@@ -19,6 +19,12 @@ time, unsettled motion, more than one accent fill, colour that isn't light or da
 the wrong register is itself an **Intent** finding — a product walkthrough cut like a reel, or a
 brand reel that never gets off the ground.
 
+Before delivery, run `ct check <slug> --deep` and inspect the frame count in the findings.
+Use `ct review <slug>` to inspect frame alerts and their neighbors. Check whether a crop
+hides necessary copy or follows a deliberate camera push. Review both edges of a possible
+flash. Identify intentional text overlaps by exact element pair using
+`data-ct-allow-overlap="scene.other"` on one owner. Keep unrelated pairs visible to the probe.
+
 ## Gather evidence (in this order)
 1. Read the current full check, running `npx ct check <slug>` only if missing — errors are automatic fails; read warnings. The `litt-*`,
    `spring-bounce`, `expressive-budget`, `material-motion`, `property-motion`, `travel-too-far`,

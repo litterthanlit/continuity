@@ -108,6 +108,31 @@ scores. It accepts a documented warning rationale via `--justify`. Playback is s
 Sampled review alone cannot approve release. Nothing is published. `ct report` summarizes
 the current iteration, keeping earlier winners separate.
 
+### Frame-by-frame checks
+
+Run `ct check kora --deep` before delivery, then `ct review kora`. For faster iteration use
+`ct check kora --scene play --deep`. Isolated scenes cannot establish cross-scene safety.
+The normal check keeps its sampled motion pass.
+
+Deep checks seek the browser at every frame time. Each finding includes a zero-based frame
+number and global time. Review includes the flagged frame and its neighbors from the encode.
+
+- `frame-overlap` checks visible text rectangles across UI and scene boundaries. For an
+  intentional pair, use `<El ct="toast" data-ct-allow-overlap="demo.window">` with the
+  other element's full ID. Separate multiple IDs with spaces. Other pairs still get checked.
+- `frame-clipped` flags a crop during a hold or text that never becomes fully visible
+  after a partial reveal. Entrance and exit wipes may clip while revealing or hiding.
+- `frame-read-time` compares visible time and the longest uninterrupted, complete hold
+  against the reading budget and 0.6s hold minimum. Use separate IDs for distinct messages.
+- `frame-flash` flags one- or two-frame text appearances, dropouts and brief replacements.
+  Encoded motion analysis also warns about paired changes in luminance (`motion-flash`).
+
+The browser pass estimates visible text using DOM ranges, font metrics, opacity, viewport,
+overflow and simple CSS inset masks. It covers text owned by named elements outside
+`data-layout-ignore`. Arbitrary masks, rotated type, opaque foreground layers and text baked
+into media require visual review. Inspect warnings before justifying intentional effects.
+If a previous deep check has no frame coverage record, rerun it before local release.
+
 ## How it works
 
 ```

@@ -11,7 +11,7 @@ import { log } from "../lib/log.js";
 import { emitResult } from "../lib/result.js";
 import { digest, editorialHash, measureAudio, reviewFrames } from "../lib/review.js";
 import { sheetHtml } from "../lib/sheet.js";
-import { currentIteration } from "../lib/store.js";
+import { currentIteration, readFindings } from "../lib/store.js";
 import { motion } from "./motion.js";
 
 export const review: Command = {
@@ -35,7 +35,19 @@ export const review: Command = {
     const energy = JSON.parse(readFileSync(join(it.dir, "motion.json"), "utf8")) as { spikes: number[]; deadZones: number[][] };
     const extra = flagNums(a, "at") ?? [];
     if (extra.some(t => t < 0 || t >= info.duration)) throw new UsageError("--at times must fall inside the film");
-    const frames = reviewFrames(b.timeline.scenes, info.fps, info.frames || Math.round(info.fps * info.duration), [...extra, ...energy.spikes, ...energy.deadZones.flat()]);
+    const alerts: number[] = [];
+    for (const f of readFindings(it.dir, "findings.json")) {
+      if (!f.rule.startsWith("frame-") || f.time === undefined) continue;
+      alerts.push(f.time);
+      // Include the restored frame even when both frames of a flash were affected.
+      if (f.rule === "frame-flash") alerts.push(f.time + 1 / info.fps);
+    }
+    for (const f of readFindings(it.dir, "render-findings.json")) {
+      if (f.rule === "motion-flash" && f.time !== undefined && typeof f.data?.end === "number") {
+        alerts.push(f.time, f.data.end);
+      }
+    }
+    const frames = reviewFrames(b.timeline.scenes, info.fps, info.frames || Math.round(info.fps * info.duration), [...extra, ...alerts, ...energy.spikes, ...energy.deadZones.flat()]);
     const dir = mkdtempSync(join(it.dir, "review-"));
     const filter = frames.map(({ n }) => "eq(n," + n + ")").join("+");
     const r = await ffmpeg(["-v", "error", "-i", file, "-vf", "select='" + filter + "',scale=390:-2", "-fps_mode", "vfr", "-q:v", "2", join(dir, "%d.jpg")]);

@@ -82,6 +82,29 @@ export function analyzeEnergy(curve: EnergyCurve, build: BuildResult): EnergyAna
     if (isolated && !explained) spikes.push(t);
   }
 
+  // Adjacent peaks hide each other in the isolated-jolt detector. Check for
+  // a brief excursion even at a cut, where one edge may be intentional.
+  for (let i = 0; i < vals.length - 1; i++) {
+    if (vals[i] < Math.max(12, median * 8)) continue;
+    for (const span of [1, 2]) {
+      const j = i + span;
+      if (j >= vals.length) break;
+      const low = Math.min(vals[i], vals[j]);
+      const high = Math.max(vals[i], vals[j]);
+      const outside = Math.max(vals[i - 1] ?? 0, vals[j + 1] ?? 0, span === 2 ? vals[i + 1] : 0);
+      if (low < high * 0.75 || low <= outside * 3) continue;
+      const time = curve.points[i][0];
+      findings.push({
+        source: "render", rule: "motion-flash", severity: "warning", time,
+        message: `Possible ${span}-frame flash at ${fmtTime(time)} (paired changes in luminance)`,
+        suggestion: "Inspect both edges in ct review and confirm any deliberate flash.",
+        data: { end: curve.points[j][0], frames: span },
+      });
+      i = j;
+      break;
+    }
+  }
+
   for (const [a, b] of deadZones) {
     // Holds at the very end (end card) are expected; inside the edit they are dead air.
     const atEnd = b >= end - 0.05;
