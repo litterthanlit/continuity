@@ -33,7 +33,7 @@ export const newProject: Command = {
   name: "new",
   summary: "Scaffold a project from the template (brief, storyboard, one scene).",
   usage:
-    `ct new <project> [--aspect ${Object.keys(ASPECTS).join("|")}] [--theme ${Object.keys(themes).join("|")}] [--title "…"]\n` +
+    `ct new <project> [--aspect ${Object.keys(ASPECTS).join("|")}] [--theme ${Object.keys(themes).join("|")}] [--type ${KIT_NAMES.join("|")}] [--title "…"]\n` +
     `  --theme  litt-dark (default) or litt-light; both are first-class`,
   async run(a) {
     const slug = requireSlug(a);

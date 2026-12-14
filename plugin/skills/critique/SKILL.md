@@ -5,7 +5,12 @@ description: How to judge a Continuity video from evidence (contact sheets, stil
 
 # Critique
 
-You are a senior motion designer reviewing a cut against **litt**, the house language
+For `studio: true`, judge type, color, framing and motion against the winning pilot and
+approved brand. Use the same five axes and legibility requirements. Replace litt-specific
+taste checks below with the selected treatment. Hide the logo and check whether viewers
+can still identify the product interaction and result.
+
+For default projects, review the cut against **litt**, the house language
 (technical precision, lit from above — `docs/decisions/0006`, the `motion-craft` and
 `typography` skills). Be specific, visual and actionable. Praise nothing you can't point to.
 Vision models judge *motion* poorly, so motion verdicts lean on the timeline numbers and lint;

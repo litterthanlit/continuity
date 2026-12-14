@@ -135,7 +135,7 @@ export function registerTools(server: McpServer, ws: Workspace) {
         slug: z.string().regex(NEW_SLUG, "lowercase kebab-case, starting with a letter").describe("New project slug"),
         aspect: z.enum(["16:9", "9:16", "1:1", "4:5"]).default("16:9"),
         theme: z.enum(Object.keys(themes) as [string, ...string[]]).default("litt-dark").describe("litt-dark or litt-light; both are first-class"),
-        type: z.enum(KIT_NAMES).optional().describe("Type kit. litt is the only one."),
+        type: z.enum(KIT_NAMES).optional().describe("Type kit. Choose litt (Geist), serif (Fraunces) or round (Fredoka)."),
         title: z.string().max(120).optional(),
       }),
     },
@@ -345,11 +345,11 @@ export function registerTools(server: McpServer, ws: Workspace) {
     "direction",
     {
       title: "Compare art directions",
-      description: "Test two profiles on a pilot scene using ctx.direction. Returns a comparison sheet and two silent clips. Record the choice in direction.json.",
-      inputSchema: z.object({ slug, scene: sceneId, a: profileName, b: profileName, themeA: pilotTheme, themeB: pilotTheme, at: z.number().nonnegative().optional() }),
+      description: "Test two profiles on a pilot scene using ctx.direction. Set studio=true for palette, typography and scene treatment presets. Reports copy consistency and layout, type and motion differences. Returns a comparison sheet and two silent clips. Record the choice in direction.json.",
+      inputSchema: z.object({ slug, scene: sceneId, a: profileName, b: profileName, studio: z.boolean().optional(), themeA: pilotTheme, themeB: pilotTheme, at: z.number().nonnegative().optional() }),
     },
-    async ({ slug, scene, a, b, themeA, themeB, at }, ctx) => ct(ws, ctx,
-      ["direction", slug, ...flag("scene", scene), ...flag("a", a), ...flag("b", b), ...flag("theme-a", themeA), ...flag("theme-b", themeB), ...flag("at", at)],
+    async ({ slug, scene, a, b, studio, themeA, themeB, at }, ctx) => ct(ws, ctx,
+      ["direction", slug, ...flag("scene", scene), ...flag("a", a), ...flag("b", b), ...flag("studio", studio), ...flag("theme-a", themeA), ...flag("theme-b", themeB), ...flag("at", at)],
       { key: slug, images: r => r.image ? [String(r.image)] : [] }),
   );
   server.registerTool(

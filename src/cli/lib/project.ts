@@ -52,7 +52,12 @@ export async function buildAndLint(slug: string, opts: { hf?: boolean; scene?: s
   if (build.timeline) findings.push(...lintTimeline(build));
   // Keep drafts inspectable. Proof failures are non-waivable at release.
   if (build.ok) findings.push(...productProof(build, projectDir(slug), opts.scene).issues.map(f => ({ ...f, severity: "warning" as const })));
-  findings.push(...lintSources(projectDir(slug)));
+  for (const finding of lintSources(projectDir(slug))) {
+    // Studio typography and decorative choices are advisory. Determinism,
+    // accessibility, geometry and product evidence keep their normal gates.
+    if (build.direction?.studio && finding.rule.startsWith("litt-") && finding.severity === "warning") finding.severity = "info";
+    findings.push(finding);
+  }
   if (build.ok && opts.hf !== false) findings.push(...(await hfLint(build.dir)));
   // Scene mode: other scenes are placeholders, so only this scene's findings mean anything.
   if (opts.scene) findings = findings.filter((f) => !f.scene || f.scene === opts.scene || f.source === "schema");

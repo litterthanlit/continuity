@@ -1,3 +1,4 @@
+import { treatments } from "./studio.js";
 import { z } from "zod";
 
 // Shared vocabulary for directors, scene code and the preview command.
@@ -17,6 +18,7 @@ function profilesKeys() {
 const line = z.string().trim().min(1).max(1000);
 export const directionSchema = z.object({
   profile: profileName,
+  studio: z.boolean().optional(),
   theme: z.enum(["litt-dark", "litt-light"]).optional(),
   reason: line,
   hook: line,
@@ -32,5 +34,5 @@ export const directionSchema = z.object({
 
 export type Direction = z.infer<typeof directionSchema>;
 export function resolveDirection(d: Direction) {
-  return { ...d, ...profiles[d.profile] };
+  return { ...d, ...profiles[d.profile], treatment: d.studio ? treatments[d.profile] : undefined };
 }

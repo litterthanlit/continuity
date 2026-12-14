@@ -1,0 +1,9 @@
+{
+  "profile": "enterprise",
+  "studio": true,
+  "reason": "The timer and task should be equally clear on a desktop.",
+  "hook": "A timer is ready to turn.",
+  "action": "The hand snaps into place.",
+  "payoff": "The focus session begins.",
+  "claims": [{ "text": "Tempo is a fictional focus timer.", "kind": "illustrative" }]
+}

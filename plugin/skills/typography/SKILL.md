@@ -5,11 +5,11 @@ description: litt's typography for Continuity videos — Geist and Geist Mono in
 
 # Typography: litt at video scale
 
-Continuity's type is **litt** (Nick's design language, `docs/decisions/0006`): technical
+Continuity's default type is **litt** (Nick's design language, `docs/decisions/0006`): technical
 precision, lit from above. One family carries everything — Geist — and rank comes from
-**weight and ink first, then space, and only then from size**. There is one kit, `litt`;
-`ct new` writes `"type": "litt"`. There is nothing else to reach for: the font registry
-is Geist, Geist Mono and the symbol fallbacks.
+**weight and ink first, then space, and only then from size**. The default kit is `litt`. For studio work,
+`serif` uses Fraunces for display and `round` uses Fredoka. Both retain Geist for body copy
+and tabular data. Use the kit's own display metrics and weight in place of the litt-specific values below.
 
 ## The scale
 

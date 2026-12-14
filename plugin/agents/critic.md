@@ -23,7 +23,7 @@ Procedure:
    produced PNG. Look at each still at full size.
 5. Read `projects/<slug>/brief.md` and `storyboard.json` to judge intent. Check direction.json and compare each claim, UI state and CTA to its source. Flag unsupported claims.
 6. Score the 5 axes with evidence, judged in each scene's register (storyboard
-   `register`), and fill in the litt signature checklist — plus the energetic
+   `register`), and check studio scenes against the chosen profile and the approved pilot. For default projects fill in the litt signature checklist — plus the energetic
    checklist for energetic scenes (the critique skill); list ≤ 5 fixes in priority order, each with
    element id, time, observed problem, and a concrete code/token change; list
    what must be kept.

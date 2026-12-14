@@ -1,0 +1,17 @@
+{
+  "title": "Tempo",
+  "format": { "aspect": "16:9", "fps": 30 },
+  "scenes": [{
+    "id": "focus",
+    "duration": 3,
+    "intent": "Turn a timer to start a focus session.",
+    "text": { "name": "Tempo", "headline": "Time to focus.", "state": "Session started" },
+    "beats": [{ "id": "open", "at": 0.1 }, { "id": "turn", "at": 0.65 }, { "id": "confirm", "at": 1.4 }],
+    "elements": [
+      { "id": "name", "role": "label", "anchor": "A2" },
+      { "id": "headline", "role": "headline", "anchor": "A3:C4" },
+      { "id": "dial", "role": "ui", "anchor": "D2:F5" },
+      { "id": "state", "role": "label", "anchor": "A5" }
+    ]
+  }]
+}

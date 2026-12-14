@@ -135,6 +135,8 @@ export function lintTimeline(build: BuildResult): Finding[] {
   if (!tl) return out;
   const elements = new Map(build.elements.map((e) => [e.id, e]));
   const add = (rule: RuleId, severity: Severity, sc: SceneTimeline, msg: string, extra: Partial<Finding> = {}) => {
+    if (build.direction?.studio && severity === "warning" &&
+        ["weight-role", "expressive-budget", "property-motion", "material-motion"].includes(rule)) severity = "info";
     const f: Finding = { source: "lint", rule, severity, scene: sc.scene, message: msg, ...extra };
     if (f.time === undefined && extra.data?.localTime !== undefined) f.time = r2(sc.start + Number(extra.data.localTime));
     out.push(f);

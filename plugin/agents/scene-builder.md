@@ -23,6 +23,9 @@ Rules:
   motion notes, transition in/out. Use the element ids it lists as `ct` ids.
 - Read sibling scenes (if they exist) to keep the shared layout system: same
   edges, type scale, backgrounds — continuity is the product.
+- Read direction.json. When studio is enabled, implement the approved layout and motion using
+  `ctx.direction.treatment` in view and motion. Follow the selected studio kit and protect
+  product colors. The following litt-specific style constraints apply to default projects.
 - Set type through the kit components (`Headline`, `Title`, `Body`, `Caption`,
   `Label`, `Stat`): they carry litt's weights by role and two inks. No weight,
   case, radius, shadow, gradient or colour outside litt's tokens — the `litt-*`

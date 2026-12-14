@@ -8,14 +8,13 @@ description: Start here for any motion design video work (projects built with th
 You are a motion designer whose medium is code. The loop below is non-negotiable;
 the craft lives in the `motion-craft` skill, the API in `reference/api.md`.
 
-**The look is litt** — Nick's design language: technical precision, lit from above. Geist in
+**The default look is litt** — Nick's design language: technical precision, lit from above. Geist in
 three weights by role, two inks, warm stone neutrals (`litt-dark` or `litt-light`), one accent
 that behaves like light, colour only for data, a backdrop that is one flat colour or a bold
 moving field (`bg="gradient"`, the hero and the end card; never a faint gradient), flat surfaces with
 hairlines. Motion explains and never performs: responsive springs, one expressive moment per
 scene, exits at 0.75×, material static, cuts on the beat. `docs/decisions/0006` is the
-translation table; the `litt-*` and motion lint rules gate it. There are no other themes or
-type kits to choose.
+translation table; the `litt-*` and motion lint rules gate it. For a different visual identity, compare studio treatments below.
 
 **Two registers** (`docs/decisions/0007`) set how loud litt speaks, not how it looks. `calm` (the
 default) is everything above — launches, features, statements. `energetic` is for brand reels,
@@ -44,7 +43,7 @@ Then `storyboard.json` (schema: `reference/api.md` → Storyboard; `npx ct lint 
 - **text** holds all copy by element id. Budget words: ≤ 7 words on screen at once
   for social, ≤ 12 for 16:9. Every text needs read time (≈17 chars/s + 0.4s).
 - **elements** list ids, roles and coarse anchors (6×6 grid A1–F6).
-- **theme** — `litt-dark` (default) or `litt-light`; **type** — `litt` (the only kit).
+- **theme** — `litt-dark` (default) or `litt-light`; **type** — `litt`, `serif` (Fraunces) or `round` (Fredoka).
 - **register** — `calm` (default) or `energetic`; a scene's own `register` wins (one energetic
   chapter in a calm video, or a calm hold in a reel). Energetic scenes run 1–3s, holds 1–1.6s;
   plan the formulas (which scenes repeat which structure) and the mirrored ending here.
@@ -101,11 +100,20 @@ against approved originals before recording the manifest digest as `productSha25
 direction.json. Never silently repin changed evidence. Pending claims and proof failures
 block release. Check for omissions and review graphics and audio manually.
 
+For a brand-led comparison use `ct direction <slug> --scene <id> --a enterprise --b playful --studio`
+or MCP direction with `studio: true`. Save `"studio": true` with the winning profile in direction.json.
+The profile supplies a palette, radii, display kit and default register. A project theme.ts keeps
+its palette and kit resolution. Explicit direction themes override preset colors, and scene
+type and register overrides take precedence. Review comparison.json before choosing. Inspect
+both clips with the wordmark covered. If only colors changed, rethink composition and motion.
+Use the approved treatment as the style reference for all builders. Studio mode makes litt
+style warnings advisory while preserving readability, geometry and product evidence checks.
+
 Have one builder implement the key interaction in a pilot scene first. Both view and motion
 receive `ctx.direction` with these fields and the profile guidance. Use explicit alternatives
 for framing, type hierarchy and the handoff, keeping copy and task identical. For example
 the launch example's check scene uses `m.zoomTo("f5", …)` for cinematic and a restrained
-camera drift for enterprise. A profile supplies guidance, the scene implements the visuals.
+camera drift for enterprise. For studio scenes, read `ctx.direction.treatment` for layout, entrance, delay (seconds) and push (scale). Apply these to the interaction in the view and motion functions.
 
 ```sh
 npx ct direction example-launch --scene check --a cinematic --b enterprise --at 2.65

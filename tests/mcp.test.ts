@@ -114,6 +114,13 @@ describe("MCP server (stdio)", () => {
 });
 
 (slow ? describe : describe.skip)("MCP server — browser tools", () => {
+  it("compares studio profiles on a new portrait hook", async () => {
+    expect((await call("new_project", { slug: "studio", aspect: "9:16" })).isError).toBeFalsy();
+    const pilot = await call("direction", { slug: "studio", scene: "hook", a: "enterprise", b: "playful", studio: true });
+    expect(pilot.structuredContent).toMatchObject({ identical: false, comparison: { sameCopy: true, typography: true, motion: true } });
+    expect(pilot.content.some(c => c.type === "image")).toBe(true);
+  }, 120_000);
+
   it("restores a clean scene, gates it, and returns stills + contact sheet as images", async () => {
     // Put the template scene back (the sandbox test broke it) by recreating the project.
     rmSync(join(repo, "projects", "demo"), { recursive: true, force: true });

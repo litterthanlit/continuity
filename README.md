@@ -85,6 +85,41 @@ Build locally with `docker build -t continuity .` (`--target toolchain` for the 
 
 ## Art direction and encoded review
 
+### Compare studio treatments
+
+![Six treatments of the Tempo timer](docs/tempo.jpg)
+
+The same three-second [timer interaction](projects/example-directions/scenes/focus.tsx),
+left to right by row, in enterprise, playful, editorial, cinematic, material and social styles.
+Compare how quickly you can spot the moving hand and read the result in each.
+
+```sh
+npx ct direction --studio
+npx ct direction example-directions --scene focus --a enterprise --b playful --studio
+```
+
+On a new project, try the same command with `--scene hook`. The two MP4s, contact sheet
+and `comparison.json` go into `.continuity/pilots/<scene>/`. Copy the pilots you want to
+keep before another comparison. Inspect both at phone size with the brand name covered.
+The report compares all captured JPEGs, compiled copy, final sampled text positions and
+fonts, and authored motion tracks. A track change outside the sampled window can register
+even if you cannot see it in the clips.
+
+To use the winner, set `"studio": true` and the selected `profile` in
+[direction.json](projects/example-directions/direction.json). The renderer applies the
+palette, radii, display type and default motion register. A project `theme.ts` keeps its
+existing theme and kit resolution. An explicit direction theme overrides the preset
+palette. Otherwise studio type replaces the project default. Per-scene type and explicit
+registers still win. Check any pinned brand evidence after changing profiles.
+
+The starter hook consumes `ctx.direction.treatment` for layout, entrance, delay in seconds
+and camera scale. Use those fields in your own scene code to choreograph the product.
+Without studio mode, existing projects keep their original art direction behavior.
+In studio mode the `litt-*` style rules, weight, expressive budget, material and property
+motion warnings are advisory. Readability, geometry, determinism and proof checks still apply.
+
+### Review the encode
+
 Test a real scene before committing to the full edit.
 
 ```bash
@@ -329,7 +364,7 @@ docs · licenses · gate-status · doctor · mcp`. `npx ct <command> --help` for
 
 ## Design system: litt
 
-Continuity has one look, **litt** — Nick's design language
+Continuity defaults to **litt** — Nick's design language
 ([litt.md](https://github.com/litterthanlit/litt.md)): technical precision, lit from
 above. The translation from web UI to video is
 [`docs/decisions/0006-litt-house-language.md`](docs/decisions/0006-litt-house-language.md).
