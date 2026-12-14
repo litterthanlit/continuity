@@ -164,7 +164,7 @@ export function registerTools(server: McpServer, ws: Workspace) {
     "read_project_file",
     {
       title: "Read project file",
-      description: "Read one source file of a project. Paths are relative to the project: brief.md, treatment.md, direction.json, sound.json, storyboard.json, theme.ts, scenes/<id>.tsx, lib/…, assets/….",
+      description: "Read one source file of a project. Paths are relative to the project: brief.md, treatment.md, campaign.json, direction.json, sound.json, storyboard.json, theme.ts, scenes/<id>.tsx, lib/…, assets/….",
       inputSchema: z.object({ slug, path: z.string().max(200) }),
       annotations: { readOnlyHint: true },
     },
@@ -182,7 +182,7 @@ export function registerTools(server: McpServer, ws: Workspace) {
     {
       title: "Write project file",
       description:
-        "Create or overwrite one source file of a project (brief.md, treatment.md, direction.json, sound.json, storyboard.json, theme.ts, scenes/<id>.tsx, lib/**/*.ts(x)|json, assets/**/*.svg|json|css|txt). Code and storyboard writes run the fast lint and return its findings — fix errors before moving on.",
+        "Create or overwrite one source file of a project (brief.md, treatment.md, campaign.json, direction.json, sound.json, storyboard.json, theme.ts, scenes/<id>.tsx, lib/**/*.ts(x)|json, assets/**/*.svg|json|css|txt). Code and storyboard writes run the fast lint and return its findings — fix errors before moving on.",
       inputSchema: z.object({ slug, path: z.string().max(200), content: z.string() }),
       annotations: { destructiveHint: true, idempotentHint: true },
     },
@@ -341,6 +341,19 @@ export function registerTools(server: McpServer, ws: Workspace) {
     async ({ slug }, ctx) => ct(ws, ctx, ["mix", slug], { key: slug }),
   );
   const pilotTheme = z.enum(["litt-dark", "litt-light"]).optional();
+  server.registerTool(
+    "campaign",
+    {
+      title: "Compose campaign variants",
+      description: "Expand campaign.json into independent projects. Check phone-size review points and return contact sheets. Optional silent previews or deep checks and MP4 renders. Each cut still needs playback, scoring and release.",
+      inputSchema: z.object({ slug, seconds: z.number().int().positive().optional(),
+        aspect: z.enum(["16:9","9:16","1:1","4:5"]).optional(),
+        mode: z.enum(["inspect","preview","render"]).default("inspect") }),
+    },
+    async ({ slug, seconds, aspect, mode }, ctx) => ct(ws, ctx,
+      ["campaign", slug, ...flag("seconds", seconds), ...flag("aspect", aspect), ...(mode === "inspect" ? [] : ["--" + mode])],
+      { key: slug, images: r => strs(r, "images"), timeoutMs: 3600000 }),
+  );
   server.registerTool(
     "direction",
     {

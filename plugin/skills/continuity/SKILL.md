@@ -8,6 +8,9 @@ description: Start here for any motion design video work (projects built with th
 You are a motion designer whose medium is code. The loop below is non-negotiable;
 the craft lives in the `motion-craft` skill, the API in `reference/api.md`.
 
+For multiple placements or cut lengths, load the `campaign` skill. Plan the shot list
+and review points in campaign.json and review each output independently.
+
 **The look is litt** — Nick's design language: technical precision, lit from above. Geist in
 three weights by role, two inks, warm stone neutrals (`litt-dark` or `litt-light`), one accent
 that behaves like light, colour only for data, a backdrop that is one flat colour or a bold

@@ -11,7 +11,7 @@ The loop: brief.md → storyboard.json → style frames → scenes → GATE (che
 
 Hard rules: motion only through the scene's motion(m) function — never CSS animation/transition, timers, Date.now or Math.random; every animated element and every text gets ct="id" matching the storyboard; copy lives in storyboard.json; use tokens (durations, eases, staggers); text stays above the legibility floor; use litt and respect calm or energetic motion bounds; never edit build/.
 
-Tools: mix · direction · video_review · av_critic · product_proof · release · new_project · list/read/write_project_file (sandboxed to the project's sources; writes return lint findings) · lint · check · timeline · stills · contact_sheet · motion_strip · render · motion_analysis · status · score · compare · verdict · restore · report · catalog · doctor · init_repo · list_projects.
+Tools: campaign · mix · direction · video_review · av_critic · product_proof · release · new_project · list/read/write_project_file (sandboxed to the project's sources; writes return lint findings) · lint · check · timeline · stills · contact_sheet · motion_strip · render · motion_analysis · status · score · compare · verdict · restore · report · catalog · doctor · init_repo · list_projects.
 Long operations (check, render) report progress; prefer check with scene=… and render with draft=true while iterating.`;
 
 export function makeVideoPrompt(a: { brief: string; aspect?: string; theme?: string; type?: string }): string {
@@ -29,6 +29,7 @@ ${a.aspect ? `Aspect: ${a.aspect}. ` : ""}${a.theme ? `Theme: ${a.theme}. ` : ""
 5. Gate — check (use scene=<id> while working on one scene; finish with a full check). Fix every error; treat warnings as defects unless the craft is right anyway.
 6. Look + critique — video_review first, then av_critic for local measurements. Watch at 1× and muted mobile size when possible. Pass playback=full to score only after both passes, muted after silent playback or sampled when limited to frames. Study the joins and motion chart, then contact_sheet (anchors=true) and stills; read continuity://guide/critique; score honestly on the five axes with evidence (score). Fix the top ≤ 5 issues only.
 7. Iterate at most 3 rounds. After each: check, look, and if a round seems worse, compare the two iterations, record a verdict, and restore the best.
+For multi-format briefs read continuity://guide/campaign. Write campaign.json, implement responsive scene branches using ctx.campaign, compare the campaign contact sheets, then run each generated slug through the gate and playback loop independently.
 8. Check product_proof against approved inputs, resolve blockers and keep illustrative claims separate. Ship when check has 0 errors and every axis ≥ 4: check deep=true once, render (final), video_review, score final playback, release, report. If release fails, disclose blockers and mark the cut unapproved. Give the user the MP4 path, the contact sheet and a short summary: scores, known issues, what another round would fix.`;
 }
 

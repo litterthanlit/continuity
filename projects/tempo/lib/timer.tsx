@@ -22,16 +22,18 @@ function Display({ seconds }: { seconds: number }) {
   </svg>;
 }
 
-export function Timer({ elapsed, steps }: { elapsed: number; steps: number }) {
+export function Timer({ elapsed, steps, paused }: { elapsed: number; steps: number; paused?: boolean }) {
   return (
     <El ct="body" data-ct-ui="" data-layout-allow-overflow="" style={{ position: "absolute", left: 360, top: 190, width: 1200, height: 700 }}>
       <div style={{ position: "absolute", inset: "100px 107px 90px", borderRadius: 42,
         boxShadow: "4px 8px 8px rgb(23 20 12 / 36%), 18px 34px 32px rgb(30 22 11 / 23%), 32px 72px 92px rgb(30 25 14 / 18%)" }} />
       <div style={{ position: "absolute", inset: 0, background: "url(assets/body.png) center / contain no-repeat" }} />
       <El ct="index" style={{ position: "absolute", left: 682, top: 200, width: 300, height: 300 }}>
-        <div class="bg-accent" style={{ position: "absolute", top: 4, left: 144, width: 12, height: 57, borderRadius: 3,
+        <El ct="pointer" class="bg-accent" style={{ position: "absolute", top: 4, left: 144, width: 12, height: 57, borderRadius: 3,
           boxShadow: "inset 1px 2px 3px rgb(60 12 0 / 50%), 0 1px 2px rgb(255 255 255 / 70%)" }} />
       </El>
+      {paused && <div style={{ position: "absolute", left: 187, top: 304, width: 14, height: 22, borderInline: "5px solid rgb(255 104 48)" }} />}
+      {paused && <div style={{ position: "absolute", left: 414, top: 450, width: 167, height: 107, borderRadius: 13, boxShadow: "inset 4px 8px 14px rgb(68 14 0 / 47%)" }} />}
       {Array.from({ length: steps }, (_, i) =>
         <El key={i} ct={"read" + i} data-layout-allow-overlap="" data-layout-allow-occlusion=""
           style={{ position: "absolute", left: 217, top: 265, color: "rgb(255 104 48)" }}>

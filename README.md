@@ -225,6 +225,22 @@ overflow and simple CSS inset masks. It covers text owned by named elements outs
 into media require visual review. Inspect warnings before justifying intentional effects.
 If a previous deep check has no frame coverage record, rerun it before local release.
 
+## Campaign edits
+
+[Tempo](projects/tempo/campaign.json) makes twelve silent versions from one product.
+The 6s cut starts on the countdown, 15s adds the dial gesture, and 30s shows pause
+and resume. Each cut has landscape, portrait, square and 4:5 compositions.
+
+```sh
+npx ct campaign tempo                             # inspect scheduled frames
+npx ct campaign tempo --preview                   # 12 fps silent MP4s and a comparison viewer
+npx ct campaign tempo --seconds 6 --aspect 9:16 --render
+```
+
+The [campaign guide](plugin/skills/campaign/SKILL.md) covers the shot list,
+responsive scene authoring and phone-size checks. Each generated project gets
+its own evidence and release review. The master keeps its original soundtrack.
+
 ## How it works
 
 ```
@@ -337,6 +353,7 @@ resources, and `make-video` / `review` are prompts.
 | Project files (sandboxed to a project's sources; writes return lint findings) | `list_project_files` · `read_project_file` · `write_project_file` |
 | Gate | `lint` · `check` · `timeline` |
 | Eyes (images) | `direction` · `product_proof` · `video_review` · `av_critic` · `stills` · `contact_sheet` · `motion_strip` · `motion_analysis` |
+| Campaigns | `campaign` |
 | Ship | `mix` · `render` · `release` · `report` |
 | Bookkeeping | `status` · `score` · `compare` · `verdict` · `restore` |
 | Reference | `catalog` |
@@ -350,7 +367,7 @@ Claude Code users don't need this: the plugin drives `npx ct` directly.
 ## CLI
 
 `npx ct <command>` — `init · new · build · lint · check · timeline · stills · sheet ·
-strip · direction · proof · mix · review · critic · release · render · motion · status · score · compare · verdict · restore · report ·
+strip · campaign · direction · proof · mix · review · critic · release · render · motion · status · score · compare · verdict · restore · report ·
 docs · licenses · gate-status · doctor · mcp`. `npx ct <command> --help` for options.
 
 ## Design system: litt
@@ -419,7 +436,6 @@ packaged this way: [`docs/decisions/0002-distribution.md`](docs/decisions/0002-d
 
 - Voiceover with word timings + beat-synced music (storyboard `audio` track).
 - Cloud rendering.
-- Multi-aspect variants from one storyboard (16:9 ↔ 9:16 ↔ 1:1).
 - A web studio over the same CLI; a pairwise judge calibrated on the bench.
 
 ## License

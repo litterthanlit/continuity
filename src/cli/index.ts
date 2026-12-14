@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { campaign } from "./commands/campaign.js";
 import { proof } from "./commands/proof.js";
 import { critic } from "./commands/critic.js";
 import { mix } from "./commands/mix.js";
@@ -31,6 +32,7 @@ import { color, fail, log } from "./lib/log.js";
 const COMMANDS: Command[] = [
   init,
   newProject,
+  campaign,
   direction,
   mix,
   review,

@@ -3,6 +3,7 @@ import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "nod
 import { pathToFileURL } from "node:url";
 import { parseHTML } from "linkedom";
 import { renderToString } from "preact-render-to-string";
+import { campaignFrame } from "../spec/campaign.js";
 import { directionSchema, resolveDirection, type Direction } from "../themes/direction.js";
 import { sceneMusic } from "../audio/grid.js";
 import { loadMusic, type Music } from "../audio/music.js";
@@ -321,6 +322,10 @@ export async function buildProject(
           id: sc.id,
           text: textProxy(sc.id, sc.text),
           aspect: sb.format.aspect,
+          campaign: sb.format.campaign && {
+            seconds: sb.format.campaign.seconds, intent: sb.format.campaign.intent,
+            start: timing.start, safe: campaignFrame(sb.format.aspect),
+          },
           width,
           height,
           portrait: height > width,

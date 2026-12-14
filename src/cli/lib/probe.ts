@@ -1,3 +1,4 @@
+import { inspectCampaign } from "./campaign.js";
 import { auditFrames } from "./frame-audit.js";
 import type { BuildResult } from "../../build/build.js";
 import type { Finding } from "../../spec/findings.js";
@@ -255,6 +256,7 @@ export async function probeProject(build: BuildResult, opts: { scene?: string; d
       await page.goto(srv.url + "index.html", { waitUntil: "load", timeout: 30_000 });
       await page.waitForFunction(() => Boolean((window as unknown as { __ct?: unknown }).__ct), { timeout: 15_000 });
       await page.evaluate(() => (window as unknown as { __ct: { ready: Promise<void> } }).__ct.ready);
+      findings.push(...await inspectCampaign(page, build, opts.scene));
 
       for (const e of errors) findings.push({ source: "probe", rule: "runtime-error", severity: "error", message: e });
 
