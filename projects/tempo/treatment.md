@@ -13,6 +13,8 @@ The pointer and seven-segment display are animated by the scene code.
 
 For a new plate, run `blender -b -P projects/tempo/lib/instrument.py`
 with Blender 4.3 and Liberation Sans and Mono installed at the Linux paths
-in the script. For new audio, run `python projects/tempo/lib/score.py`
-with NumPy and SciPy, move the existing mix.wav and mix.vtt aside, then run
-`npx ct mix tempo`. Recheck the cut after changing any source.
+in the script. For new audio, run `python3 projects/tempo/lib/score.py`
+with NumPy and SciPy, move the existing mix.wav and mix.vtt files aside, then run
+`npx ct mix tempo` for the 11s master and
+`npx ct mix tempo --sheet sound-6s.json --out assets/campaign/mix-6s.wav`
+(similarly for `15s` and `30s`) for the campaign cuts. Recheck the cut after changing any source.

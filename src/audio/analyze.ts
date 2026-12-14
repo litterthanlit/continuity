@@ -48,6 +48,8 @@ export interface AnalyzeOptions {
   maxBpm?: number;
   /** A track time that is a downbeat; forces the bar phase. */
   firstDownbeat?: number;
+  /** Set false for foley/sound-design mixes to skip beat tracking while keeping onset hits. */
+  beatGrid?: boolean;
 }
 
 const RATE = 22050;
@@ -128,7 +130,7 @@ export function analyzePcm(samples: Float32Array, sampleRate: number, opts: Anal
     onsets,
     envelope: { hop: HOP / RATE, values: envelopeValues },
   };
-  if (onsets.length === 0) return empty;
+  if (onsets.length === 0 || opts.beatGrid === false) return { ...empty, bpm: 0 };
 
   const onsetEnv = onsetEnvelope(flux);
   const period = opts.bpm ? (60 / opts.bpm) * (RATE / HOP) : estimatePeriod(onsetEnv, minBpm, maxBpm);

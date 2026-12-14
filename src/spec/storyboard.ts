@@ -57,6 +57,8 @@ export const MusicSchema = z.object({
   /** Force the bar phase: a track time (s) that is a downbeat. */
   downbeat: z.number().min(0).optional(),
   beatsPerBar: z.number().int().min(2).max(12).default(4),
+  /** Set false for foley or sparse sound-design mixes timed in seconds (keeps onset detection for av-sync without enforcing a beat grid). */
+  beatGrid: z.boolean().optional(),
 });
 export type MusicSpec = z.infer<typeof MusicSchema>;
 

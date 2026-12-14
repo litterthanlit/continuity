@@ -1,7 +1,10 @@
 import { z } from "zod";
-import { ASPECTS, BeatSchema, SceneSchema, StoryboardSchema, parseStoryboard, type Aspect } from "./storyboard.js";
+import { ASPECTS, BeatSchema, MusicSchema, SceneSchema, StoryboardSchema, parseStoryboard, type Aspect } from "./storyboard.js";
 
 const aspect = z.enum(Object.keys(ASPECTS) as [Aspect, ...Aspect[]]);
+const soundSheet = z
+  .string()
+  .regex(/^(?!\/)(?!.*\.\.)[\w./ -]+\.json$/, "a JSON cue sheet path inside the project, e.g. sound-6s.json");
 const shot = z.object({
   id: SceneSchema.shape.id,
   duration: z.number().positive().max(60).optional(),
@@ -20,6 +23,8 @@ export const campaignSchema = z.object({
     seconds: z.number().int().positive().max(300),
     intent: z.string().trim().min(3),
     shots: z.array(shot).min(1),
+    music: MusicSchema.optional(),
+    sound: soundSheet.optional(),
   }).strict()).min(1).max(12),
 }).strict();
 
@@ -32,7 +37,7 @@ export function campaignPlans(board: unknown, manifest: unknown) {
       new Set(campaign.cuts.map(c => c.seconds)).size !== campaign.cuts.length) {
     throw new Error("Campaign scene IDs, aspects and cut lengths must be unique");
   }
-  return campaign.cuts.flatMap(({ seconds, shots, intent }) => {
+  return campaign.cuts.flatMap(({ seconds, shots, intent, music, sound }) => {
     const reviews = shots.flatMap(s => s.review.map(r => ({ scene: s.id, ...r })));
     if (!reviews.length) throw new Error(`${seconds}s needs at least one review point`);
     const scenes = shots.map(({ id, duration, beats, transition }, i) => {
@@ -45,11 +50,12 @@ export function campaignPlans(board: unknown, manifest: unknown) {
         transition: transition === undefined && sameJoin ? source.transition : transition ?? undefined };
     });
     return campaign.aspects.map(aspect => {
-      const storyboard = { ...base, scenes, music: undefined, bpm: undefined,
+      // Never carry master music or bpm; only opt-in per-cut sound enters the variant storyboard.
+      const storyboard = { ...base, scenes, music, bpm: undefined,
         format: { ...base.format, aspect, campaign: { seconds, intent, reviews } } };
       const parsed = parseStoryboard(storyboard);
       if (!parsed.ok) throw new Error(`${seconds}s: ${parsed.issues.join(", ")}`);
-      return { seconds, aspect, storyboard };
+      return { seconds, aspect, storyboard, sound };
     });
   });
 }

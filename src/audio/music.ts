@@ -24,7 +24,7 @@ export interface Music {
 export async function loadMusic(srcDir: string, spec: MusicSpec): Promise<Music> {
   const file = join(srcDir, spec.src);
   if (!existsSync(file)) throw new Error(`music: ${spec.src} not found in the project`);
-  const opts = { bpm: spec.bpm, beatsPerBar: spec.beatsPerBar, firstDownbeat: spec.downbeat };
+  const opts = { bpm: spec.bpm, beatsPerBar: spec.beatsPerBar, firstDownbeat: spec.downbeat, beatGrid: spec.beatGrid };
   const key = createHash("sha256")
     .update(readFileSync(file))
     .update(JSON.stringify(opts))

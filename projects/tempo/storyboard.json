@@ -3,7 +3,7 @@
   "logline": "An eleven-second study of a mechanical focus timer. Turn once and get to work.",
   "theme": "litt-light",
   "format": { "aspect": "16:9", "fps": 30 },
-  "music": { "src": "assets/mix.wav", "bpm": 120, "downbeat": 0 },
+  "music": { "src": "assets/mix.wav", "beatGrid": false },
   "scenes": [
     {
       "id": "set", "duration": 2.5, "intent": "Follow the index to 25 on the minute ring.",

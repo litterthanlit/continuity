@@ -1,13 +1,31 @@
 import { createHash } from "node:crypto";
 import { copyFileSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join, posix } from "node:path";
 import type { Page } from "puppeteer-core";
 import type { BuildResult } from "../../build/build.js";
 import { campaignFrame, type campaignPlans } from "../../spec/campaign.js";
 import type { Finding } from "../../spec/findings.js";
 import { PROJECTS_DIR } from "../../paths.js";
+import { cueSheet } from "../commands/mix.js";
 
 type Plan = ReturnType<typeof campaignPlans>[number];
+const AUDIO_ASSET = /\.(wav|mp3|m4a|aac|ogg|flac|vtt)$/i;
+
+function assertRegularUnder(root: string, relPath: string): string {
+  const parts = relPath.split("/").filter(Boolean);
+  let cur = root;
+  for (let i = 0; i < parts.length; i++) {
+    cur = join(cur, parts[i]);
+    if (!existsSync(cur)) throw new Error("Missing campaign sound input: " + relPath);
+    const stat = lstatSync(cur);
+    if (i < parts.length - 1) {
+      if (!stat.isDirectory()) throw new Error("Unsupported campaign input: " + cur);
+    } else if (!stat.isFile()) {
+      throw new Error("Unsupported campaign input: " + cur);
+    }
+  }
+  return cur;
+}
 
 // Include editorial files in the fingerprint. Never adopt or overwrite an
 // edited derivative. A newly authored cut gets a distinct project and evidence.
@@ -32,19 +50,70 @@ export function prepareVariant(master: string, plan: Plan, projects = PROJECTS_D
   const root = join(projects, master);
   if (!lstatSync(root).isDirectory()) throw new Error("Expected a project directory");
   const stage = mkdtempSync(join(projects, ".ct-campaign-"));
-  function copy(src: string, dest: string) {
-    const stat = lstatSync(src);
-    if (stat.isDirectory()) {
-      mkdirSync(dest);
-      for (const name of readdirSync(src)) copy(join(src, name), join(dest, name));
-    } else if (stat.isFile()) copyFileSync(src, dest);
-    else throw new Error("Unsupported campaign input: " + src);
-  }
+
   try {
-    for (const file of ["brief.md", "treatment.md", "direction.json", "theme.ts", "assets", "lib", "scenes"]) {
+    // Collect audio files owned by this cut so unrelated cuts (or master mix) never
+    // enter this variant's fingerprint or invalidate unaffected review evidence.
+    const usedAudio = new Set<string>();
+    const norm = (p: string) => posix.normalize(p.replaceAll("\\", "/"));
+    if (plan.storyboard.music?.src) {
+      const src = norm(plan.storyboard.music.src);
+      assertRegularUnder(root, src);
+      usedAudio.add(src);
+      const siblingVtt = src.replace(/\.[^.]+$/, ".vtt");
+      if (siblingVtt !== src && existsSync(join(root, siblingVtt))) {
+        assertRegularUnder(root, siblingVtt);
+        usedAudio.add(siblingVtt);
+      }
+    }
+    let soundFile: string | undefined;
+    if (plan.sound) {
+      soundFile = assertRegularUnder(root, norm(plan.sound));
+      const parsed = cueSheet.parse(JSON.parse(readFileSync(soundFile, "utf8")));
+      for (const cue of parsed.cues) {
+        const src = norm(cue.src);
+        assertRegularUnder(root, src);
+        usedAudio.add(src);
+      }
+    }
+
+    function copy(src: string, dest: string) {
+      const stat = lstatSync(src);
+      if (stat.isDirectory()) {
+        mkdirSync(dest);
+        for (const name of readdirSync(src)) copy(join(src, name), join(dest, name));
+      } else if (stat.isFile()) copyFileSync(src, dest);
+      else throw new Error("Unsupported campaign input: " + src);
+    }
+
+    function copyAssets(src: string, dest: string, relPrefix: string) {
+      const stat = lstatSync(src);
+      if (stat.isDirectory()) {
+        for (const name of readdirSync(src)) {
+          copyAssets(join(src, name), join(dest, name), relPrefix + "/" + name);
+        }
+      } else if (stat.isFile()) {
+        if (AUDIO_ASSET.test(src) && !usedAudio.has(relPrefix)) return;
+        mkdirSync(dirname(dest), { recursive: true });
+        copyFileSync(src, dest);
+      } else throw new Error("Unsupported campaign input: " + src);
+    }
+
+    for (const file of ["brief.md", "treatment.md", "direction.json", "theme.ts", "lib", "scenes"]) {
       const path = join(root, file);
       if (existsSync(path)) copy(path, join(stage, file));
     }
+    const assetsPath = join(root, "assets");
+    if (existsSync(assetsPath)) copyAssets(assetsPath, join(stage, "assets"), "assets");
+    // Copy any non-assets audio path explicitly referenced by this cut's music.src.
+    for (const relPath of usedAudio) {
+      if (!relPath.startsWith("assets/")) {
+        const dest = join(stage, relPath);
+        mkdirSync(dirname(dest), { recursive: true });
+        copyFileSync(assertRegularUnder(root, relPath), dest);
+      }
+    }
+    if (soundFile) copyFileSync(soundFile, join(stage, "sound.json"));
     writeFileSync(join(stage, "storyboard.json"), JSON.stringify(plan.storyboard, null, 2) + "\n");
     const hash = fingerprint(stage);
     const slug = `${master}-campaign-${plan.seconds}s-${plan.aspect.replace(":", "x")}-${hash.slice(0,12)}`;

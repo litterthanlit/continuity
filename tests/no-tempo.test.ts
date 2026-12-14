@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { BeatAnalysis } from "../src/audio/analyze.js";
+import { analyzePcm, type BeatAnalysis } from "../src/audio/analyze.js";
 import { musicGrid, sceneMusic } from "../src/audio/grid.js";
 import { MotionBuilder } from "../src/motion/dsl.js";
 import { parseStoryboard } from "../src/spec/storyboard.js";
@@ -34,5 +34,19 @@ describe("a track with no tempo", () => {
     const m = new MotionBuilder("s", 2, {}, undefined, undefined, undefined, sceneMusic(grid, 0, 2, 30));
     expect(() => m.enter("x", "fade", { at: "beat:0" })).toThrow(/no tempo could be found/);
     expect(m.tweens).toEqual([]);
+  });
+
+  it("skips beat tracking when beatGrid is false while preserving onsets for av-sync", () => {
+    const sr = 22050;
+    const pcm = new Float32Array(sr * 3);
+    for (const at of [0.5, 1.5, 2.5]) {
+      const start = Math.round(at * sr);
+      for (let i = 0; i < 400; i++) pcm[start + i] = Math.sin((2 * Math.PI * 600 * i) / sr) * Math.exp(-i / 60);
+    }
+    const analysis = analyzePcm(pcm, sr, { beatGrid: false });
+    expect(analysis.bpm).toBe(0);
+    expect(analysis.beats).toEqual([]);
+    expect(analysis.downbeats).toEqual([]);
+    expect(analysis.onsets.length).toBeGreaterThanOrEqual(3);
   });
 });
