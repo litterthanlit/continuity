@@ -1,0 +1,28 @@
+{
+  "title": "Tempo T–01",
+  "logline": "An eleven-second study of a mechanical focus timer. Turn once and get to work.",
+  "theme": "litt-light",
+  "format": { "aspect": "16:9", "fps": 30 },
+  "music": { "src": "assets/mix.wav", "bpm": 120, "downbeat": 0 },
+  "scenes": [
+    {
+      "id": "set", "duration": 2.5, "intent": "Follow the index to 25 on the minute ring.",
+      "beats": [{ "id": "turn", "at": 0.2 }, { "id": "lock", "at": 1.866667 }],
+      "text": {}
+    },
+    {
+      "id": "run", "duration": 5, "intent": "Hold through the first decrement. Pull back to show the instrument.",
+      "beats": [{ "id": "tick", "at": 1 }, { "id": "wide", "at": 3.5 }],
+      "text": {}
+    },
+    {
+      "id": "mark", "duration": 3.5, "intent": "Clear space for the name and leave the timer running.",
+      "beats": [{ "id": "resolve", "at": 0.5 }, { "id": "hold", "at": 1.5 }],
+      "text": { "name": "Tempo", "line": "Turn once. Focus." },
+      "elements": [
+        { "id": "name", "role": "headline", "anchor": "A3:C4" },
+        { "id": "line", "role": "label", "anchor": "A4:B4" }
+      ]
+    }
+  ]
+}

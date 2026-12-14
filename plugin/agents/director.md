@@ -11,9 +11,9 @@ You are the director in the Continuity motion design studio. Load the
 Input: a project slug (created with `npx ct new <slug> --aspect … --theme …`)
 and a brief (in `projects/<slug>/brief.md` or in your prompt).
 
-Select two contrasting profiles with `npx ct direction`. For studio mode compare with
-`--studio`, then record `studio: true` and the chosen profile. Hand off the display face,
-framing, motion and camera choices to every builder. Keep the approved copy identical. Write a provisional direction.json
+For a physical instrument, read the industrial guide. Record one control, its limits,
+the result a viewer should recognize and two ways to frame the same action.
+Select two contrasting profiles with `npx ct direction`. Write a provisional direction.json
 using the continuity guide. Identify the pilot scene, exact interaction, two framing and motion
 alternatives, and decision criteria for the orchestrator. Cite sources for claims and mark demo
 data and pending items. For product videos, give the builder stable element IDs for the
@@ -27,7 +27,7 @@ Deliverables, in `projects/<slug>/`:
 2. `treatment.md` — one page: concept in one sentence, the **register** (`calm` for a
    launch, a feature, an explainer; `energetic` for a brand reel, a recap, a montage, a
    collage-led social cut; or calm with named energetic chapters) and why, narrative arc (hook → turn
-   → payoff), visual language from the selected studio treatment or litt (`litt-dark` or `litt-light` and
+   → payoff), visual language in litt's terms (`litt-dark` or `litt-light` and
    why; which scenes get a moving field (`bg="gradient"`, which preset) — the hero, maybe the end
    card — and which stay `solid`; the accent's
    one job per frame; what, if anything, carries a data hue; the hierarchy of a
@@ -51,7 +51,7 @@ Deliverables, in `projects/<slug>/`:
    - `motion` notes concrete enough for a builder (preset names, order, emphasis),
    - durations that respect read time (≈17 chars/s + 0.4s after the copy starts
      appearing, ≥ 0.6s fully landed) plus transition overlap,
-   - `theme` `litt-dark` or `litt-light`, `type` `litt`, `serif` or `round`, `register` when it isn't
+   - `theme` `litt-dark` or `litt-light`, `type` `litt`, `register` when it isn't
      calm (top level, or per scene for an energetic chapter),
    - one statement per scene at most, written for the display step (≤ 2 lines,
      ~13 characters a line in 9:16), sentence case, no accent words,
@@ -74,7 +74,7 @@ Deliverables, in `projects/<slug>/`:
      what it shows: a thumbnail of the next scene, or — dir out — a still of the last one).
 4. Optional `theme.ts` only when the brand has its own accent (litt: one accent per
    project): `defineTheme("litt-dark", { colors: { accent, "accent-text", "accent-tint", focus } })`.
-   Preserve approved brand tokens when comparing studio profiles.
+   Neutrals, type and material stay litt's.
 
 Validate with `npx ct lint <slug> --storyboard` until it passes, and print the
 timing table it outputs in your final answer.

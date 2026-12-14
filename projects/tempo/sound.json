@@ -1,0 +1,8 @@
+{
+  "duration": 11,
+  "targetLufs": -16,
+  "cues": [
+    { "role": "music", "src": "assets/notes.wav", "at": 0, "duration": 11 },
+    { "role": "effect", "src": "assets/ratchet.wav", "at": 0, "duration": 11 }
+  ]
+}

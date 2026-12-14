@@ -3,9 +3,8 @@ import { join } from "node:path";
 import { buildProject } from "../../build/build.js";
 import { buildDir, projectDir, rel, stateDir } from "../../paths.js";
 import { directionSchema, profileName, profiles } from "../../themes/direction.js";
-import { treatments } from "../../themes/studio.js";
 import { comparePilots, type PilotEvidence } from "../lib/contrast.js";
-import { flagBool, flagNum, flagStr, requireSlug, sceneFlag, UsageError } from "../lib/args.js";
+import { flagNum, flagStr, requireSlug, sceneFlag, UsageError } from "../lib/args.js";
 import { screenshotHtml, serveDir, withBrowser } from "../lib/browser.js";
 import type { Command } from "../lib/command.js";
 import { ffmpeg } from "../lib/ffmpeg.js";
@@ -16,11 +15,11 @@ import { sheetHtml, type SheetCell } from "../lib/sheet.js";
 export const direction: Command = {
   name: "direction",
   summary: "List art directions or compare two treatments on one real scene (3s silent pilots).",
-  usage: "ct direction [<project> --scene <id> --a cinematic --b enterprise [--studio] [--at localSeconds] [--theme-a litt-dark --theme-b litt-light]]",
+  usage: "ct direction [<project> --scene <id> --a cinematic --b enterprise [--at localSeconds] [--theme-a litt-dark --theme-b litt-light]]",
   async run(a) {
     if (!a._.length) {
-      log(JSON.stringify(flagBool(a, "studio") ? treatments : profiles, null, 2));
-      emitResult({ profiles, treatments });
+      log(JSON.stringify(profiles, null, 2));
+      emitResult({ profiles });
       return 0;
     }
     const slug = requireSlug(a);
@@ -31,7 +30,7 @@ export const direction: Command = {
     const base = existsSync(source) ? directionSchema.parse(JSON.parse(readFileSync(source, "utf8"))) :
       { theme: undefined, hook: "Pilot", action: "Pilot", payoff: "Pilot", reason: "Preview", claims: [] };
     const choices = ["a", "b"].map(key => directionSchema.parse({
-      ...base, ...(flagBool(a, "studio") ? { studio: true } : {}), profile: profileName.parse(flagStr(a, key)), theme: flagStr(a, "theme-" + key) ?? base.theme,
+      ...base, profile: profileName.parse(flagStr(a, key)), theme: flagStr(a, "theme-" + key) ?? base.theme,
     }));
     if (choices[0].profile === choices[1].profile && choices[0].theme === choices[1].theme) throw new UsageError("choose distinct treatments");
     const dir = join(stateDir(slug), "pilots", scene);
@@ -61,27 +60,36 @@ export const direction: Command = {
           await page.goto(server.url, { waitUntil: "load" });
           await page.waitForFunction(() => "__ct" in window);
           await page.evaluate(() => (window as unknown as { __ct: { ready: Promise<void> } }).__ct.ready);
+          const subjects = b.elements.filter(e => e.scene === scene && !e.decor && (e.ownText || e.ui || e.role === "ui"))
+            .sort((a, b) => a.id.localeCompare(b.id));
+          const typography: string[] = [];
+          const positions: number[][] = [];
           for (let i = 0; i < count; i++) {
             await page.evaluate(t => (window as unknown as { __ct: { seek(t: number): void } }).__ct.seek(t), win.start + start + i / fps);
             const bytes = await page.screenshot({ type: "jpeg", quality: 92 });
             if (index && !readFileSync(join(dir, "a-" + i + ".jpg")).equals(bytes)) identical = false;
             writeFileSync(join(dir, frame(i)), bytes);
+            if (i !== Math.floor(count / 2) && i !== count - 1) continue;
+            const rendered = await page.evaluate(ids => ids.map(id => {
+              const el = document.querySelector<HTMLElement>(`[data-ct="${CSS.escape(id)}"]`);
+              if (!el) return null;
+              const css = getComputedStyle(el);
+              const rect = el.getBoundingClientRect();
+              return {
+                typography: [css.fontFamily, css.fontWeight, css.fontSize, css.letterSpacing].join(" "),
+                position: [rect.left / innerWidth, rect.top / innerHeight, rect.width / innerWidth, rect.height / innerHeight],
+              };
+            }), subjects.map(e => e.id));
+            rendered.forEach((r, n) => {
+              if (!r) return;
+              if (subjects[n].ownText) typography.push(r.typography);
+              positions.push(r.position);
+            });
           }
-          const labels = b.elements.filter(e => e.scene === scene && e.ownText && !e.decor);
-          const rendered = await page.evaluate(ids => ids.map(id => {
-            const el = document.querySelector<HTMLElement>(`[data-ct="${CSS.escape(id)}"]`)!;
-            const css = getComputedStyle(el);
-            const rect = el.getBoundingClientRect();
-            return {
-              typography: [css.fontFamily, css.fontWeight, css.fontSize, css.letterSpacing].join(" "),
-              position: [rect.left / innerWidth, rect.top / innerHeight],
-            };
-          }), labels.map(e => e.id));
           evidence.push({
-            copy: [...labels.map(e => e.ownText), ...(b.unboundCopy ?? []).filter(e => e.scene === scene).map(e => e.text),
+            copy: [...subjects.flatMap(e => e.ownText ? [e.ownText] : []), ...(b.unboundCopy ?? []).filter(e => e.scene === scene).map(e => e.text),
               ...win.tweens.flatMap(t => t.tape ?? [])].sort(),
-            positions: rendered.map(r => r.position),
-            typography: rendered.map(r => r.typography),
+            positions, typography,
             motion: JSON.stringify([win.tweens.map(t => [t.target, t.start, t.duration, t.ease, t.props]), win.loops]),
           });
         } finally {
@@ -104,7 +112,7 @@ export const direction: Command = {
     const result = { choices, clips, image, identical, comparison };
     writeFileSync(join(dir, "comparison.json"), JSON.stringify(result, null, 2) + "\n");
     emitResult(result);
-    log(`Copy ${comparison.sameCopy ? "matched" : "changed"} · changes detected in ${(["typography", "layout", "motion"] as const).filter(k => comparison[k]).join(", ") || "none of the measured dimensions"}`);
+    log(`Copy ${comparison.sameCopy === null ? "unavailable" : comparison.sameCopy ? "matched" : "changed"} · changes detected in ${(["typography", "layout", "motion"] as const).filter(k => comparison[k]).join(", ") || "none of the measured dimensions"}`);
     log([image, ...clips].map(rel).join("\n"));
     return 0;
   },

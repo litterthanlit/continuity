@@ -85,40 +85,31 @@ Build locally with `docker build -t continuity .` (`--target toolchain` for the 
 
 ## Art direction and encoded review
 
-### Compare studio treatments
+### Industrial study · Tempo T–01
 
-![Six treatments of the Tempo timer](docs/tempo.jpg)
+![Tempo dial, display, body and closing lockup](docs/tempo-study.jpg)
 
-The same three-second [timer interaction](projects/example-directions/scenes/focus.tsx),
-left to right by row, in enterprise, playful, editorial, cinematic, material and social styles.
-Compare how quickly you can spot the moving hand and read the result in each.
+[Tempo](projects/tempo/treatment.md) is a fictional desk timer. Its eleven-second study
+follows one movement from the dial to the countdown. The model, animated instrument,
+original sound and timing tests live in the checkout. See the [industrial direction
+guide](plugin/skills/industrial/SKILL.md) for the construction and critique criteria.
+This is a candidate for review. The house kit and the default project template stay litt.
+
+Try the two authored camera paths from the repository root.
 
 ```sh
-npx ct direction --studio
-npx ct direction example-directions --scene focus --a enterprise --b playful --studio
+npx ct direction tempo --scene run --a material --b enterprise
 ```
 
-On a new project, try the same command with `--scene hook`. The two MP4s, contact sheet
-and `comparison.json` go into `.continuity/pilots/<scene>/`. Copy the pilots you want to
-keep before another comparison. Inspect both at phone size with the brand name covered.
-The report compares all captured JPEGs, compiled copy, final sampled text positions and
-fonts, and authored motion tracks. A track change outside the sampled window can register
-even if you cannot see it in the clips.
+Open both clips under `projects/tempo/.continuity/pilots/run/` before choosing.
+The comparison checks all captured frames for exact matches, samples text and UI
+bounds halfway through and at the end, and compares authored motion tracks.
+The JSON report flags changes in compiled copy and warns about superficial variations.
+It cannot read embedded graphics or hear audio. A track change outside the sampled
+window can still register. Judge the interaction in the clips and use the final encode
+for sign-off. The profile names select branches in scene code.
 
-To use the winner, set `"studio": true` and the selected `profile` in
-[direction.json](projects/example-directions/direction.json). The renderer applies the
-palette, radii, display type and default motion register. A project `theme.ts` keeps its
-existing theme and kit resolution. An explicit direction theme overrides the preset
-palette. Otherwise studio type replaces the project default. Per-scene type and explicit
-registers still win. Check any pinned brand evidence after changing profiles.
-
-The starter hook consumes `ctx.direction.treatment` for layout, entrance, delay in seconds
-and camera scale. Use those fields in your own scene code to choreograph the product.
-Without studio mode, existing projects keep their original art direction behavior.
-In studio mode the `litt-*` style rules, weight, expressive budget, material and property
-motion warnings are advisory. Readability, geometry, determinism and proof checks still apply.
-
-### Review the encode
+### Review workflow
 
 Test a real scene before committing to the full edit.
 
@@ -364,7 +355,7 @@ docs · licenses · gate-status · doctor · mcp`. `npx ct <command> --help` for
 
 ## Design system: litt
 
-Continuity defaults to **litt** — Nick's design language
+Continuity has one look, **litt** — Nick's design language
 ([litt.md](https://github.com/litterthanlit/litt.md)): technical precision, lit from
 above. The translation from web UI to video is
 [`docs/decisions/0006-litt-house-language.md`](docs/decisions/0006-litt-house-language.md).

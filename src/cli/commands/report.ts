@@ -37,7 +37,6 @@ export const reportCmd: Command = {
     if (existsSync(treatment)) {
       const d = directionSchema.parse(JSON.parse(readFileSync(treatment, "utf8")));
       lines.push(`**Direction** · ${d.profile} · ${d.reason}`, "", `${d.hook} → ${d.action} → ${d.payoff}`, "");
-      if (d.studio) lines.push(`Studio · ${b.theme?.name} · ${b.typeKit?.roles.display.family.family} · ${sb?.register}`, "");
       for (const c of d.claims) lines.push(`- ${c.kind} · ${c.text}${c.source ? " · " + c.source : ""}`);
       lines.push("");
     }

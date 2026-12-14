@@ -14,7 +14,7 @@ export type TypeSize = "display" | "title" | "body" | "small" | "label";
 export const TYPE_SIZES: readonly TypeSize[] = ["display", "title", "body", "small", "label"];
 export type Role = "display" | "sans" | "mono";
 
-export const KIT_NAMES = ["litt", "serif", "round"] as const;
+export const KIT_NAMES = ["litt"] as const;
 export type KitName = (typeof KIT_NAMES)[number];
 
 /** litt's three weights, and nothing else (P9). */
@@ -69,19 +69,7 @@ export const littKit: TypeKit = {
   },
 };
 
-export const typeKits: Record<KitName, TypeKit> = {
-  litt: littKit,
-  serif: defineKit(littKit, {
-    name: "serif", description: "Fraunces display with Geist supporting copy",
-    roles: { display: { family: fonts.fraunces, weight: 420 } },
-    scale: { ...littKit.scale, display: [114, 122, "-0.045em"] },
-  }),
-  round: defineKit(littKit, {
-    name: "round", description: "Fredoka display with Geist supporting copy",
-    roles: { display: { family: fonts.fredoka, weight: 650 } },
-    scale: { ...littKit.scale, display: [126, 124, "-0.025em"] },
-  }),
-};
+export const typeKits: Record<KitName, TypeKit> = { litt: littKit };
 
 /** The scale a build uses: the kit's, with its portrait overrides on 9:16. */
 export function kitScale(kit: TypeKit, portrait = false): Record<TypeSize, ScaleStep> {

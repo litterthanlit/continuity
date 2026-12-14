@@ -8,7 +8,7 @@ import { defineKit, KIT_NAMES, kitScale, littKit, resolveKit, typeKits, WEIGHTS 
 
 describe("the litt kit", () => {
   it("is Geist and Geist Mono, in three weights by role (P9)", () => {
-    expect(KIT_NAMES).toEqual(["litt", "serif", "round"]);
+    expect(KIT_NAMES).toEqual(["litt"]);
     expect(Object.keys(fonts).sort()).toEqual(["fraunces", "fredoka", "geist", "geistMono"]);
     expect(littKit.roles.display).toMatchObject({ family: fonts.geist, weight: 500 });
     expect(littKit.roles.sans).toMatchObject({ family: fonts.geist, weight: 400 });

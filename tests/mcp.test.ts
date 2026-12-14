@@ -94,7 +94,7 @@ describe("MCP server (stdio)", () => {
 
   it("serves the guides as resources and the workflows as prompts", async () => {
     const { resources } = await client.listResources();
-    expect(resources.map((r) => r.uri)).toEqual(expect.arrayContaining(["continuity://guide/motion-craft", "continuity://guide/continuity/reference/api.md"]));
+    expect(resources.map((r) => r.uri)).toEqual(expect.arrayContaining(["continuity://guide/industrial", "continuity://guide/motion-craft", "continuity://guide/continuity/reference/api.md"]));
     const guide = await client.readResource({ uri: "continuity://guide/motion-craft" });
     const body = (guide.contents[0] as { text: string }).text;
     expect(body).toContain("contact_sheet"); // CLI → tool mapping header
@@ -114,13 +114,6 @@ describe("MCP server (stdio)", () => {
 });
 
 (slow ? describe : describe.skip)("MCP server — browser tools", () => {
-  it("compares studio profiles on a new portrait hook", async () => {
-    expect((await call("new_project", { slug: "studio", aspect: "9:16" })).isError).toBeFalsy();
-    const pilot = await call("direction", { slug: "studio", scene: "hook", a: "enterprise", b: "playful", studio: true });
-    expect(pilot.structuredContent).toMatchObject({ identical: false, comparison: { sameCopy: true, typography: true, motion: true } });
-    expect(pilot.content.some(c => c.type === "image")).toBe(true);
-  }, 120_000);
-
   it("restores a clean scene, gates it, and returns stills + contact sheet as images", async () => {
     // Put the template scene back (the sandbox test broke it) by recreating the project.
     rmSync(join(repo, "projects", "demo"), { recursive: true, force: true });

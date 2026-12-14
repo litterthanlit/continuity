@@ -3,7 +3,6 @@ import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "nod
 import { pathToFileURL } from "node:url";
 import { parseHTML } from "linkedom";
 import { renderToString } from "preact-render-to-string";
-import { studioTheme } from "../themes/studio.js";
 import { directionSchema, resolveDirection, type Direction } from "../themes/direction.js";
 import { sceneMusic } from "../audio/grid.js";
 import { loadMusic, type Music } from "../audio/music.js";
@@ -56,7 +55,6 @@ export interface BuildResult {
   theme?: Theme;
   /** The video's type kit (scenes may override it with their own `type`). */
   typeKit?: TypeKit;
-  direction?: ReturnType<typeof resolveDirection>;
   timeline?: Timeline;
   elements: ElementInfo[];
   /** Static text outside any named element, including unlabelled UI. */
@@ -216,14 +214,7 @@ export async function buildProject(
   let theme: Theme;
   let kit: TypeKit;
   try {
-    const studio = direction?.studio ? direction : undefined;
-    const custom = existsSync(join(src, "theme.ts"));
-    theme = studio && !custom && !studio.theme ? studioTheme(studio.profile) : await loadTheme(src, sb.theme);
-    if (studio) {
-      sb.register ??= studio.register;
-      if (!custom) sb.type = studio.treatment?.type;
-      sb.theme = theme.name;
-    }
+    theme = await loadTheme(src, sb.theme);
     kit = resolveKit(theme, sb.type);
   } catch (e) {
     findings.push({ source: "build", rule: "theme", severity: "error", message: errMsg(e) });
@@ -610,7 +601,7 @@ export async function buildProject(
 
   const body = document.querySelector("#root")!.outerHTML;
   const ok = !findings.some((f) => f.severity === "error");
-  const result: BuildResult = { ok, slug, dir, storyboard: sb, music, direction, theme, typeKit: kit, timeline, elements, unboundCopy, partsEstimate, fields, findings, hash };
+  const result: BuildResult = { ok, slug, dir, storyboard: sb, music, theme, typeKit: kit, timeline, elements, unboundCopy, partsEstimate, fields, findings, hash };
   if (!write) return result;
 
   // ---- Emit the HyperFrames project.
