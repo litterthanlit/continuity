@@ -1,8 +1,8 @@
 import { existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
-import { join, sep } from "node:path";
+import { dirname, join, resolve, sep } from "node:path";
 import { z } from "zod";
 import { projectDir, rel } from "../../paths.js";
-import { requireSlug } from "../lib/args.js";
+import { flagStr, requireSlug } from "../lib/args.js";
 import type { Command } from "../lib/command.js";
 import { ffmpeg } from "../lib/ffmpeg.js";
 import { log } from "../lib/log.js";
@@ -51,10 +51,12 @@ export function captions(sheet: Sheet) {
 export const mix: Command = {
   name: "mix",
   summary: "Build a normalized soundtrack with voice ducking, effects and WebVTT from sound.json.",
-  usage: "ct mix <project>",
+  usage: "ct mix <project> [--sheet sound.json] [--out assets/mix.wav]",
   async run(a) {
     const dir = realpathSync(projectDir(requireSlug(a)));
-    const sheet = cueSheet.parse(JSON.parse(readFileSync(join(dir, "sound.json"), "utf8")));
+    const sheetPath = realpathSync(resolve(dir, flagStr(a, "sheet") ?? "sound.json"));
+    if (!sheetPath.startsWith(dir + sep)) throw new Error("Cue sheet must be inside the project");
+    const sheet = cueSheet.parse(JSON.parse(readFileSync(sheetPath, "utf8")));
     const assets = join(dir, "assets");
     mkdirSync(assets, { recursive: true });
     if (realpathSync(assets) !== assets) throw new Error("Assets must be local");
@@ -63,16 +65,21 @@ export const mix: Command = {
       if (!file.startsWith(assets + sep)) throw new Error("Audio must be inside assets");
       return ["-i", file];
     });
-    const output = join(assets, "mix.wav");
-    const subtitles = join(assets, "mix.vtt");
+    const outRel = flagStr(a, "out") ?? "assets/mix.wav";
+    if (!/^assets\/[\w ./-]+\.wav$/i.test(outRel) || outRel.includes("..")) throw new Error("Output must be a .wav inside assets");
+    const output = resolve(dir, outRel);
+    mkdirSync(dirname(output), { recursive: true });
+    const outDirReal = realpathSync(dirname(output));
+    if (outDirReal !== assets && !outDirReal.startsWith(assets + sep)) throw new Error("Output must be inside assets");
+    const subtitles = output.replace(/\.wav$/i, ".vtt");
     // Never overwrite an artist's existing asset. Move old exports before remaking a mix.
-    if (existsSync(output) || existsSync(subtitles)) throw new Error("Move existing assets/mix.wav and mix.vtt before exporting");
+    if (existsSync(output) || existsSync(subtitles)) throw new Error(`Move existing ${rel(output)} and ${rel(subtitles)} before exporting`);
     const r = await ffmpeg(["-n", "-v", "error", ...inputs, "-filter_complex", mixGraph(sheet), "-map", "[out]", "-c:a", "pcm_s24le", output]);
     if (r.code) throw new Error(r.stderr);
     writeFileSync(subtitles, captions(sheet), { flag: "wx" });
     const audio = await measureAudio(output);
     emitResult({ output, subtitles, audio, digest: digest(output) });
-    log(`${rel(output)} · ${rel(subtitles)} · ${audio.lufs} LUFS · ${audio.truePeakDb} dBTP\nUse music.src = "assets/mix.wav" in the storyboard. Check beat timing against the finished mix.`);
+    log(`${rel(output)} · ${rel(subtitles)} · ${audio.lufs} LUFS · ${audio.truePeakDb} dBTP\nUse music.src = "${outRel}" in the storyboard or campaign cut. Check beat timing against the finished mix.`);
     return 0;
   },
 };

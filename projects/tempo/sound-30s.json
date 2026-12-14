@@ -1,0 +1,9 @@
+{
+  "duration": 30,
+  "targetLufs": -16,
+  "cues": [
+    { "role": "music", "src": "assets/campaign/tonal-30s.wav", "at": 0, "duration": 30, "gainDb": 0.9 },
+    { "role": "effect", "src": "assets/campaign/dial-30s.wav", "at": 0, "duration": 30, "gainDb": 0 },
+    { "role": "effect", "src": "assets/campaign/ticks-30s.wav", "at": 0, "duration": 30, "gainDb": 0 }
+  ]
+}

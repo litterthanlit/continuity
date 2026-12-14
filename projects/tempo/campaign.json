@@ -7,12 +7,16 @@
     {"id":"detail","intent":"Follow the active display back to the full case.","duration":5,"text":{}}
   ],
   "cuts": [
-    {"seconds":6,"intent":"A silent bumper. Start on the changing digits and land the name.",
+    {"seconds":6,"intent":"A six-second bumper. Start on the changing digits and land the name.",
+      "music":{"src":"assets/campaign/mix-6s.wav","beatGrid":false},
+      "sound":"sound-6s.json",
       "shots":[
         {"id":"run","duration":3,"beats":[{"id":"tick","at":1}],"review":[{"at":0.65,"elements":["read0"]}]},
         {"id":"mark","duration":3,"review":[{"at":2.5,"elements":["name","line","read2"]}]}
       ]},
     {"seconds":15,"intent":"Show the gesture, the first second, and the instrument in use.",
+      "music":{"src":"assets/campaign/mix-15s.wav","beatGrid":false},
+      "sound":"sound-15s.json",
       "shots":[
         {"id":"set","duration":3,"review":[{"at":2.4,"elements":["pointer"]}]},
         {"id":"run","review":[{"at":1.25,"elements":["read1"]}]},
@@ -20,6 +24,8 @@
         {"id":"mark","duration":4,"review":[{"at":3.25,"elements":["name","line","read3"]}]}
       ]},
     {"seconds":30,"intent":"Introduce the complete object, set an interval, pause and resume before the signature.",
+      "music":{"src":"assets/campaign/mix-30s.wav","beatGrid":false},
+      "sound":"sound-30s.json",
       "shots":[
         {"id":"meet","review":[{"at":2.4,"elements":["cue"]}]},
         {"id":"set","duration":3,"review":[{"at":2.4,"elements":["pointer"]}]},

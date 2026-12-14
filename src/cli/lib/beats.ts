@@ -88,7 +88,7 @@ export async function avSync(file: string, b: BuildResult): Promise<{ findings: 
   } catch {
     return { matched: 0, findings: [{ source: "render", rule: "audio-missing", severity: "error", message: "the storyboard has music but the rendered file has no audio track" }] };
   }
-  const heard = analyzePcm(samples, 22050, { bpm: grid.bpm, beatsPerBar: grid.beatsPerBar });
+  const heard = analyzePcm(samples, 22050, { bpm: grid.bpm || undefined, beatsPerBar: grid.beatsPerBar, beatGrid: grid.bpm > 0 });
   const expected = grid.hits.filter((h) => h.t > 0.2 && h.t < tl.duration - 0.2);
   const onsets = heard.onsets.map((o) => o.t);
   const deltas = expected

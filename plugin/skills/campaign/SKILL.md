@@ -37,8 +37,12 @@ Add `campaign.json` next to `storyboard.json`. This example uses Tempo scene IDs
 - Override duration in seconds, beats and outgoing transition where needed. Keep beat names
   used by the scene code. A changed neighbor defaults to a hard cut. Set an explicit
   transition on the shot to add an overlap, or null to remove one. The total after
-  overlaps must match seconds. Use second-based timing. Generated projects omit master
-  music, tempo and sound direction. Arrange and review sound separately per edit.
+  overlaps must match seconds. Use second-based timing. Generated projects stay silent
+  by default and never inherit master music or tempo. To score a cut, add optional
+  per-cut `music` (same schema as `storyboard.json`) and optional `sound` (a project-local
+  cue sheet JSON copied as `sound.json`) on that cut, authored for its own scene starts
+  and beats. Only that cut's referenced audio files are copied into its variants, so
+  changing a cut's sound invalidates only affected variants and review evidence.
 - Give every cut at least one review point. Use scene-local seconds before the end
   and local ct IDs. Choose a visible detail at peak action, the proof and the final
   lockup. Tag actual type or artwork, avoiding full-stage wrappers and rotation pivots.

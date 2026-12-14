@@ -2,7 +2,8 @@
   "duration": 11,
   "targetLufs": -16,
   "cues": [
-    { "role": "music", "src": "assets/notes.wav", "at": 0, "duration": 11 },
-    { "role": "effect", "src": "assets/ratchet.wav", "at": 0, "duration": 11 }
+    { "role": "music", "src": "assets/tonal.wav", "at": 0, "duration": 11, "gainDb": 0.9 },
+    { "role": "effect", "src": "assets/dial.wav", "at": 0, "duration": 11, "gainDb": 0 },
+    { "role": "effect", "src": "assets/ticks.wav", "at": 0, "duration": 11, "gainDb": 0 }
   ]
 }
