@@ -1,0 +1,33 @@
+{
+  "aspects": ["16:9","9:16","1:1","4:5"],
+  "extraScenes": [
+    {"id":"meet","intent":"Establish the timer at rest.","duration":4,"text":{"cue":"One turn."}},
+    {"id":"pause","intent":"Pause the session on the orange key.","duration":4,"text":{"cue":"Take a break."}},
+    {"id":"resume","intent":"Resume from the held second.","duration":4,"text":{"cue":"Pick up here."}},
+    {"id":"detail","intent":"Follow the active display back to the full case.","duration":5,"text":{}}
+  ],
+  "cuts": [
+    {"seconds":6,"intent":"A silent bumper. Start on the changing digits and land the name.",
+      "shots":[
+        {"id":"run","duration":3,"beats":[{"id":"tick","at":1}],"review":[{"at":0.65,"elements":["read0"]}]},
+        {"id":"mark","duration":3,"review":[{"at":2.5,"elements":["name","line","read2"]}]}
+      ]},
+    {"seconds":15,"intent":"Show the gesture, the first second, and the instrument in use.",
+      "shots":[
+        {"id":"set","duration":3,"review":[{"at":2.4,"elements":["pointer"]}]},
+        {"id":"run","review":[{"at":1.25,"elements":["read1"]}]},
+        {"id":"detail","duration":3},
+        {"id":"mark","duration":4,"review":[{"at":3.25,"elements":["name","line","read3"]}]}
+      ]},
+    {"seconds":30,"intent":"Introduce the complete object, set an interval, pause and resume before the signature.",
+      "shots":[
+        {"id":"meet","review":[{"at":2.4,"elements":["cue"]}]},
+        {"id":"set","duration":3,"review":[{"at":2.4,"elements":["pointer"]}]},
+        {"id":"run","review":[{"at":1.25,"elements":["read1"]}]},
+        {"id":"pause","review":[{"at":2,"elements":["cue","read0"]}]},
+        {"id":"resume","review":[{"at":2.45,"elements":["cue","read2"]}]},
+        {"id":"detail"},
+        {"id":"mark","duration":5,"review":[{"at":3.7,"elements":["name","line","read3"]}]}
+      ]}
+  ]
+}

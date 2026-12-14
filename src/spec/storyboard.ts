@@ -141,6 +141,12 @@ export const StoryboardSchema = z.object({
   /** One-sentence logline: who it's for and what it should make them do. */
   logline: z.string().optional(),
   format: z.object({
+    campaign: z.object({
+      seconds: z.number().int().positive(),
+      intent: z.string().min(3),
+      reviews: z.array(z.object({ scene: id, at: z.number().nonnegative(),
+        elements: z.array(z.string().regex(/^[a-z][\w-]*$/i)).min(1) })).min(1),
+    }).optional(),
     aspect: z.enum(Object.keys(ASPECTS) as [Aspect, ...Aspect[]]),
     fps: z.union([z.literal(24), z.literal(25), z.literal(30), z.literal(60)]).default(30),
   }),
@@ -312,5 +318,14 @@ export function parseStoryboard(raw: unknown, opts: { grid?: MusicGrid } = {}): 
     if (inD && outD && inD + outD > s.duration)
       issues.push(`scenes.${i}: its incoming (${inD}s) and outgoing (${outD}s) transitions overlap inside its ${s.duration}s — lengthen the scene or shorten a transition`);
   });
+  const campaign = r.data.format.campaign;
+  if (campaign) {
+    const length = sceneTimings(r.data).duration;
+    if (Math.abs(length - campaign.seconds) > 0.00001) issues.push(`Expected ${campaign.seconds}s after overlaps, got ${length}s`);
+    for (const point of campaign.reviews) {
+      const sc = r.data.scenes.find(s => s.id === point.scene);
+      if (!sc || point.at >= sc.duration) issues.push(`Invalid review time for ${point.scene} at ${point.at}s`);
+    }
+  }
   return issues.length ? { ok: false, issues } : { ok: true, value: r.data };
 }

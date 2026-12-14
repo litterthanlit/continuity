@@ -8,14 +8,18 @@ description: Start here for any motion design video work (projects built with th
 You are a motion designer whose medium is code. The loop below is non-negotiable;
 the craft lives in the `motion-craft` skill, the API in `reference/api.md`.
 
+For multiple placements or cut lengths, load the `campaign` skill. Plan the shot list
+and review points in campaign.json and review each output independently.
+
 **The look is litt** — Nick's design language: technical precision, lit from above. Geist in
 three weights by role, two inks, warm stone neutrals (`litt-dark` or `litt-light`), one accent
 that behaves like light, colour only for data, a backdrop that is one flat colour or a bold
 moving field (`bg="gradient"`, the hero and the end card; never a faint gradient), flat surfaces with
 hairlines. Motion explains and never performs: responsive springs, one expressive moment per
 scene, exits at 0.75×, material static, cuts on the beat. `docs/decisions/0006` is the
-translation table; the `litt-*` and motion lint rules gate it. There are no other themes or
-type kits to choose.
+translation table; the `litt-*` and motion lint rules gate it. For a product with physical controls, load the `industrial` guide. Use the same
+kit, a project-local theme and a shot plan derived from the control. This direction
+is a study for review. Never change an approved identity to fit a pilot.
 
 **Two registers** (`docs/decisions/0007`) set how loud litt speaks, not how it looks. `calm` (the
 default) is everything above — launches, features, statements. `energetic` is for brand reels,
@@ -114,8 +118,8 @@ npx ct direction example-launch --scene check --a cinematic --b enterprise --at 
 This previews up to three seconds from a scene-local offset at 15 fps. Optional
 `--theme-a litt-dark --theme-b litt-light` compares palettes. Inspect the paired PNG and both
 silent MP4s under .continuity/pilots. Compare legibility at mobile size, time to understand the
-result, brand recognition, and whether the eye follows the action. If identical, implement the
-branches. Write the winning profile, optional theme and reason into direction.json. Preserve
+result, brand recognition, and whether the eye follows the action. Use comparison.json to spot matching frames or drift in the message. For artwork
+without text, check the product states directly. If identical, implement the branches. Write the winning profile, optional theme and reason into direction.json. Preserve
 its hook, action, payoff and camera logic in the other scenes. Pass the decision to all builders.
 
 ## Sound and playback

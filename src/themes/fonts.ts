@@ -70,8 +70,10 @@ function fontsourceVariable(o: {
 
 const sans = "sans-serif";
 
-/** litt: Geist and Geist Mono, nothing else (docs/decisions/0006). */
+/** Display alternatives are only copied into builds that use them. */
 export const fonts = {
+  fraunces: fontsourceVariable({ pkg: "fraunces", family: "Fraunces", fallback: "serif", category: "serif", file: "wght", weight: [100, 900], italic: false, tnum: false }),
+  fredoka: fontsourceVariable({ pkg: "fredoka", family: "Fredoka", fallback: sans, category: "sans", file: "wght", weight: [300, 700], italic: false, tnum: false }),
   geist: fontsourceVariable({ pkg: "geist", family: "Geist", fallback: sans, category: "sans", file: "wght", weight: [100, 900], italic: true, tnum: true }),
   geistMono: fontsourceVariable({ pkg: "geist-mono", family: "Geist Mono", fallback: "monospace", category: "mono", file: "wght", weight: [100, 900], italic: true, tnum: false }),
 } satisfies Record<string, FontFamily>;

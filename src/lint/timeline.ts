@@ -153,7 +153,12 @@ export function lintTimeline(build: BuildResult): Finding[] {
     for (const s of ss) {
       const t = s.tween;
       const where = { element: t.target, time: at(t.start) };
-      if (t.kind === "enter") firstMotion = Math.min(firstMotion, sc.start + t.start);
+      // An already-framed product can start moving before any copy enters.
+      // Ignore static setup tweens and motion on targets still awaiting entrance.
+      const moving = t.kind === "move" && Object.entries(t.props).some(([prop, range]) =>
+        SPATIAL_PROPS.has(prop as PropName) && span(range) !== 0) &&
+        !ss.some(other => other.tween.target === t.target && other.tween.kind === "enter" && other.start > s.start);
+      if (t.kind === "enter" || moving) firstMotion = Math.min(firstMotion, sc.start + t.start);
 
       if (isSpatial(t) && isLinear(t.ease) && t.kind !== "transition" && !(B.linearRotation && isRotation(t)) && !allowed(t, "ease-linear")) {
         add("ease-linear", "warning", sc, `${localOf(t.target)}: ${Object.keys(t.props).join("+")} moves at constant speed`, {
@@ -478,7 +483,7 @@ export function lintTimeline(build: BuildResult): Finding[] {
 
   if (Number.isFinite(firstMotion) && firstMotion > 0.6) {
     const sc = tl.scenes[0];
-    add("slow-open", "warning", sc, `first entrance starts at ${r2(firstMotion)}s`, { time: r2(firstMotion), suggestion: "start the first motion within 0.1–0.4s" });
+    add("slow-open", "warning", sc, `first motion starts at ${r2(firstMotion)}s`, { time: r2(firstMotion), suggestion: "start the first motion within 0.1–0.4s" });
   }
 
   if (build.storyboard) out.push(...lintStoryboard(build.storyboard, tl));

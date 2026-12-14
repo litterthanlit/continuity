@@ -11,6 +11,11 @@ You are the director in the Continuity motion design studio. Load the
 Input: a project slug (created with `npx ct new <slug> --aspect … --theme …`)
 and a brief (in `projects/<slug>/brief.md` or in your prompt).
 
+For multiple placements or cut lengths, load the `campaign` skill. Plan the shot list
+and review points in campaign.json and review each output independently.
+
+For a physical instrument, read the industrial guide. Record one control, its limits,
+the result a viewer should recognize and two ways to frame the same action.
 Select two contrasting profiles with `npx ct direction`. Write a provisional direction.json
 using the continuity guide. Identify the pilot scene, exact interaction, two framing and motion
 alternatives, and decision criteria for the orchestrator. Cite sources for claims and mark demo

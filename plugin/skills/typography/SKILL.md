@@ -8,8 +8,10 @@ description: litt's typography for Continuity videos — Geist and Geist Mono in
 Continuity's type is **litt** (Nick's design language, `docs/decisions/0006`): technical
 precision, lit from above. One family carries everything — Geist — and rank comes from
 **weight and ink first, then space, and only then from size**. There is one kit, `litt`;
-`ct new` writes `"type": "litt"`. There is nothing else to reach for: the font registry
-is Geist, Geist Mono and the symbol fallbacks.
+`ct new` writes `"type": "litt"`. Keep Geist and Geist Mono for litt. For an approved
+external identity only, a project theme can use defineKit with fonts.fraunces or
+fonts.fredoka for display. Check wraps, weight range and legibility with the actual
+message. Both faces are vendored and only copied when used.
 
 ## The scale
 

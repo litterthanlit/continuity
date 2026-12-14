@@ -133,6 +133,8 @@ export function lintSources(projectDir: string): Finding[] {
       for (const c of STYLE_CHECKS) if (!hits.has(c.rule) && c.re.test(line)) hits.set(c.rule, c.what);
       if (/<svg\b[^>]*(?:overflow-visible|overflow\s*[:=]\s*["'`{]?\s*["'`]?visible)/.test(line)) hits.set("svg-overflow", "an <svg> with overflow visible");
       for (const [rule, what] of hits) {
+        // The root theme is where a brand defines its tokens.
+        if (where === "theme.ts" && rule === "litt-hex") continue;
         if (allow.has(rule)) continue;
         findings.push({ source: "lint", rule, severity: "warning", scene, message: `${where}:${i + 1} uses ${what}`, suggestion: SOURCE_RULES[rule].split(" — ")[1] });
       }

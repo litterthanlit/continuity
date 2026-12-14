@@ -116,3 +116,10 @@ describe("source lint: litt's rules a class list can break (docs/decisions/0006)
     expect(lintSources(dir)).toEqual([]);
   });
 });
+
+it("allows palette definitions only in the project theme, keeping determinism checks", () => {
+  const code = 'const ink = { fg: "#191817" };';
+  const findings = lintSources(project({ "theme.ts": code + "\nMath.random();", "scenes/theme.ts": code }));
+  expect(findings.filter(f => f.rule === "litt-hex").map(f => f.scene)).toEqual(["theme"]);
+  expect(findings.some(f => f.rule === "nondeterministic-api")).toBe(true);
+});

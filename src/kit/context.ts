@@ -8,6 +8,12 @@ export interface SceneContext {
   /** On-screen copy for this scene, keyed by element id (storyboard `text`). */
   text: Record<string, string>;
   aspect: Aspect;
+  campaign?: {
+    seconds: number;
+    start: number;
+    intent: string;
+    safe: ReturnType<typeof import("../spec/campaign.js").campaignFrame>;
+  };
   width: number;
   height: number;
   portrait: boolean;

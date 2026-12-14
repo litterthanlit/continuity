@@ -17,6 +17,8 @@ projects/*/.continuity/*
 
 # bench runs create throwaway projects
 projects/bench-*/
+# Generated campaign variants have independent snapshots and reviews.
+projects/*-campaign-*s-*x*-????????????/
 
 # agent worktrees (Claude Code isolation)
 .claude/worktrees/

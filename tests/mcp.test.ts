@@ -52,7 +52,7 @@ describe("MCP server (stdio)", () => {
   it("lists the studio's tools with input schemas", async () => {
     const { tools } = await client.listTools();
     const names = tools.map((t) => t.name);
-    for (const n of ["doctor", "init_repo", "new_project", "write_project_file", "lint", "check", "stills", "contact_sheet", "render", "direction", "mix", "video_review", "av_critic", "product_proof", "release", "score", "compare", "verdict", "restore", "catalog"]) {
+    for (const n of ["doctor", "init_repo", "new_project", "write_project_file", "lint", "check", "stills", "contact_sheet", "render", "direction", "mix", "video_review", "av_critic", "campaign", "product_proof", "release", "score", "compare", "verdict", "restore", "catalog"]) {
       expect(names).toContain(n);
     }
     expect(tools.find((t) => t.name === "check")?.inputSchema.properties).toHaveProperty("deep");
@@ -94,7 +94,7 @@ describe("MCP server (stdio)", () => {
 
   it("serves the guides as resources and the workflows as prompts", async () => {
     const { resources } = await client.listResources();
-    expect(resources.map((r) => r.uri)).toEqual(expect.arrayContaining(["continuity://guide/motion-craft", "continuity://guide/continuity/reference/api.md"]));
+    expect(resources.map((r) => r.uri)).toEqual(expect.arrayContaining(["continuity://guide/campaign", "continuity://guide/industrial", "continuity://guide/motion-craft", "continuity://guide/continuity/reference/api.md"]));
     const guide = await client.readResource({ uri: "continuity://guide/motion-craft" });
     const body = (guide.contents[0] as { text: string }).text;
     expect(body).toContain("contact_sheet"); // CLI → tool mapping header
@@ -157,3 +157,21 @@ describe("MCP server (stdio)", () => {
     expect((await call("score", marks)).isError).toBe(true);
   }, 300_000);
 });
+
+it.skipIf(!slow)("checks campaign checkpoints over stdio", async () => {
+  await call("init_repo");
+  const slug = "series";
+  await call("new_project", { slug, aspect: "16:9" });
+  for (const id of ["headline", "absent"]) {
+    const content = JSON.stringify({ aspects: ["16:9", "1:1"], cuts: [{
+      seconds: 3, intent: "Introduce the promise", shots: [{ id: "hook", review: [{ at: 2, elements: [id] }] }],
+    }] });
+    expect((await call("write_project_file", { slug, path: "campaign.json", content })).isError).toBeFalsy();
+    const result = await call("campaign", { slug, aspect: "16:9", mode: "preview" });
+    expect(result.structuredContent).toMatchObject({ ok: id === "headline", variants: [
+      { aspect: "16:9", ok: id === "headline" },
+    ] });
+    if (id === "absent") expect(JSON.stringify(result.structuredContent)).toContain("hook.absent is missing");
+    else expect(result.structuredContent?.viewer).toMatch(/index\.html$/);
+  }
+}, 120_000);

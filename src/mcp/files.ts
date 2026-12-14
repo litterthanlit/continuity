@@ -10,6 +10,7 @@ import { dirname, join, relative, sep } from "node:path";
 export const SLUG = /^_?[a-z][a-z0-9-]*$/;
 export const NEW_SLUG = /^[a-z][a-z0-9-]*$/;
 const ALLOWED = [
+  /^campaign\.json$/,
   /^brief\.md$/,
   /^treatment\.md$/,
   /^direction\.json$/,
@@ -32,7 +33,7 @@ export function projectPath(projectsDir: string, slug: string, path: string): st
   }
   if (!ALLOWED.some((re) => re.test(p))) {
     throw new SandboxError(
-      `"${path}" is not an editable project source. Allowed: brief.md, treatment.md, direction.json, sound.json, storyboard.json, theme.ts, scenes/<id>.tsx, lib/**/*.ts(x)|json, assets/**/*.svg|json|css|txt`,
+      `"${path}" is not an editable project source. Allowed: brief.md, campaign.json, treatment.md, direction.json, sound.json, storyboard.json, theme.ts, scenes/<id>.tsx, lib/**/*.ts(x)|json, assets/**/*.svg|json|css|txt`,
     );
   }
   const projectDir = join(projectsDir, slug);

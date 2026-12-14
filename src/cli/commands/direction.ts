@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { buildProject } from "../../build/build.js";
 import { buildDir, projectDir, rel, stateDir } from "../../paths.js";
 import { directionSchema, profileName, profiles } from "../../themes/direction.js";
+import { comparePilots, type PilotEvidence } from "../lib/contrast.js";
 import { flagNum, flagStr, requireSlug, sceneFlag, UsageError } from "../lib/args.js";
 import { screenshotHtml, serveDir, withBrowser } from "../lib/browser.js";
 import type { Command } from "../lib/command.js";
@@ -34,6 +35,8 @@ export const direction: Command = {
     if (choices[0].profile === choices[1].profile && choices[0].theme === choices[1].theme) throw new UsageError("choose distinct treatments");
     const dir = join(stateDir(slug), "pilots", scene);
     mkdirSync(dir, { recursive: true });
+    const evidence: PilotEvidence[] = [];
+    let identical = true;
     const cells: SheetCell[] = [];
     const clips: string[] = [];
     const image = join(dir, "comparison.png");
@@ -57,10 +60,38 @@ export const direction: Command = {
           await page.goto(server.url, { waitUntil: "load" });
           await page.waitForFunction(() => "__ct" in window);
           await page.evaluate(() => (window as unknown as { __ct: { ready: Promise<void> } }).__ct.ready);
+          const subjects = b.elements.filter(e => e.scene === scene && !e.decor && (e.ownText || e.ui || e.role === "ui"))
+            .sort((a, b) => a.id.localeCompare(b.id));
+          const typography: string[] = [];
+          const positions: number[][] = [];
           for (let i = 0; i < count; i++) {
             await page.evaluate(t => (window as unknown as { __ct: { seek(t: number): void } }).__ct.seek(t), win.start + start + i / fps);
-            writeFileSync(join(dir, frame(i)), await page.screenshot({ type: "jpeg", quality: 92 }));
+            const bytes = await page.screenshot({ type: "jpeg", quality: 92 });
+            if (index && !readFileSync(join(dir, "a-" + i + ".jpg")).equals(bytes)) identical = false;
+            writeFileSync(join(dir, frame(i)), bytes);
+            if (i !== Math.floor(count / 2) && i !== count - 1) continue;
+            const rendered = await page.evaluate(ids => ids.map(id => {
+              const el = document.querySelector<HTMLElement>(`[data-ct="${CSS.escape(id)}"]`);
+              if (!el) return null;
+              const css = getComputedStyle(el);
+              const rect = el.getBoundingClientRect();
+              return {
+                typography: [css.fontFamily, css.fontWeight, css.fontSize, css.letterSpacing].join(" "),
+                position: [rect.left / innerWidth, rect.top / innerHeight, rect.width / innerWidth, rect.height / innerHeight],
+              };
+            }), subjects.map(e => e.id));
+            rendered.forEach((r, n) => {
+              if (!r) return;
+              if (subjects[n].ownText) typography.push(r.typography);
+              positions.push(r.position);
+            });
           }
+          evidence.push({
+            copy: [...subjects.flatMap(e => e.ownText ? [e.ownText] : []), ...(b.unboundCopy ?? []).filter(e => e.scene === scene).map(e => e.text),
+              ...win.tweens.flatMap(t => t.tape ?? [])].sort(),
+            positions, typography,
+            motion: JSON.stringify([win.tweens.map(t => [t.target, t.start, t.duration, t.ease, t.props]), win.loops]),
+          });
         } finally {
           await page.close();
           await server.close();
@@ -76,9 +107,12 @@ export const direction: Command = {
       }
       await screenshotHtml(sheetHtml({ title: scene + " · direction test", meta: "Local scene times · 15 fps", cells, cols: 4, aspect }), image, { browser, width: 1568, baseDir: dir });
     });
-    const identical = cells.slice(0, 4).every((c, i) => readFileSync(join(dir, c.src)).equals(readFileSync(join(dir, cells[i + 4].src))));
-    if (identical) warn("Sampled frames match. Vary layout and motion using ctx.direction.profile before choosing.");
-    emitResult({ choices, clips, image, identical });
+    const comparison = comparePilots(evidence[0], evidence[1], identical);
+    for (const message of comparison.warnings) warn(message);
+    const result = { choices, clips, image, identical, comparison };
+    writeFileSync(join(dir, "comparison.json"), JSON.stringify(result, null, 2) + "\n");
+    emitResult(result);
+    log(`Copy ${comparison.sameCopy === null ? "unavailable" : comparison.sameCopy ? "matched" : "changed"} · changes detected in ${(["typography", "layout", "motion"] as const).filter(k => comparison[k]).join(", ") || "none of the measured dimensions"}`);
     log([image, ...clips].map(rel).join("\n"));
     return 0;
   },

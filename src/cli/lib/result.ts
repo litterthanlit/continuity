@@ -8,9 +8,9 @@ import { writeFileSync } from "node:fs";
  */
 let acc: Record<string, unknown> = {};
 
-export function emitResult(data: Record<string, unknown>): void {
+export function emitResult(data: Record<string, unknown>, replace = false): void {
   const file = process.env.CT_RESULT_FILE;
   if (!file) return;
-  acc = { ...acc, ...data };
+  acc = replace ? data : { ...acc, ...data };
   writeFileSync(file, JSON.stringify(acc));
 }
