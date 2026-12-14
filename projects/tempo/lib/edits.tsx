@@ -14,7 +14,8 @@ export function framing(ctx: SceneContext) {
     scale: landscape ? .94 : wide,
     dx: landscape ? 342 : 0, dy: objectY - safe.cy,
     title: { position: "absolute", left: landscape ? safe.left + 24 : safe.left, top: landscape ? 405 : titleY,
-      width: landscape ? 645 : safe.width, textAlign: landscape ? "left" : "center" } as const,
+      width: landscape ? 645 : safe.width, textAlign: landscape ? "left" : "center",
+      display: "flex", flexDirection: "column", alignItems: landscape ? "flex-start" : "center" } as const,
     font: landscape ? 182 : square ? 126 : 148,
   };
 }
@@ -38,8 +39,9 @@ export const cue = scene({
     const rest = ctx.id === "meet";
     return <Stage>
       <Device ctx={ctx} elapsed={rest ? 1500 : elapsed(ctx)} steps={ctx.id === "resume" ? 4 : 1} />
-      <El ct="cue" class="font-display" style={{ ...f.title, top: f.title.top + (ctx.landscape ? 58 : 60),
-        fontSize: ctx.landscape ? 92 : 98, letterSpacing: -4, lineHeight: 1.12 }}>{ctx.text.cue}</El>
+      <div style={{ ...f.title, top: f.title.top + (ctx.landscape ? 58 : 60) }}>
+        <El ct="cue" class="font-display" style={{ fontSize: ctx.landscape ? 92 : 98, letterSpacing: -4, lineHeight: 1.12 }}>{ctx.text.cue}</El>
+      </div>
     </Stage>;
   },
   motion(m, ctx) {
