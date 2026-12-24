@@ -10,8 +10,8 @@ Written by the `improve` audit on 2026-12-24 against `0085ceb`. Numbers continue
 | [013](013-gate-fails-closed.md) | `ct check` never passes an audit that did not run | P1 | S | — | DONE (PR 30) |
 | [014](014-stop-gate-covers-committed-work.md) | Committing work does not skip the Stop gate | P1 | M | — | IN REVIEW (PR 32) |
 | [015](015-restore-brings-back-every-source.md) | `ct restore` brings back every hashed source file | P1 | S | — | DONE (PR 31) |
-| [016](016-mistyped-input-is-an-error.md) | Mistyped input is an error, not a silent default | P1 | M | 013–015 | IN PROGRESS |
-| [017](017-ready-to-release-0-2-0.md) | 0.2.0 is ready to release; version mismatch is announced | P1 | S | 014 | IN PROGRESS |
+| [016](016-mistyped-input-is-an-error.md) | Mistyped input is an error, not a silent default | P1 | M | 013–015 | IN REVIEW (PR 33) |
+| [017](017-ready-to-release-0-2-0.md) | 0.2.0 is ready to release; version mismatch is announced | P1 | S | 014 | IN REVIEW (PR 34, merge last, right before releasing) |
 
 Status: TODO, IN PROGRESS, DONE, BLOCKED (reason), REJECTED (reason).
 
@@ -30,6 +30,9 @@ Status: TODO, IN PROGRESS, DONE, BLOCKED (reason), REJECTED (reason).
 - Five golden frames would pass if blank; Kora and the WebGL film are in no test; no test completes a successful `ct release`.
 - `hyperframes-ref` tells agents to post feedback to a public channel; two gate hints are wrong; fresh 9:16 projects start with 2 warnings.
 - The campaign's 4:5 safe area is looser than the gate's.
+- Unknown stage backgrounds, 0.1.0 theme color names and 0.1.0 color classes are ignored without an error.
+- A rejected `ct critic` trial leaves a `<project>-trial-…` folder that the Stop hook then blocks on.
+- Two full `ct` commands on one project can still collide on `build/<project>` (now a visible error).
 - Scene sheets overwrite `sheet.png`; cancelled MCP checks leave Chrome running; snapshots copy all assets and are never pruned.
 
 ## Considered and rejected
