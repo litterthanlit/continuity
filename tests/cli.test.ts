@@ -3,9 +3,10 @@
  * `| jq` and CI read it.
  */
 import { spawn } from "node:child_process";
+import { existsSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { PKG_ROOT } from "../src/paths.js";
+import { buildDir, PKG_ROOT } from "../src/paths.js";
 
 function ct(args: string[]): Promise<{ code: number | null; stdout: string }> {
   return new Promise((resolve, reject) => {
@@ -30,5 +31,17 @@ describe("ct with stdout on a pipe", () => {
   it("keeps its exit codes: 2 for an unknown command and for a usage error", async () => {
     expect((await ct(["no-such-command"])).code).toBe(2);
     expect((await ct(["timeline"])).code).toBe(2);
+  });
+});
+
+describe("ct lint --fast", () => {
+  // The edit hook runs it while a check or render may be reading the build.
+  it("leaves an existing build alone", async () => {
+    // _kit: no other test file writes its build directory.
+    expect((await ct(["lint", "_kit"])).code).toBe(0);
+    const marker = join(buildDir("_kit"), "marker");
+    writeFileSync(marker, "");
+    expect((await ct(["lint", "_kit", "--fast"])).code).toBe(0);
+    expect(existsSync(marker)).toBe(true);
   });
 });

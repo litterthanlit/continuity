@@ -36,8 +36,8 @@ export async function hfLint(dir: string): Promise<Finding[]> {
 }
 
 /** Build the whole project, or one scene in isolation (others become placeholders) into its own dir. */
-export function buildFor(slug: string, scene?: string) {
-  return buildProject(slug, scene ? { only: scene, outDir: buildDir(`${slug}~${scene}`) } : {});
+export function buildFor(slug: string, scene?: string, write?: boolean) {
+  return buildProject(slug, scene ? { only: scene, outDir: buildDir(`${slug}~${scene}`), write } : { write });
 }
 
 export interface LintResult {
@@ -45,15 +45,20 @@ export interface LintResult {
   findings: Finding[];
 }
 
-/** Build + static checks (schema, build, timeline lint, HyperFrames lint). Fast, no browser. */
-export async function buildAndLint(slug: string, opts: { hf?: boolean; scene?: string } = {}): Promise<LintResult> {
-  const build = await buildFor(slug, opts.scene);
+/**
+ * Build + static checks (schema, build, timeline lint, HyperFrames lint). Fast, no browser.
+ * `write: false` leaves the build directory alone, so a lint run after an edit cannot pull it
+ * out from under a check or render in progress; HyperFrames lint reads those files, so it is skipped too.
+ */
+export async function buildAndLint(slug: string, opts: { hf?: boolean; scene?: string; write?: boolean } = {}): Promise<LintResult> {
+  const write = opts.write ?? true;
+  const build = await buildFor(slug, opts.scene, write);
   let findings = [...build.findings];
   if (build.timeline) findings.push(...lintTimeline(build));
   // Keep drafts inspectable. Proof failures are non-waivable at release.
   if (build.ok) findings.push(...productProof(build, projectDir(slug), opts.scene).issues.map(f => ({ ...f, severity: "warning" as const })));
   findings.push(...lintSources(projectDir(slug)));
-  if (build.ok && opts.hf !== false) findings.push(...(await hfLint(build.dir)));
+  if (build.ok && write && opts.hf !== false) findings.push(...(await hfLint(build.dir)));
   // Scene mode: other scenes are placeholders, so only this scene's findings mean anything.
   if (opts.scene) findings = findings.filter((f) => !f.scene || f.scene === opts.scene || f.source === "schema");
   return { build, findings };
