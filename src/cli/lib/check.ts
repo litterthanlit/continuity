@@ -34,6 +34,23 @@ interface HfCheck {
   contrast?: HfSection;
 }
 
+const AUDIT_SECTIONS = ["runtime", "layout", "motion", "contrast"] as const;
+
+/**
+ * Why a parsed report is not a completed audit, or undefined when it is. HyperFrames
+ * reports its own failure as valid JSON with no sections, which would otherwise read
+ * as zero findings. `ok` and the exit code do not count: a completed audit that found
+ * defects fails both.
+ */
+export function auditFailure(j: unknown): string | undefined {
+  if (typeof j !== "object" || j === null) return "the report is not a JSON object";
+  const report = j as Record<string, unknown>;
+  if (report.error) return `HyperFrames reported: ${typeof report.error === "string" ? report.error : JSON.stringify(report.error)}`;
+  const missing = AUDIT_SECTIONS.filter((s) => !Array.isArray((report[s] as HfSection | null | undefined)?.findings));
+  if (missing.length) return `the report has no findings for: ${missing.join(", ")}`;
+  return undefined;
+}
+
 const PASSTHROUGH = ["ratio", "required", "fg", "bg", "suggestedColor", "text", "containerSelector", "heldMs", "occurrences"];
 
 /**
@@ -68,6 +85,22 @@ export async function hfCheck(
     return {
       findings: [{ source: "check", rule: "check-crashed", severity: "error", message: `hyperframes check produced no report:\n${(r.stdout + r.stderr).slice(-1500)}` }],
       raw: null,
+    };
+  }
+  const failure = auditFailure(j);
+  if (failure) {
+    const stderr = r.stderr.trim().slice(-1500);
+    return {
+      findings: [
+        {
+          source: "check",
+          rule: "check-crashed",
+          severity: "error",
+          message: `the browser audit did not run, so layout and contrast are unknown, not clean. ${failure}${stderr ? `\n${stderr}` : ""}`,
+          suggestion: `run npx ct check ${build.slug} again; another ct command may have rebuilt the project meanwhile`,
+        },
+      ],
+      raw: j,
     };
   }
   const findings: Finding[] = [];

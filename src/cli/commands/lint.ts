@@ -14,7 +14,7 @@ export const lint: Command = {
     "ct lint <project> [--scene <id>] [--storyboard] [--fast] [--json]\n" +
     "  --scene       lint one scene in isolation (parallel builders)\n" +
     "  --storyboard  validate storyboard.json only (before any scene exists) and print timings\n" +
-    "  --fast        skip HyperFrames lint (used by the edit hook)",
+    "  --fast        skip HyperFrames lint and write no build (used by the edit hook)",
   async run(a) {
     const slug = requireSlug(a);
     const json = flagBool(a, "json");
@@ -32,7 +32,8 @@ export const lint: Command = {
       }
       return report("storyboard", findings, { json }) ? 0 : 1;
     }
-    const { build, findings } = await buildAndLint(slug, { hf: !flagBool(a, "fast"), scene: sceneFlag(a) });
+    const fast = flagBool(a, "fast");
+    const { build, findings } = await buildAndLint(slug, { hf: !fast, write: !fast, scene: sceneFlag(a) });
     if (!json) log(buildSummary(build));
     emitResult({ summary: buildSummary(build) });
     return report("lint", findings, { json }) ? 0 : 1;
