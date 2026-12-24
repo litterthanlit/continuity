@@ -76,8 +76,6 @@ describe("each command's usage and declared flags", () => {
   const unlisted: Record<string, string[]> = {
     // `--claude=false` is the older spelling of --no-claude.
     init: ["claude"],
-    // TEMPORARY: `--after` reaches the usage string with plan 014's revision; remove at that merge.
-    "gate-status": ["after"],
   };
 
   it.each(COMMANDS.map((c) => [c.name, c] as const))("agree for ct %s", (name, cmd) => {
