@@ -65,7 +65,7 @@ docker run --rm -v "$PWD:/work" ghcr.io/litterthanlit/continuity render my-video
 
 The entrypoint is `ct`; the mounted repo is the work root. It runs as uid 1000 — on a
 Linux host with another uid, add `--user "$(id -u):$(id -g)"` so outputs stay yours.
-Pin a version tag (`:0.1.0`) matching your devDependency. As an MCP server:
+Pin a version tag (`:0.2.0`) matching your devDependency. As an MCP server:
 `"command": "docker", "args": ["run", "-i", "--rm", "-v", "/abs/repo:/work", "ghcr.io/litterthanlit/continuity", "mcp"]`.
 
 For CI in a repo that installs the package itself, use the toolchain image (no `ct`
@@ -75,7 +75,7 @@ inside, corepack-enabled pnpm, root by default for Actions):
 jobs:
   video:
     runs-on: ubuntu-latest
-    container: ghcr.io/litterthanlit/continuity:0.1.0-toolchain
+    container: ghcr.io/litterthanlit/continuity:0.2.0-toolchain
     steps:
       - uses: actions/checkout@v4
       - run: npm ci && npx ct check my-video && npx ct render my-video
@@ -431,6 +431,7 @@ then push a tag `vX.Y.Z` — or run the Release workflow on `main` (it tags v<ve
 with provenance via trusted publishing (no token), cuts a GitHub release and pushes
 the Docker images to GHCR (`.github/workflows/docker.yml`). Why it's
 packaged this way: [`docs/decisions/0002-distribution.md`](docs/decisions/0002-distribution.md).
+Before a release, change the top [`CHANGELOG.md`](CHANGELOG.md) entry from "unreleased" to the date, and release whenever a user-facing command, theme or skill changes, because the plugin installs from `main`.
 
 ## Roadmap
 
