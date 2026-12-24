@@ -9,6 +9,8 @@ export const build: Command = {
   name: "build",
   summary: "Compile a project into a HyperFrames composition (build/<slug>/).",
   usage: "ct build <project> [--json]",
+  flags: { json: "boolean" },
+  positionals: 1,
   async run(a) {
     const slug = requireSlug(a);
     const b = await buildProject(slug);

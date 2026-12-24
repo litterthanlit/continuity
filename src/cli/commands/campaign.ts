@@ -65,6 +65,8 @@ export const campaign: Command = {
   name: "campaign",
   summary: "Build independent edits and inspect campaign safe areas across formats.",
   usage: "ct campaign <project> [--seconds 6] [--aspect 9:16] [--preview | --render]",
+  flags: { seconds: "number", aspect: "string", preview: "boolean", render: "boolean" },
+  positionals: 1,
   async run(a) {
     const master = requireSlug(a);
     const read = (file: string) => JSON.parse(readFileSync(join(projectDir(master), file), "utf8"));

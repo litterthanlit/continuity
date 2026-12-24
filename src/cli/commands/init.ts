@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import { CONFIG_FILE, PKG_ROOT, PROJECTS_DIR, WORK_CONFIG, WORK_ROOT, depDir, rel } from "../../paths.js";
-import { UsageError } from "../lib/args.js";
+import { flagBool, UsageError } from "../lib/args.js";
 import type { Command } from "../lib/command.js";
 import { color, log, ok } from "../lib/log.js";
 import { emitResult } from "../lib/result.js";
@@ -99,13 +99,15 @@ export const init: Command = {
   name: "init",
   summary: "Set up this repo for Continuity: config, projects dir, .gitignore, CLAUDE.md rules, Claude Code permissions.",
   usage: "ct init [--no-claude]",
+  flags: { "no-claude": "boolean", claude: "boolean" },
+  positionals: 0,
   async run(a) {
     const changes: string[] = [];
     const done = (what: string) => {
       changes.push(what);
       ok(what);
     };
-    const skipClaude = a.flags["no-claude"] === true || a.flags.claude === "false";
+    const skipClaude = flagBool(a, "no-claude") || (a.flags.claude !== undefined && !flagBool(a, "claude"));
     log(color.bold(`Continuity → ${WORK_ROOT}`));
 
     if (writeIfMissing(join(WORK_ROOT, CONFIG_FILE), JSON.stringify(WORK_CONFIG, null, 2) + "\n")) done(`wrote ${CONFIG_FILE}`);

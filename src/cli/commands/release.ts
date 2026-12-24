@@ -32,6 +32,8 @@ export const release: Command = {
   name: "release",
   summary: "Check final MP4, review, claims, scores and deep gate before local sign-off.",
   usage: "ct release <project> [--justify \"warning rationale\"]",
+  flags: { justify: "string" },
+  positionals: 1,
   async run(a) {
     const slug = requireSlug(a);
     const it = readState(slug).iterations.at(-1);

@@ -4,6 +4,7 @@ import { REGISTERS } from "../motion/register.js";
 import { eases } from "../motion/tokens.js";
 import { DIRS, isCut, TRANSITION_DEFS, TRANSITIONS, type TransitionParam } from "../motion/transitions.js";
 import { KIT_NAMES } from "../themes/kits.js";
+import { nearest } from "./nearest.js";
 
 export const ASPECTS = {
   "16:9": { width: 1920, height: 1080 },
@@ -12,6 +13,22 @@ export const ASPECTS = {
   "4:5": { width: 1080, height: 1350 },
 } as const;
 export type Aspect = keyof typeof ASPECTS;
+
+/** An object that reports a key it does not know, instead of dropping it and rendering with the default. */
+function strict<S extends z.core.$ZodShape>(shape: S) {
+  const known = Object.keys(shape);
+  return z.strictObject(shape, {
+    error: (issue) =>
+      issue.code === "unrecognized_keys"
+        ? issue.keys
+            .map((key) => {
+              const meant = nearest(key, known);
+              return `unknown key "${key}" (${meant ? `did you mean "${meant}"?` : `known: ${known.join(", ")}`})`;
+            })
+            .join("; ")
+        : undefined,
+  });
+}
 
 const id = z
   .string()
@@ -24,7 +41,7 @@ export const OnMusicSchema = z.union([
   z.object({ hit: z.number().int().min(0) }).strict(),
 ]);
 
-export const BeatSchema = z.object({
+export const BeatSchema = strict({
   id: z.string().regex(/^[a-z][\w-]*$/i, "beat ids are short words like b1, land, cta"),
   /** Seconds into the scene, or a moment on the music ({ "beat": 2 }, { "bar": 1 }, { "hit": 0 }). */
   at: z.union([z.number().min(0), OnMusicSchema]),
@@ -35,7 +52,7 @@ export const BeatSchema = z.object({
  * The soundtrack (docs/decisions/0008). The build analyses it (beats, bars, hits) so scenes can be
  * timed in beats and motion can land on them, and the render mixes it in.
  */
-export const MusicSchema = z.object({
+export const MusicSchema = strict({
   /** Audio file inside the project, e.g. "assets/music.wav" (WAV keeps sample-exact timing). */
   src: z.string().regex(/^(?!\/)(?!.*\.\.)[\w./ -]+$/, "a path inside the project, e.g. assets/music.wav"),
   /** Video time (s) where the track starts playing. */
@@ -65,24 +82,23 @@ export type MusicSpec = z.infer<typeof MusicSchema>;
 const PARAMS: readonly TransitionParam[] = ["ease", "dir", "angle", "feather", "blur", "pairs", "squash", "arc", "via", "distance", "layers"];
 
 /** Transition into the next scene. Parameters are validated per type (TRANSITION_DEFS); duration defaults per type. */
-export const TransitionSchema = z
-  .object({
-    type: z.enum(TRANSITIONS),
-    duration: z.number().min(0).max(2).optional(),
-    ease: z
-      .union([z.enum(Object.keys(eases) as [keyof typeof eases, ...Array<keyof typeof eases>]), z.tuple([z.number(), z.number(), z.number(), z.number()])])
-      .optional(),
-    dir: z.enum(DIRS).optional(),
-    angle: z.number().min(-360).max(360).optional(),
-    feather: z.number().min(0).max(50).optional(),
-    blur: z.union([z.boolean(), z.number().min(0).max(200)]).optional(),
-    pairs: z.array(z.union([z.string().regex(/^[a-z][\w-]*$/i), z.tuple([z.string().regex(/^[a-z][\w-]*$/i), z.string().regex(/^[a-z][\w-]*$/i)])])).min(1).max(4).optional(),
-    squash: z.number().min(0).max(0.5).optional(),
-    arc: z.number().min(-0.5).max(0.5).optional(),
-    via: z.string().regex(/^[a-z][\w-]*$/i).optional(),
-    distance: z.number().min(1).max(100).optional(),
-    layers: z.boolean().optional(),
-  })
+export const TransitionSchema = strict({
+  type: z.enum(TRANSITIONS),
+  duration: z.number().min(0).max(2).optional(),
+  ease: z
+    .union([z.enum(Object.keys(eases) as [keyof typeof eases, ...Array<keyof typeof eases>]), z.tuple([z.number(), z.number(), z.number(), z.number()])])
+    .optional(),
+  dir: z.enum(DIRS).optional(),
+  angle: z.number().min(-360).max(360).optional(),
+  feather: z.number().min(0).max(50).optional(),
+  blur: z.union([z.boolean(), z.number().min(0).max(200)]).optional(),
+  pairs: z.array(z.union([z.string().regex(/^[a-z][\w-]*$/i), z.tuple([z.string().regex(/^[a-z][\w-]*$/i), z.string().regex(/^[a-z][\w-]*$/i)])])).min(1).max(4).optional(),
+  squash: z.number().min(0).max(0.5).optional(),
+  arc: z.number().min(-0.5).max(0.5).optional(),
+  via: z.string().regex(/^[a-z][\w-]*$/i).optional(),
+  distance: z.number().min(1).max(100).optional(),
+  layers: z.boolean().optional(),
+})
   .superRefine((t, ctx) => {
     const def = TRANSITION_DEFS[t.type];
     for (const p of PARAMS) {
@@ -102,7 +118,7 @@ export const TransitionSchema = z
   })
   .transform((t) => ({ ...t, duration: t.duration ?? TRANSITION_DEFS[t.type].duration }));
 
-export const ElementSchema = z.object({
+export const ElementSchema = strict({
   id: z.string().regex(/^[a-z][\w-]*$/i),
   role: z
     .enum(["headline", "title", "body", "label", "caption", "cta", "stat", "logo", "ui", "decor", "media"])
@@ -114,7 +130,7 @@ export const ElementSchema = z.object({
 /** An element's role: what it is in the frame (layered handoffs give each role its depth). */
 export type ElementRole = NonNullable<z.infer<typeof ElementSchema>["role"]>;
 
-export const SceneSchema = z.object({
+export const SceneSchema = strict({
   id,
   /**
    * Seconds, including any transition overlap into the next scene — or, with music, a span of it:
@@ -137,16 +153,16 @@ export const SceneSchema = z.object({
   register: z.enum(REGISTERS).optional(),
 });
 
-export const StoryboardSchema = z.object({
+export const StoryboardSchema = strict({
   $schema: z.string().optional(),
   title: z.string().min(1),
   /** One-sentence logline: who it's for and what it should make them do. */
   logline: z.string().optional(),
-  format: z.object({
-    campaign: z.object({
+  format: strict({
+    campaign: strict({
       seconds: z.number().int().positive(),
       intent: z.string().min(3),
-      reviews: z.array(z.object({ scene: id, at: z.number().nonnegative(),
+      reviews: z.array(strict({ scene: id, at: z.number().nonnegative(),
         elements: z.array(z.string().regex(/^[a-z][\w-]*$/i)).min(1) })).min(1),
     }).optional(),
     aspect: z.enum(Object.keys(ASPECTS) as [Aspect, ...Aspect[]]),

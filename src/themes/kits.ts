@@ -85,11 +85,14 @@ export function getKit(name: string): TypeKit {
   return typeKits[name];
 }
 
-/** The kit a build uses: an explicit name (storyboard `type`), else the theme's own `type` (theme.ts), else litt. */
+/**
+ * The kit a build uses: a brand kit object on the theme (theme.ts `defineKit`), else an explicit name (storyboard
+ * `type`), else the theme's kit name, else litt. A name can only be a house kit, so it never displaces a brand one.
+ */
 export function resolveKit(theme: Theme, name?: string): TypeKit {
-  if (name) return getKit(name);
-  if (theme.type) return typeof theme.type === "string" ? getKit(theme.type) : theme.type;
-  return littKit;
+  const named = name ? getKit(name) : undefined;
+  if (theme.type && typeof theme.type !== "string") return theme.type;
+  return named ?? (theme.type ? getKit(theme.type) : littKit);
 }
 
 /** A brand kit derived from litt (roles merge per role). Families must come from the registry. */

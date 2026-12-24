@@ -91,6 +91,8 @@ export const critic: Command = {
   name: "critic",
   summary: "Inspect the reviewed MP4 independently. Optional revision rounds run in separate projects.",
   usage: "ct critic <project> [--rounds 0..3] [--gemini MODEL (uploads video proxies and brief)]",
+  flags: { rounds: "number", gemini: "string" },
+  positionals: 1,
   async run(a) {
     const slug = requireSlug(a);
     const rounds = flagNum(a, "rounds") ?? 0;

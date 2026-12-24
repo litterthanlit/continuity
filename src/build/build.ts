@@ -120,7 +120,9 @@ async function loadTheme(srcDir: string, name: string): Promise<Theme> {
   const file = join(srcDir, "theme.ts");
   if (existsSync(file)) {
     const theme = defaultExport<Theme>(await import(pathToFileURL(file).href));
-    if (theme) return theme;
+    const colors = (theme as Partial<Theme> | undefined)?.colors;
+    if (theme && typeof colors === "object" && colors !== null) return theme;
+    throw new Error(`${rel(file)} has no default export that is a theme: write \`export default defineTheme("litt-dark", { … })\``);
   }
   return getTheme(name);
 }
@@ -220,15 +222,6 @@ export async function buildProject(
   } catch (e) {
     findings.push({ source: "build", rule: "theme", severity: "error", message: errMsg(e) });
     return { ...empty, storyboard: sb, findings };
-  }
-  const themeKit = typeof theme.type === "string" ? theme.type : theme.type?.name;
-  if (sb.type && themeKit && sb.type !== themeKit) {
-    findings.push({
-      source: "build",
-      rule: "type-conflict",
-      severity: "info",
-      message: `storyboard type "${sb.type}" overrides the "${themeKit}" kit set in theme.ts`,
-    });
   }
   // Per-scene kit overrides (scoped CSS under [data-ct-type]); the same kit as the video's is no override.
   const sceneKit = new Map<string, TypeKit>();

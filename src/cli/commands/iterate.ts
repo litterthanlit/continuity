@@ -19,6 +19,8 @@ export const score: Command = {
   name: "score",
   summary: "Record critique scores (1–5 per axis) and an optional critique file on the current iteration.",
   usage: "ct score <project> --intent N --composition N --typography N --temporal N --craft N [--playback sampled|muted|full] [--note \"…\"] [--file critique.md | --critique \"markdown\"]",
+  flags: { intent: "number", composition: "number", typography: "number", temporal: "number", craft: "number", playback: "string", note: "string", file: "string", critique: "string" },
+  positionals: 1,
   async run(a) {
     const slug = requireSlug(a);
     const scores: Record<string, number> = {};
@@ -60,6 +62,8 @@ export const verdict: Command = {
   name: "verdict",
   summary: "Record a pairwise judgement between two iterations; promotes the winner to best when it earns it.",
   usage: "ct verdict <project> <a> <b> --winner <n> --reason \"…\"",
+  flags: { winner: "number", reason: "string" },
+  positionals: 3,
   async run(a) {
     const slug = requireSlug(a);
     const [na, nb] = [Number(a._[1]), Number(a._[2])];
@@ -89,14 +93,17 @@ export const restore: Command = {
   name: "restore",
   summary: "Restore a previous iteration's sources (storyboard, scenes, theme, assets) into the project — e.g. back to the best.",
   usage: "ct restore <project> <n|best>",
+  flags: {},
+  positionals: 2,
   async run(a) {
     const slug = requireSlug(a);
     const s = readState(slug);
     const n = a._[1] === "best" ? s.best : Number(a._[1]);
     if (!n) throw new UsageError("which iteration? (number or 'best')");
-    const saved = restoreIteration(slug, n);
-    emitResult({ restored: n, saved });
+    const { saved, unsaved } = restoreIteration(slug, n);
+    emitResult({ restored: n, saved, unsaved });
     ok(`restored iteration ${n} sources into projects/${slug} (what was there is kept as iteration ${saved})`);
+    if (unsaved.length) warn(`iteration ${n} was recorded before these were saved, so they were left as they are: ${unsaved.join(", ")}`);
     return 0;
   },
 };
@@ -105,6 +112,8 @@ export const compare: Command = {
   name: "compare",
   summary: "Side-by-side pack of two iterations at matching points of each video, in both orders (A|B and B|A) for unbiased pairwise judging.",
   usage: "ct compare <project> <a> <b> [--frames 8]",
+  flags: { frames: "number" },
+  positionals: 3,
   async run(a) {
     const slug = requireSlug(a);
     const [na, nb] = [Number(a._[1]), Number(a._[2])];
