@@ -18,7 +18,7 @@ Breaking. Read this list before you upgrade from 0.1.0.
 - The text sizes `mega`, `h1`, `h2`, `h3`, `lead`, `caption` and `micro` are removed. Use `display`, `title`, `body`, `small` or `label`.
 - The stage backgrounds `aurora`, `spotlight`, `dots` and `mesh` are removed. A scene that asks for one gets a plain canvas, with no error.
 - Use `bg="solid"`, `bg="grid"` or `bg="gradient"`. `bg="lit"`, which was never in a release, is a build error.
-- The components `Eyebrow`, `Subhead`, `Pill` and `Progress` are now `Label`, `Body`, `Tag` and `Meter`.
+- The components `Eyebrow`, `Subhead`, `Pill` and `Progress` are removed. Use `Label`, `Body`, `Tag` and `Meter`.
 - The components `Accent`, `Serif`, `GradientText`, `Highlight`, `Glow` and `Sheen` are removed.
 - Some component props are removed: `Window glass`, `Card glow`, `Toast icon`, `BarChart highlightIndex` (now `current`) and `List` row `status` (now `tag` and `tone`).
 - `Button` is now `secondary` unless you ask for `variant="primary"`.
