@@ -1,6 +1,7 @@
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it } from "vitest";
+import { buildProject } from "../src/build/build.js";
 import { PKG_ROOT } from "../src/paths.js";
 import { nearest } from "../src/spec/nearest.js";
 import { parseStoryboard } from "../src/spec/storyboard.js";
@@ -70,5 +71,38 @@ describe("a storyboard key nobody reads", () => {
       // Music-timed storyboards need their analysed track to resolve: only the key check matters here.
       expect(parsed.ok ? [] : parsed.issues.filter((i) => i.includes("unknown key")), file).toEqual([]);
     }
+  });
+});
+
+describe("a project's theme.ts", () => {
+  // Under build/ (gitignored) so `continuity` resolves, one directory per case: Node caches a module by its path.
+  const made: string[] = [];
+  afterAll(() => made.forEach((d) => rmSync(d, { recursive: true, force: true })));
+
+  function build(themeSource: string) {
+    mkdirSync(join(PKG_ROOT, "build"), { recursive: true });
+    const dir = mkdtempSync(join(PKG_ROOT, "build", "ct-theme-"));
+    made.push(dir);
+    mkdirSync(join(dir, "scenes"));
+    writeFileSync(join(dir, "storyboard.json"), JSON.stringify({ title: "Theme", format: { aspect: "16:9" }, type: "litt", scenes: [{ id: "a", duration: 2, intent: "A fixture scene." }] }));
+    writeFileSync(join(dir, "scenes", "a.tsx"), '/** @jsxImportSource preact */\nimport { scene, Stage } from "continuity";\nexport default scene({ view: () => <Stage /> });\n');
+    writeFileSync(join(dir, "theme.ts"), themeSource);
+    return buildProject("theme", { write: false, srcDir: dir });
+  }
+
+  it.each([
+    ["only a named export", 'import { defineTheme } from "continuity";\nexport const theme = defineTheme("litt-dark");\n'],
+    ["a default export that is no theme", 'export default { accent: "#ff0000" };\n'],
+  ])("fails the build when it has %s", async (_, source) => {
+    const b = await build(source);
+    expect(b.ok).toBe(false);
+    expect(b.findings.filter((f) => f.severity === "error")).toMatchObject([{ rule: "theme", message: expect.stringContaining('export default defineTheme("litt-dark"') }]);
+  });
+
+  it("keeps its brand kit when the storyboard says type litt", async () => {
+    const b = await build('import { defineKit, defineTheme } from "continuity";\nexport default defineTheme("litt-dark", { type: defineKit("litt", { name: "acme", roles: { display: { weight: 600 } } }) });\n');
+    expect(b.findings.filter((f) => f.severity === "error")).toEqual([]);
+    expect(b.typeKit?.name).toBe("acme");
+    expect(b.typeKit?.roles.display.weight).toBe(600);
   });
 });
