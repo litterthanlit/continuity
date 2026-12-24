@@ -1,7 +1,8 @@
 #!/usr/bin/env node
-// Stop: don't finish while a project you changed hasn't passed the full gate
-// (`npx ct check <slug>`). Respects stop_hook_active (no loops); fails open.
-import { findCt, layout, readInput, runCt } from "./lib.mjs";
+// Stop: don't finish while a project you changed (uncommitted, or committed in this
+// session) hasn't passed the full gate (`npx ct check <slug>`). Respects
+// stop_hook_active (no loops). It fails open, but says so.
+import { findCt, layout, readInput, runCt, sessionBase } from "./lib.mjs";
 
 const input = await readInput();
 if (input.stop_hook_active) process.exit(0);
@@ -9,11 +10,18 @@ const where = layout();
 const ct = where && findCt(where.root);
 if (!where || !ct) process.exit(0);
 
-const r = runCt(ct, ["gate-status", "--json"], where.root, 60_000);
-let states = [];
+const base = sessionBase(input.session_id, where.root);
+const r = runCt(ct, ["gate-status", "--json", ...(base ? [`--since=${base}`] : [])], where.root, 60_000);
+// gate-status exits 1 when a project fails, so only unreadable output means it did not run.
+let states;
 try {
-  states = JSON.parse((r.stdout ?? "").trim().split("\n").pop() || "[]");
+  states = JSON.parse((r.stdout ?? "").trim().split("\n").pop());
+  if (!Array.isArray(states)) throw new Error("not a list");
 } catch {
+  const why = (r.stderr ?? "").trim().split("\n").pop();
+  process.stdout.write(
+    JSON.stringify({ systemMessage: `Continuity: the stop gate could not run, so nothing was verified. Run npx ct check <project>.${why ? `\n${why}` : ""}` }),
+  );
   process.exit(0);
 }
 const failing = states.filter((s) => !s.passing);

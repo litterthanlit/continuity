@@ -4,7 +4,7 @@
 import { spawnSync } from "node:child_process";
 import { appendFileSync, existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { findCt, layout, projectRoot, runCt } from "./lib.mjs";
+import { findCt, layout, projectRoot, readInput, recordSessionBase, runCt } from "./lib.mjs";
 
 const root = projectRoot();
 const where = layout(root);
@@ -16,6 +16,7 @@ try {
   /* no package.json */
 }
 if (!where && !declared) process.exit(0);
+recordSessionBase((await readInput()).session_id, where?.root ?? root);
 
 let ct = findCt(root);
 // Cloud sessions start from a fresh clone: install the repo's dependencies once.
