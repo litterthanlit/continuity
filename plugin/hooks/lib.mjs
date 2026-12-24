@@ -19,6 +19,31 @@ export function findCt(root = projectRoot()) {
   }
 }
 
+/**
+ * A line or two when this plugin and the installed package are different versions, else null.
+ * It only reads files, so it works whatever that `ct` can do.
+ */
+export function versionNote(ctBin) {
+  const version = (file) => {
+    try {
+      const v = JSON.parse(readFileSync(file, "utf8")).version;
+      const core = /^(\d+)\.(\d+)\.(\d+)(?:[-+]|$)/.exec(v);
+      return core ? { v, core: core.slice(1).map(Number) } : null;
+    } catch {
+      return null;
+    }
+  };
+  const plugin = version(new URL("../.claude-plugin/plugin.json", import.meta.url));
+  const cli = version(join(dirname(dirname(ctBin)), "@litterthanlit", "continuity", "package.json"));
+  if (!plugin || !cli) return null;
+  const differs = plugin.core.findIndex((n, i) => n !== cli.core[i]);
+  if (differs < 0) return null;
+  const head = `Continuity: the plugin is ${plugin.v} and the installed \`ct\` is ${cli.v}.`;
+  return plugin.core[differs] > cli.core[differs]
+    ? `${head} Commands the skills name may be missing.\nUpdate the CLI: npm i -D @litterthanlit/continuity@${plugin.v} && npx ct init`
+    : `${head}\nUpdate the plugin: /plugin update continuity@continuity`;
+}
+
 /** The repo's Continuity root (nearest continuity.json) and projects dir. */
 export function layout(root = projectRoot()) {
   for (let dir = root; ; dir = dirname(dir)) {
