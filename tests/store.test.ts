@@ -170,6 +170,42 @@ describe("restoreIteration covers every hashed file", () => {
     store.restoreIteration("demo", original);
     expect(read(join(outside, "logo.svg"))).toBe("<svg/>");
     expect(read(file("assets", "logo.svg"))).toBe("<svg/>");
+    // again with nothing changed, so the existing snapshot (which holds the link) is refreshed
+    store.restoreIteration("demo", original);
+    expect(read(join(outside, "logo.svg"))).toBe("<svg/>");
+    expect(read(file("assets", "logo.svg"))).toBe("<svg/>");
+  });
+
+  it("leaves a folder of only markdown where it is", () => {
+    const original = store.currentIteration("demo").n;
+    mkdirSync(file("research", "raw"), { recursive: true });
+    writeFileSync(file("research", "raw", "interviews.md"), "notes");
+    store.restoreIteration("demo", original);
+    expect(read(file("research", "raw", "interviews.md"))).toBe("notes");
+  });
+
+  it("keeps markdown edited since the last iteration in the saved snapshot", () => {
+    writeExtras("first");
+    writeFileSync(file("shared", "notes.md"), "v1");
+    writeFileSync(sceneFile(), "export default 50;\n");
+    const older = store.currentIteration("demo").n;
+    writeFileSync(sceneFile(), "export default 51;\n");
+    const latest = store.currentIteration("demo").n;
+    writeFileSync(file("shared", "notes.md"), "v2");
+    const { saved } = store.restoreIteration("demo", older);
+    expect(saved).toBe(latest);
+    expect(read(join(store.iterationDir("demo", saved), "src", "shared", "notes.md"))).toBe("v2");
+  });
+
+  it("saves a folder that holds only markdown now before putting back its older files", () => {
+    mkdirSync(file("data"), { recursive: true });
+    writeFileSync(file("data", "points.json"), "[]");
+    const original = store.currentIteration("demo").n;
+    rmSync(file("data", "points.json"));
+    writeFileSync(file("data", "why.md"), "removed the points");
+    const { saved } = store.restoreIteration("demo", original);
+    expect(read(file("data", "points.json"))).toBe("[]");
+    expect(read(join(store.iterationDir("demo", saved), "src", "data", "why.md"))).toBe("removed the points");
   });
 });
 

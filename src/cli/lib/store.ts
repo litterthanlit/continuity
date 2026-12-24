@@ -187,11 +187,24 @@ export function recordCheck(slug: string, builtHash: string, findings: Finding[]
 export function restoreIteration(slug: string, n: number): { saved: number; unsaved: string[] } {
   const src = join(iterationDir(slug, n), "src");
   if (!existsSync(src)) throw new Error(`iteration ${n} has no source snapshot`);
-  const saved = currentIteration(slug).n;
+  const { n: saved, dir: savedDir, isNew } = currentIteration(slug);
   const complete = readState(slug).iterations.find((i) => i.n === n)?.complete === true;
   const recorded = new Set(sourceEntries(src));
+  const current = new Set(sourceEntries(projectDir(slug)));
+  const names = new Set([...current, ...recorded]);
+  // "Kept as iteration `saved`" has to hold for markdown too. It does not move the hash, so an
+  // existing snapshot can hold older text, and a folder of only markdown is in no snapshot though
+  // iteration `n` may replace it. Hashed files are identical, so only unhashed ones change here.
+  for (const name of names) {
+    const from = join(projectDir(slug), name);
+    if ((isNew && current.has(name)) || !existsSync(from)) continue;
+    const copy = join(savedDir, "src", name);
+    // removed first: cpSync refuses to copy a symlink onto one with the same target
+    rmSync(copy, { recursive: true, force: true });
+    cpSync(from, copy, { recursive: true });
+  }
   const unsaved: string[] = [];
-  for (const name of new Set([...sourceEntries(projectDir(slug)), ...recorded])) {
+  for (const name of names) {
     // A legacy snapshot never held this, so its absence does not mean the iteration lacked it.
     if (!complete && !recorded.has(name) && !LEGACY_SNAPSHOT.includes(name)) {
       unsaved.push(name);
