@@ -5,6 +5,23 @@ import { PKG_ROOT, projectDir } from "../paths.js";
 
 const SKIP = new Set([".continuity", "node_modules", ".DS_Store"]);
 
+/**
+ * The sorted top-level names under a project (or snapshot) directory that the hash covers:
+ * everything but SKIP and `.md` files. A directory whose name ends in `.md` counts.
+ */
+export function sourceEntries(dir: string): string[] {
+  if (!existsSync(dir)) return [];
+  return readdirSync(dir, { withFileTypes: true })
+    .filter((e) => {
+      if (SKIP.has(e.name)) return false;
+      if (!e.name.endsWith(".md") || e.isDirectory()) return true;
+      // a link to a directory is walked like one; throwIfNoEntry keeps a dangling link quiet
+      return e.isSymbolicLink() && (statSync(join(dir, e.name), { throwIfNoEntry: false })?.isDirectory() ?? false);
+    })
+    .map((e) => e.name)
+    .sort();
+}
+
 function walk(dir: string, out: string[]) {
   if (!existsSync(dir)) return;
   for (const name of readdirSync(dir).sort()) {

@@ -1,6 +1,6 @@
 import { closeSync, cpSync, existsSync, mkdirSync, openSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { sourceHash } from "../../build/hash.js";
+import { sourceEntries, sourceHash } from "../../build/hash.js";
 import { projectDir, stateDir } from "../../paths.js";
 import { countBySeverity, type Finding } from "../../spec/findings.js";
 
@@ -19,6 +19,11 @@ export interface IterationRecord {
   release?: { digest: string; editorial: string; at: string; justification?: string };
   scores?: Record<string, number>;
   note?: string;
+  /**
+   * The snapshot holds every hashed file; absent on iterations recorded by older versions, which
+   * kept a fixed list.
+   */
+  complete?: true;
 }
 
 export interface ProjectState {
@@ -84,7 +89,8 @@ export function iterationDir(slug: string, n: number) {
   return join(stateDir(slug), "iterations", pad(n));
 }
 
-const SNAPSHOT = ["storyboard.json", "campaign.json", "direction.json", "sound.json", "scenes", "lib", "theme.ts", "assets"];
+/** What iterations without `complete` recorded. */
+const LEGACY_SNAPSHOT = ["storyboard.json", "campaign.json", "direction.json", "sound.json", "scenes", "lib", "theme.ts", "assets"];
 
 /** The iteration matching the project's current sources (created on first use). */
 export function currentIteration(slug: string): { n: number; dir: string; record: IterationRecord; isNew: boolean } {
@@ -101,11 +107,10 @@ function currentIterationUnlocked(slug: string): { n: number; dir: string; recor
   const n = (last?.n ?? 0) + 1;
   const dir = iterationDir(slug, n);
   mkdirSync(join(dir, "src"), { recursive: true });
-  for (const name of SNAPSHOT) {
-    const from = join(projectDir(slug), name);
-    if (existsSync(from)) cpSync(from, join(dir, "src", name), { recursive: true });
+  for (const name of sourceEntries(projectDir(slug))) {
+    cpSync(join(projectDir(slug), name), join(dir, "src", name), { recursive: true });
   }
-  const record: IterationRecord = { n, hash: combined, createdAt: new Date().toISOString() };
+  const record: IterationRecord = { n, hash: combined, createdAt: new Date().toISOString(), complete: true };
   state.iterations.push(record);
   writeState(slug, state);
   return { n, dir, record, isNew: true };
@@ -172,18 +177,32 @@ export function recordCheck(slug: string, builtHash: string, findings: Finding[]
 
 /**
  * Restore a previous iteration's sources into the project (for "keep the best"). What is on disk
- * is kept first as an iteration of its own, and its number returned: the edit hook only lints, so
- * sources edited since the last check, still or sheet have no snapshot yet.
+ * is kept first as an iteration of its own, and its number returned as `saved`: the edit hook only
+ * lints, so sources edited since the last check, still or sheet have no snapshot yet.
+ *
+ * `unsaved` names entries left as they are because iteration `n` was recorded before they were
+ * snapshotted. Top-level entries are removed and copied whole, so a symlink is replaced, never
+ * followed.
  */
-export function restoreIteration(slug: string, n: number): number {
+export function restoreIteration(slug: string, n: number): { saved: number; unsaved: string[] } {
   const src = join(iterationDir(slug, n), "src");
   if (!existsSync(src)) throw new Error(`iteration ${n} has no source snapshot`);
   const saved = currentIteration(slug).n;
-  for (const name of SNAPSHOT) {
+  const complete = readState(slug).iterations.find((i) => i.n === n)?.complete === true;
+  const recorded = new Set(sourceEntries(src));
+  const unsaved: string[] = [];
+  for (const name of new Set([...sourceEntries(projectDir(slug)), ...recorded])) {
+    // A legacy snapshot never held this, so its absence does not mean the iteration lacked it.
+    if (!complete && !recorded.has(name) && !LEGACY_SNAPSHOT.includes(name)) {
+      unsaved.push(name);
+      continue;
+    }
     const to = join(projectDir(slug), name);
-    const from = join(src, name);
-    if (existsSync(to)) rmSync(to, { recursive: true, force: true });
-    if (existsSync(from)) cpSync(from, to, { recursive: true });
+    rmSync(to, { recursive: true, force: true });
+    if (recorded.has(name)) cpSync(join(src, name), to, { recursive: true });
   }
-  return saved;
+  if (complete && sourceHash(slug).project !== sourceHash(slug, src).project) {
+    throw new Error(`restored sources differ from iteration ${n}; what was there before is kept as iteration ${saved}`);
+  }
+  return { saved, unsaved: unsaved.sort() };
 }

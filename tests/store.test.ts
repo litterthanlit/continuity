@@ -3,7 +3,7 @@
  * imported, so CT_ROOT is set before the store is imported: every import of engine code in this
  * file is dynamic for that reason. Do not add a static import of anything under src/.
  */
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -90,7 +90,8 @@ describe("restoreIteration", () => {
     writeFileSync(sceneFile(), "export default 10;\n");
     const first = store.currentIteration("demo").n;
     writeFileSync(sceneFile(), "export default 11;\n");
-    const saved = store.restoreIteration("demo", first);
+    const { saved, unsaved } = store.restoreIteration("demo", first);
+    expect(unsaved).toEqual([]);
     expect(readFileSync(sceneFile(), "utf8")).toBe("export default 10;\n");
     expect(saved).toBeGreaterThan(first);
     expect(readFileSync(join(store.iterationDir("demo", saved), "src", "scenes", "a.tsx"), "utf8")).toBe("export default 11;\n");
@@ -104,6 +105,72 @@ it("restores the treatment and sound cues with the source snapshot", () => {
   for (const f of files) writeFileSync(f, "second");
   store.restoreIteration("demo", original);
   for (const f of files) expect(readFileSync(f, "utf8")).toBe("first");
+});
+
+describe("restoreIteration covers every hashed file", () => {
+  const file = (...p: string[]) => join(root, "projects", "demo", ...p);
+  const read = (p: string) => readFileSync(p, "utf8");
+  const writeExtras = (content: string) => {
+    mkdirSync(file("shared"), { recursive: true });
+    writeFileSync(file("sound-6s.json"), content);
+    writeFileSync(file("shared", "layout.ts"), content);
+  };
+
+  it("restores files and folders outside the old fixed list", () => {
+    writeExtras("first");
+    const original = store.currentIteration("demo");
+    writeExtras("second");
+    expect(store.restoreIteration("demo", original.n).unsaved).toEqual([]);
+    expect(read(file("sound-6s.json"))).toBe("first");
+    expect(read(file("shared", "layout.ts"))).toBe("first");
+    expect(sourceHash("demo").combined).toBe(original.record.hash);
+  });
+
+  it("removes a file added after the iteration and keeps it in the saved snapshot", () => {
+    const original = store.currentIteration("demo").n;
+    writeFileSync(file("added.json"), "new");
+    const { saved } = store.restoreIteration("demo", original);
+    expect(existsSync(file("added.json"))).toBe(false);
+    expect(read(join(store.iterationDir("demo", saved), "src", "added.json"))).toBe("new");
+  });
+
+  it("leaves brief.md alone", () => {
+    writeFileSync(file("brief.md"), "first brief");
+    writeFileSync(sceneFile(), "export default 20;\n");
+    const original = store.currentIteration("demo").n;
+    writeFileSync(file("brief.md"), "second brief");
+    writeFileSync(sceneFile(), "export default 21;\n");
+    store.restoreIteration("demo", original);
+    expect(read(file("brief.md"))).toBe("second brief");
+  });
+
+  it("leaves what a legacy iteration never recorded, and reports it", () => {
+    writeExtras("first");
+    writeFileSync(sceneFile(), "export default 30;\n");
+    const original = store.currentIteration("demo").n;
+    const state = store.readState("demo");
+    delete state.iterations.find((i) => i.n === original)!.complete;
+    store.writeState("demo", state);
+    rmSync(join(store.iterationDir("demo", original), "src", "sound-6s.json"));
+    writeFileSync(file("sound-6s.json"), "second");
+    writeFileSync(sceneFile(), "export default 31;\n");
+    expect(store.restoreIteration("demo", original).unsaved).toEqual(["sound-6s.json"]);
+    expect(read(file("sound-6s.json"))).toBe("second");
+    expect(read(sceneFile())).toBe("export default 30;\n");
+  });
+
+  it("does not delete through a symlinked assets folder", () => {
+    const outside = join(root, "shared-assets");
+    mkdirSync(outside);
+    writeFileSync(join(outside, "logo.svg"), "<svg/>");
+    rmSync(file("assets"), { recursive: true, force: true });
+    symlinkSync(outside, file("assets"), "dir");
+    const original = store.currentIteration("demo").n;
+    writeFileSync(sceneFile(), "export default 40;\n");
+    store.restoreIteration("demo", original);
+    expect(read(join(outside, "logo.svg"))).toBe("<svg/>");
+    expect(read(file("assets", "logo.svg"))).toBe("<svg/>");
+  });
 });
 
 it("invalidates review when only the brief or the encoded bytes change", async () => {
