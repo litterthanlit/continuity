@@ -36,30 +36,31 @@ export function layout(root = projectRoot()) {
   }
 }
 
-// The commit each session started from, so the Stop gate also covers what the session committed.
+// The commit each session started from and when, so the Stop gate also covers what the session committed.
 const sessionDir = () => join(tmpdir(), "continuity-sessions");
 const sessionFile = (sessionId, root) => join(sessionDir(), createHash("sha256").update(`${root}\0${sessionId}`).digest("hex"));
 const isCommit = (s) => /^[0-9a-f]{7,64}$/.test(s);
 
-/** The commit recorded for this session, or null. */
+/** `{ commit, time }` (unix seconds) recorded for this session, or null. */
 export function sessionBase(sessionId, root) {
   if (typeof sessionId !== "string" || !sessionId) return null;
   try {
-    const base = readFileSync(sessionFile(sessionId, root), "utf8").trim();
-    return isCommit(base) ? base : null;
+    const [commit, time, ...rest] = readFileSync(sessionFile(sessionId, root), "utf8").trim().split(" ");
+    return isCommit(commit) && /^\d+$/.test(time ?? "") && !rest.length ? { commit, time: Number(time) } : null;
   } catch {
     return null;
   }
 }
 
-/** Record HEAD for this session. The first record wins, so a resumed session keeps its base. */
+/** Record HEAD and the time for this session. The first record wins, so a resumed session keeps its base. */
 export function recordSessionBase(sessionId, root) {
   if (typeof sessionId !== "string" || !sessionId) return;
   try {
+    const now = Math.floor(Date.now() / 1000);
     const head = spawnSync("git", ["rev-parse", "HEAD"], { cwd: root, encoding: "utf8", timeout: 10_000 }).stdout?.trim() ?? "";
     if (!isCommit(head)) return; // no git, or no commits yet
     mkdirSync(sessionDir(), { recursive: true });
-    writeFileSync(sessionFile(sessionId, root), head, { flag: "wx" });
+    writeFileSync(sessionFile(sessionId, root), `${head} ${now}`, { flag: "wx" });
   } catch {
     /* already recorded, or tmp is not writable: a hook must never break a session */
   }

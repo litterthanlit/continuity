@@ -11,7 +11,7 @@ const ct = where && findCt(where.root);
 if (!where || !ct) process.exit(0);
 
 const base = sessionBase(input.session_id, where.root);
-const r = runCt(ct, ["gate-status", "--json", ...(base ? [`--since=${base}`] : [])], where.root, 60_000);
+const r = runCt(ct, ["gate-status", "--json", ...(base ? [`--since=${base.commit}`, `--after=${base.time}`] : [])], where.root, 60_000);
 // gate-status exits 1 when a project fails, so only unreadable output means it did not run.
 let states;
 try {
