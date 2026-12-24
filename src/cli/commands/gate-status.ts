@@ -32,9 +32,11 @@ function projectOf(top: string, path: string): string | undefined {
 
 /**
  * Paths changed by commits made here after `since`. Only commits by this checkout's committer
- * count, so a teammate's pulled work does not block this session.
+ * count, so a teammate's pulled work does not block this session; and with `after` (unix seconds)
+ * only those committed from then on, so neither does older work pulled in under the same identity
+ * (every cloud session commits as one).
  */
-function committedSince(git: (args: string[]) => string, since: string): string[] {
+function committedSince(git: (args: string[]) => string, since: string, after?: string): string[] {
   let email: string | undefined;
   try {
     email = /<([^>]*)>/.exec(git(["var", "GIT_COMMITTER_IDENT"]))?.[1];
@@ -42,8 +44,9 @@ function committedSince(git: (args: string[]) => string, since: string): string[
     /* no identity: leave the filter out */
   }
   const mine = email ? ["--fixed-strings", `--committer=<${email}>`] : [];
+  const recent = after ? [`--max-age=${after}`] : []; // committer date, inclusive
   try {
-    const out = git(["log", "--format=", "--name-only", "-z", "--no-merges", ...mine, `${since}..HEAD`, "--", PROJECTS_DIR]);
+    const out = git(["log", "--format=", "--name-only", "-z", "--no-merges", ...mine, ...recent, `${since}..HEAD`, "--", PROJECTS_DIR]);
     return out.split("\0").map((p) => p.replace(/^\n+/, "")).filter(Boolean);
   } catch {
     return []; // unknown commit (rewritten history, shallow clone): keep the uncommitted result
@@ -68,10 +71,11 @@ function gateState(slug: string): GateState | undefined {
 }
 
 /**
- * Projects with uncommitted source changes, plus those changed by commits made here after `since`,
- * and whether their current sources passed the gate. A project that cannot be read fails on its own.
+ * Projects with uncommitted source changes, plus those changed by commits made here after `since`
+ * (and, with `after`, no earlier than that time), and whether their current sources passed the gate.
+ * A project that cannot be read fails on its own.
  */
-export function gateStates(since?: string): GateState[] {
+export function gateStates(since?: string, after?: string): GateState[] {
   const git = (args: string[]) => execFileSync("git", args, { cwd: WORK_ROOT, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
   let porcelain = "";
   let top = "";
@@ -83,7 +87,7 @@ export function gateStates(since?: string): GateState[] {
   }
   // -z entries are "XY path" separated by NUL; a rename adds its source path as an extra entry.
   const uncommitted = porcelain.split("\0").filter((e) => e.length >= 4).map((e) => e.slice(3));
-  const committed = since ? committedSince(git, since) : [];
+  const committed = since ? committedSince(git, since, after) : [];
   const changed = new Set<string>();
   for (const path of [...uncommitted, ...committed]) {
     const slug = projectOf(top, path);
@@ -106,11 +110,13 @@ export const gateStatus: Command = {
   flags: { since: "string", after: "number", json: "boolean" },
   positionals: 0,
   summary: "Which changed projects have not passed the gate (used by the Stop hook).",
-  usage: "ct gate-status [--since <commit>] [--json]",
+  usage: "ct gate-status [--since <commit> [--after <unix seconds>]] [--json]",
   async run(a) {
     const since = a.flags.since;
     if (since !== undefined && (typeof since !== "string" || !COMMIT_ID.test(since))) throw new UsageError("--since needs a commit id (7 to 64 hex digits)");
-    const states = gateStates(since);
+    const after = a.flags.after;
+    if (after !== undefined && (typeof after !== "string" || !/^\d+$/.test(after))) throw new UsageError("--after needs a time in unix seconds (digits only)");
+    const states = gateStates(since, after);
     if (flagBool(a, "json")) log(JSON.stringify(states));
     else if (!states.length) log("no changed projects");
     else for (const s of states) log(`${s.passing ? "✔" : "✖"} ${s.slug}${s.reason ? ` — ${s.reason}` : ""}`);
