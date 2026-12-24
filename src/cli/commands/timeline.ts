@@ -13,6 +13,8 @@ export const timeline: Command = {
   name: "timeline",
   summary: "Print the resolved motion timeline (every tween with start/end/ease) — reason about rhythm with numbers.",
   usage: "ct timeline <project> [--scene <id>] [--json]",
+  flags: { scene: "string", json: "boolean" },
+  positionals: 1,
   async run(a) {
     const slug = requireSlug(a);
     const b = await buildProject(slug, { write: false });

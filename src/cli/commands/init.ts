@@ -99,6 +99,8 @@ export const init: Command = {
   name: "init",
   summary: "Set up this repo for Continuity: config, projects dir, .gitignore, CLAUDE.md rules, Claude Code permissions.",
   usage: "ct init [--no-claude]",
+  flags: { "no-claude": "boolean", claude: "boolean" },
+  positionals: 0,
   async run(a) {
     const changes: string[] = [];
     const done = (what: string) => {

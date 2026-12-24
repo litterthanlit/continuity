@@ -106,6 +106,8 @@ export const docs: Command = {
   name: "docs",
   summary: "Regenerate the skills' catalog (presets, tokens, transitions, themes, lint rules) from the source code.",
   usage: "ct docs [--print]",
+  flags: { print: "boolean" },
+  positionals: 0,
   async run(a) {
     const skillDir = join(PKG_ROOT, "plugin/skills/continuity/reference");
     // Outside the Continuity checkout (an installed package) there is no plugin source to update: print instead.

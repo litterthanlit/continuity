@@ -18,6 +18,8 @@ export const reportCmd: Command = {
   name: "report",
   summary: "Write .continuity/report.md (+ poster.png, sheet.png) summarising the project, current iteration, scores and known issues.",
   usage: "ct report <project>",
+  flags: {},
+  positionals: 1,
   async run(a) {
     const slug = requireSlug(a);
     const b = await buildProject(slug, { write: false });

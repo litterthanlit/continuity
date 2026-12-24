@@ -32,6 +32,12 @@ describe("ct with stdout on a pipe", () => {
     expect((await ct(["no-such-command"])).code).toBe(2);
     expect((await ct(["timeline"])).code).toBe(2);
   });
+
+  it("exits 2 on a misspelt flag, naming the one that was meant", async () => {
+    const r = await ct(["lint", "_kit", "--storyboard", "--sceen", "hook"]);
+    expect(r.code).toBe(2);
+    expect(r.stdout).toContain("unknown flag --sceen (did you mean --scene?)");
+  });
 });
 
 describe("ct lint --fast", () => {

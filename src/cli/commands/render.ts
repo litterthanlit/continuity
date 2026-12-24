@@ -23,6 +23,8 @@ export const render: Command = {
     "ct render <project> [--draft] [--quality looks|delivery] [--workers N] [--format mp4|webm|mov|gif] [--force]\n" +
     "  --draft   fast preview quality (use while iterating)\n" +
     "  --force   render even if lint reports errors",
+  flags: { draft: "boolean", force: "boolean", quality: "string", format: "string", workers: "number" },
+  positionals: 1,
   async run(a) {
     const slug = requireSlug(a);
     const draft = flagBool(a, "draft") || flagStr(a, "quality") === "draft";

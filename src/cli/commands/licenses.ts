@@ -71,6 +71,8 @@ export const licenses: Command = {
   name: "licenses",
   summary: "Enforce the open-source policy: every production dependency must be OSI-licensed.",
   usage: "ct licenses [--verbose]",
+  flags: { verbose: "boolean" },
+  positionals: 0,
   async run(a) {
     const byLicense = existsSync(join(PKG_ROOT, "pnpm-lock.yaml")) ? pnpmLicenses() : installedLicenses();
     let bad = 0;

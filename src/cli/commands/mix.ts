@@ -52,6 +52,8 @@ export const mix: Command = {
   name: "mix",
   summary: "Build a normalized soundtrack with voice ducking, effects and WebVTT from sound.json.",
   usage: "ct mix <project> [--sheet sound.json] [--out assets/mix.wav]",
+  flags: { sheet: "string", out: "string" },
+  positionals: 1,
   async run(a) {
     const dir = realpathSync(projectDir(requireSlug(a)));
     const sheetPath = realpathSync(resolve(dir, flagStr(a, "sheet") ?? "sound.json"));

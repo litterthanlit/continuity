@@ -1,66 +1,7 @@
 #!/usr/bin/env node
-import { campaign } from "./commands/campaign.js";
-import { proof } from "./commands/proof.js";
-import { critic } from "./commands/critic.js";
-import { mix } from "./commands/mix.js";
-import { release } from "./commands/release.js";
-import { review } from "./commands/review.js";
-import { direction } from "./commands/direction.js";
-import { beats } from "./commands/beats.js";
-import { build } from "./commands/build.js";
-import { check } from "./commands/check.js";
-import { docs } from "./commands/docs.js";
-import { doctor } from "./commands/doctor.js";
-import { gateStatus } from "./commands/gate-status.js";
-import { init } from "./commands/init.js";
-import { compare, restore, score, verdict } from "./commands/iterate.js";
-import { licenses } from "./commands/licenses.js";
-import { lint } from "./commands/lint.js";
-import { mcp } from "./commands/mcp.js";
-import { motion, strip } from "./commands/motion.js";
-import { newProject } from "./commands/new.js";
-import { render } from "./commands/render.js";
-import { reportCmd } from "./commands/report.js";
-import { sheet } from "./commands/sheet.js";
-import { status } from "./commands/status.js";
-import { stills } from "./commands/stills.js";
-import { timeline } from "./commands/timeline.js";
-import { parseArgs, UsageError } from "./lib/args.js";
-import type { Command } from "./lib/command.js";
+import { COMMANDS } from "./commands/index.js";
+import { parseArgs, UsageError, validateArgs } from "./lib/args.js";
 import { color, fail, log } from "./lib/log.js";
-
-const COMMANDS: Command[] = [
-  init,
-  newProject,
-  campaign,
-  direction,
-  mix,
-  review,
-  critic,
-  proof,
-  release,
-  build,
-  lint,
-  check,
-  timeline,
-  stills,
-  sheet,
-  strip,
-  render,
-  motion,
-  beats,
-  status,
-  score,
-  compare,
-  verdict,
-  restore,
-  reportCmd,
-  docs,
-  licenses,
-  gateStatus,
-  doctor,
-  mcp,
-];
 
 function help() {
   log(`${color.bold("continuity")} — motion design as code, with eyes.
@@ -84,12 +25,13 @@ async function main() {
     help();
     return 2;
   }
-  const args = parseArgs(rest);
+  const args = parseArgs(rest, cmd.flags);
   if (args.flags.help || args.flags.h) {
     log(`${cmd.summary}\n\nusage: ${cmd.usage}`);
     return 0;
   }
   try {
+    validateArgs(args, cmd);
     return await cmd.run(args);
   } catch (e) {
     if (e instanceof UsageError) {
@@ -114,7 +56,16 @@ function exit(code: number): void {
   process.stdout.write("", () => process.stderr.write("", done));
 }
 
+/** An expected failure is told by its message; a bug in ct keeps its stack. */
+function crash(e: unknown): void {
+  if (!(e instanceof Error)) return fail(String(e));
+  const bug = e instanceof TypeError || e instanceof ReferenceError || e instanceof RangeError;
+  if (bug || process.env.CT_DEBUG) return fail(e.stack ?? e.message);
+  fail(e.message);
+  log("set CT_DEBUG=1 for the stack trace");
+}
+
 main().then(exit, (e) => {
-  fail(e instanceof Error ? e.stack ?? e.message : String(e));
+  crash(e);
   exit(1);
 });

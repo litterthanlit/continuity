@@ -17,6 +17,8 @@ export const beats: Command = {
   name: "beats",
   summary: "The music's grid (bpm, beats, bars, hits) against the edit: where each cut and each move lands, as a chart.",
   usage: "ct beats <project>   (needs `music` in the storyboard)",
+  flags: {},
+  positionals: 1,
   async run(a) {
     const slug = requireSlug(a);
     const b = await buildProject(slug, { write: false });

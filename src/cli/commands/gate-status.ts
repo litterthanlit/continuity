@@ -103,6 +103,8 @@ export function gateStates(since?: string): GateState[] {
 
 export const gateStatus: Command = {
   name: "gate-status",
+  flags: { since: "string", after: "number", json: "boolean" },
+  positionals: 0,
   summary: "Which changed projects have not passed the gate (used by the Stop hook).",
   usage: "ct gate-status [--since <commit>] [--json]",
   async run(a) {

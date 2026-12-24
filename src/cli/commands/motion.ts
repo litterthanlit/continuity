@@ -21,6 +21,8 @@ export const motion: Command = {
   name: "motion",
   summary: "Motion-energy chart of the rendered cut (rhythm, dead zones, unexplained jolts) — the edit's cardiogram.",
   usage: "ct motion <project>   (uses this iteration's render; makes a draft render if there is none)",
+  flags: {},
+  positionals: 1,
   async run(a) {
     const slug = requireSlug(a);
     const b = await buildProject(slug, { write: false });
@@ -58,6 +60,8 @@ export const strip: Command = {
   usage:
     "ct strip <project> --scene <id> [--from s --to s] [--frames 6]\n" +
     "  times are scene-local; default window = the scene's entrance choreography",
+  flags: { scene: "string", from: "number", to: "number", frames: "number" },
+  positionals: 1,
   async run(a) {
     const slug = requireSlug(a);
     const sceneId = sceneFlag(a);

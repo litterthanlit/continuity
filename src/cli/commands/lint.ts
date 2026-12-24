@@ -15,6 +15,8 @@ export const lint: Command = {
     "  --scene       lint one scene in isolation (parallel builders)\n" +
     "  --storyboard  validate storyboard.json only (before any scene exists) and print timings\n" +
     "  --fast        skip HyperFrames lint and write no build (used by the edit hook)",
+  flags: { scene: "string", storyboard: "boolean", fast: "boolean", json: "boolean" },
+  positionals: 1,
   async run(a) {
     const slug = requireSlug(a);
     const json = flagBool(a, "json");
