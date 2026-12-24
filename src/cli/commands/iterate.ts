@@ -94,9 +94,10 @@ export const restore: Command = {
     const s = readState(slug);
     const n = a._[1] === "best" ? s.best : Number(a._[1]);
     if (!n) throw new UsageError("which iteration? (number or 'best')");
-    const saved = restoreIteration(slug, n);
-    emitResult({ restored: n, saved });
+    const { saved, unsaved } = restoreIteration(slug, n);
+    emitResult({ restored: n, saved, unsaved });
     ok(`restored iteration ${n} sources into projects/${slug} (what was there is kept as iteration ${saved})`);
+    if (unsaved.length) warn(`iteration ${n} was recorded before these were saved, so they were left as they are: ${unsaved.join(", ")}`);
     return 0;
   },
 };
