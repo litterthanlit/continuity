@@ -33,6 +33,7 @@ describe("a storyboard key nobody reads", () => {
       { id: "b", duration: 2, intent: "A fixture scene." },
     ],
   });
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- each case writes a key the schema does not have
   type Board = Record<string, any>;
   const issues = (edit: (b: Board) => void) => {
     const b: Board = board();
