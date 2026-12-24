@@ -7,10 +7,10 @@ Written by the `improve` audit on 2026-12-24 against `0085ceb`. Numbers continue
 
 | Plan | Title | Priority | Effort | Depends on | Status |
 |---|---|---|---|---|---|
-| [013](013-gate-fails-closed.md) | `ct check` never passes an audit that did not run | P1 | S | — | TODO |
-| [014](014-stop-gate-covers-committed-work.md) | Committing work does not skip the Stop gate | P1 | M | — | TODO |
-| [015](015-restore-brings-back-every-source.md) | `ct restore` brings back every hashed source file | P1 | S | — | TODO |
-| [016](016-mistyped-input-is-an-error.md) | Mistyped input is an error, not a silent default | P1 | M | 013–015 | TODO |
+| [013](013-gate-fails-closed.md) | `ct check` never passes an audit that did not run | P1 | S | — | IN REVIEW |
+| [014](014-stop-gate-covers-committed-work.md) | Committing work does not skip the Stop gate | P1 | M | — | IN PROGRESS |
+| [015](015-restore-brings-back-every-source.md) | `ct restore` brings back every hashed source file | P1 | S | — | IN REVIEW |
+| [016](016-mistyped-input-is-an-error.md) | Mistyped input is an error, not a silent default | P1 | M | 013–015 | IN PROGRESS |
 | [017](017-ready-to-release-0-2-0.md) | 0.2.0 is ready to release; version mismatch is announced | P1 | S | 014 | TODO |
 
 Status: TODO, IN PROGRESS, DONE, BLOCKED (reason), REJECTED (reason).

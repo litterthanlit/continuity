@@ -152,7 +152,7 @@ Use it for all the plain objects listed above, including the nested ones.
   | restore | none | 2 |
   | docs | print: boolean | 0 |
   | licenses | verbose: boolean | 0 |
-  | gate-status | json: boolean; since: string | 0 |
+  | gate-status | json: boolean; since: string; after: number | 0 |
   | doctor | none | 0 |
   | mcp | config: boolean | 0 |
 
