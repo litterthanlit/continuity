@@ -27,12 +27,16 @@ export function verifyPrivateFile(file: string, ...temporary: string[]) {
     if (!inGitWorkspace(dir)) continue;
     // Require a workspace exclusion. A personal excludes file may be present only for this invocation.
     // Keep the index check: even an ignored path is unsafe if it is already tracked.
-    const check = spawnSync("git", ["-c", `core.excludesFile=${devNull}`, "check-ignore", "--quiet", "--", basename(target)], {
+    const git = (...args: string[]) => spawnSync("git", ["-c", `core.excludesFile=${devNull}`, ...args, "--", basename(target)], {
       cwd: dir, env: ownGitEnv(), encoding: "utf8",
     });
+    const check = git("check-ignore", "--quiet");
     if (check.status === 0) continue;
+    // check-ignore answers 1 for a tracked file too, and no ignore rule would help that one.
     const why = check.status === 1
-      ? `${rel(target)} must be untracked and ignored by Git (ct init adds the rule)`
+      ? git("ls-files", "--error-unmatch").status === 0
+        ? `${rel(target)} must be untracked and ignored by Git, and it is tracked: run \`git rm --cached ${rel(target)}\``
+        : `${rel(target)} must be untracked and ignored by Git (ct init adds the rule)`
       : `git check-ignore failed: ${(check.error?.message ?? (check.stderr || `signal ${check.signal}`)).trim().replace(/\s+/g, " ")}`;
     throw new Error(`Cannot verify that ${basename(file)} stays private: ${why}.`);
   }

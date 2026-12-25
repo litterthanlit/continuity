@@ -4,9 +4,9 @@
  * imported: do not add a static import of anything under src/ that reaches paths.ts.
  */
 import { execFileSync } from "node:child_process";
-import { existsSync, lutimesSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
+import { existsSync, lutimesSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join, relative } from "node:path";
+import { delimiter, dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
@@ -158,7 +158,7 @@ describe("ct report", () => {
     const file = "projects/demo/.continuity/review.md";
     git("add", "-f", file);
     try {
-      expectPrivateWriteRefused();
+      expectPrivateWriteRefused(undefined, "it is tracked.*git rm --cached projects/demo/\\.continuity/review\\.md");
     } finally {
       git("rm", "--cached", "-q", file);
     }
@@ -222,6 +222,46 @@ describe("ct report", () => {
     } finally {
       renameSync(global, ignore);
     }
+  });
+
+  it("does not count a personal excludes file from the global config", () => {
+    const ignore = join(root, ".gitignore");
+    const excludes = join(root, "personal-excludes");
+    const config = join(root, "personal-gitconfig");
+    renameSync(ignore, excludes);
+    try {
+      writeFileSync(config, `[core]\n\texcludesFile = ${excludes}\n`);
+      expectPrivateWriteRefused({ GIT_CONFIG_GLOBAL: config });
+    } finally {
+      renameSync(excludes, ignore);
+      rmSync(config, { force: true });
+    }
+  });
+
+  /** A `git` that drops a stray file into the stage folder it is asked about, then answers `code`. */
+  function withStray(code: number | undefined, fn: (env: NodeJS.ProcessEnv) => void) {
+    const bin = mkdtempSync(join(tmpdir(), "ct-git-"));
+    const real = execFileSync("sh", ["-c", "command -v git"], { encoding: "utf8" }).trim();
+    const answer = code === undefined ? "" : `exit ${code};`;
+    writeFileSync(join(bin, "git"), `#!/bin/sh\ncase "$PWD" in */.review-*) : > stray; ${answer} esac\nexec '${real}' "$@"\n`, { mode: 0o755 });
+    const stages = () => readdirSync(project(".continuity")).filter((f) => f.startsWith(".review-"));
+    try {
+      fn({ PATH: `${bin}${delimiter}${process.env.PATH}` });
+      expect(stages()).toHaveLength(1);
+    } finally {
+      for (const name of stages()) rmSync(project(".continuity", name), { recursive: true });
+      rmSync(bin, { recursive: true, force: true });
+    }
+  }
+
+  it.skipIf(process.platform === "win32")("a stray file in the stage folder does not fail a good report", () => {
+    writeFileSync(project(".continuity", "review.md"), "previous contents");
+    withStray(undefined, (env) => report(env));
+    expect(state("review.md")).toContain(MARKERS.note);
+  });
+
+  it.skipIf(process.platform === "win32")("a stray file in the stage folder does not hide why the write was refused", () => {
+    withStray(1, (env) => expectPrivateWriteRefused(env));
   });
 
   it("checks the temporary file as well as review.md", () => {
@@ -288,6 +328,18 @@ describe("ct report", () => {
     expect(readFileSync(join(outside, "review.md"), "utf8")).toBe("keep");
     for (const name of [".review-newOne", ".review-in-use", ".review-aFile0", ".review-aLink0"]) rmSync(at(name), { recursive: true });
     rmSync(outside, { recursive: true });
+  });
+
+  it("removes an old empty folder a run left before its marker", () => {
+    const [old, fresh] = [".review-empty1", ".review-empty2"].map((name) => project(".continuity", name));
+    mkdirSync(old);
+    mkdirSync(fresh);
+    const then = new Date(Date.now() - 2 * 3_600_000);
+    utimesSync(old, then, then);
+    report();
+    expect(existsSync(old)).toBe(false);
+    expect(existsSync(fresh)).toBe(true);
+    rmSync(fresh, { recursive: true });
   });
 
   it("writes the private words in a workspace outside Git", () => {
