@@ -22,18 +22,35 @@ export interface ReviewRecord {
   critique: string | null;
 }
 
+/** What readers of a record rely on. Anything else counts as damaged. */
+function isRecord(r: unknown): r is ReviewRecord {
+  const x = r as Partial<ReviewRecord> | null;
+  return typeof x?.id === "string" && typeof x.scores?.mean === "number" && (x.critique === null || typeof x.critique === "string");
+}
+
 export type Standing = "current" | "earlier cut" | "brief changed" | "no video reviewed" | "superseded";
 
 export const reviewsDir = (slug: string, n: number) => join(iterationDir(slug, n), "reviews");
 
 const files = (dir: string) => (existsSync(dir) ? readdirSync(dir) : []);
 
-/** Written beside its place, then linked into it: never seen half written, and never replaces a file. */
+/** How `linkSync` refuses on a disk without hard links (exFAT, some network mounts). */
+const NO_LINKS = ["EPERM", "ENOTSUP", "EOPNOTSUPP", "ENOSYS"];
+
+/**
+ * Written beside its place, then linked into it: never seen half written, and never replaces a file.
+ * Without hard links it is created in place, still never over another; a half record reads as damaged.
+ */
 function publish(dir: string, name: string, text: string) {
   const tmp = join(dir, `.tmp-${randomUUID()}`);
   try {
     writeFileSync(tmp, text, { flag: "wx" });
-    linkSync(tmp, join(dir, name));
+    try {
+      linkSync(tmp, join(dir, name));
+    } catch (e) {
+      if (!NO_LINKS.includes((e as NodeJS.ErrnoException).code ?? "")) throw e;
+      writeFileSync(join(dir, name), text, { flag: "wx" });
+    }
   } finally {
     rmSync(tmp, { force: true });
   }
@@ -41,7 +58,8 @@ function publish(dir: string, name: string, text: string) {
 
 /**
  * Call it inside `updateState`, which keeps two scores from taking one id. The next id follows the
- * files present, so a critique whose record was never written does not block it.
+ * files present, so a critique whose record was never written does not block it. A crash before
+ * state.json is written leaves the record ahead of the iteration's scores until the next score.
  */
 export function addReview(slug: string, n: number, r: Omit<ReviewRecord, "id" | "critique">, critique?: string): ReviewRecord {
   const dir = reviewsDir(slug, n);
@@ -63,14 +81,15 @@ export function readReviews(slug: string, n: number): { records: ReviewRecord[];
   const damaged: string[] = [];
   let latest: ReviewRecord | undefined;
   for (const f of files(dir).filter((f) => /^\d+\.json$/.test(f)).sort((a, b) => parseInt(a, 10) - parseInt(b, 10))) {
+    let r: unknown;
     try {
-      latest = JSON.parse(readFileSync(join(dir, f), "utf8")) as ReviewRecord;
-      records.push(latest);
-    } catch (e) {
-      if (!(e instanceof SyntaxError)) throw e;
-      latest = undefined;
-      damaged.push(f.slice(0, -".json".length));
+      r = JSON.parse(readFileSync(join(dir, f), "utf8"));
+    } catch {
+      /* unreadable, or not JSON */
     }
+    latest = isRecord(r) ? r : undefined;
+    if (latest) records.push(latest);
+    else damaged.push(f.slice(0, -".json".length));
   }
   return { records, damaged, latest };
 }

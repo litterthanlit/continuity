@@ -4,7 +4,7 @@
  * anything under src/.
  */
 import { spawn } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -45,7 +45,7 @@ interface Result {
 }
 
 let runs = 0;
-function ct(args: string[], stdin?: { text: string; after?: number }, env?: Record<string, string>): Promise<{ code: number | null; out: string; result: Result }> {
+function ct(args: string[], { env, stdin }: { env?: NodeJS.ProcessEnv; stdin?: { text: string; after?: number } } = {}): Promise<{ code: number | null; out: string; result: Result }> {
   const resultFile = join(root, `result-${++runs}.json`);
   return new Promise((resolve, reject) => {
     const child = spawn(process.execPath, [join(pkg, "bin", "ct.mjs"), ...args], { cwd: root, env: { ...process.env, CT_ROOT: root, CT_RESULT_FILE: resultFile, ...env } });
@@ -60,9 +60,30 @@ function ct(args: string[], stdin?: { text: string; after?: number }, env?: Reco
     child.on("close", (code) => resolve({ code, out, result: existsSync(resultFile) ? JSON.parse(readFileSync(resultFile, "utf8")) : undefined }));
   });
 }
-const scoreArgs = (slug: string, n: number) => ["score", slug, ...["intent", "composition", "typography", "temporal", "craft"].map((a) => `--${a}=${n}`)];
-const score = (slug: string, n: number, ...more: string[]) => ct([...scoreArgs(slug, n), ...more]);
-const pipe = (slug: string, text: string, after?: number) => ct([...scoreArgs(slug, 4), "--file", "-"], { text, after });
+const marks = (slug: string, n: number) => ["score", slug, ...["intent", "composition", "typography", "temporal", "craft"].map((a) => `--${a}=${n}`)];
+const score = (slug: string, n: number, ...more: string[]) => ct([...marks(slug, n), ...more]);
+const pipe = (slug: string, text: string, after?: number) => ct([...marks(slug, 4), "--file", "-"], { stdin: { text, after } });
+
+/** Preloaded into a child: it leaves a file named after its pid once it has found the state lock taken. */
+const LOCK_WITNESS = `
+const fs = require("node:fs");
+const open = fs.openSync;
+fs.openSync = (path, ...rest) => {
+  try {
+    return open(path, ...rest);
+  } catch (e) {
+    if (String(path).endsWith("state.lock")) fs.writeFileSync(require("node:path").join(process.env.CT_WAITING, String(process.pid)), "");
+    throw e;
+  }
+};
+require("node:module").syncBuiltinESMExports();
+`;
+
+/** A second iteration: the scene changes and is checked again. */
+function recheck(slug: string, source: string) {
+  writeFileSync(file(slug, "scenes", "a.tsx"), source);
+  store.recordCheck(slug, sourceHash(slug).combined, []);
+}
 
 /** A render with the evidence `ct review` leaves for it. */
 function rendered(slug: string, draft: boolean) {
@@ -210,12 +231,35 @@ describe("ct score", () => {
 
   it("reviews saved at once are all kept", async () => {
     project("parallel");
-    const all = await Promise.all(Array.from({ length: 8 }, (_, i) => score("parallel", 4, "--critique", `critique ${i}`)));
+    const hook = join(root, "lock-witness.cjs");
+    const waiting = join(root, "waiting");
+    writeFileSync(hook, LOCK_WITNESS);
+    mkdirSync(waiting);
+    const lock = file("parallel", ".continuity", "state.lock");
+    writeFileSync(lock, "", { flag: "wx" });
+    let exited = 0;
+    const running = Array.from({ length: 8 }, (_, i) =>
+      ct([...marks("parallel", 4), "--critique", `critique ${i}`], { env: { NODE_OPTIONS: `--require=${hook}`, CT_WAITING: waiting } }).finally(() => exited++),
+    );
+    try {
+      // Until all eight are queued on the lock, or one got past it.
+      while (readdirSync(waiting).length < 8 && !exited) {
+        utimesSync(lock, new Date(), new Date()); // a lock 30 s old is taken for abandoned
+        await new Promise((r) => setTimeout(r, 25));
+      }
+      expect(reviewNames("parallel")).toEqual([]);
+      expect(exited).toBe(0);
+    } finally {
+      rmSync(lock, { force: true });
+      await Promise.allSettled(running); // no child may outlive a failed assertion
+    }
+    const all = await Promise.all(running);
     for (const r of all) expect(r.code, r.out).toBe(0);
     const { listReviews } = await reviews();
     const ids = ["001", "002", "003", "004", "005", "006", "007", "008"];
     expect(listReviews("parallel", 1).map((x) => x.id)).toEqual(ids);
     expect(all.map((r) => r.result.review).sort()).toEqual(ids);
+    all.forEach((r, i) => expect(readFileSync(r.result.critique!, "utf8")).toBe(`critique ${i}\n`));
     expect(() => JSON.parse(stateText("parallel"))).not.toThrow();
   }, 90_000);
 
@@ -287,6 +331,119 @@ describe("ct score", () => {
     expect(readFileSync(second, "utf8")).toBe(cut);
     expect(latestCritique("damaged", 1)).toBe("third\n");
   }, 90_000);
+
+  it("after an undo the score lands on the iteration that matches the sources, not the last one", async () => {
+    project("undo");
+    recheck("undo", "export default 2;\n");
+    writeFileSync(file("undo", "scenes", "a.tsx"), "export default 1;\n");
+    const r = await score("undo", 4);
+    expect(r.result.iteration, r.out).toBe(1);
+    expect(r.out).not.toContain("Run ct release");
+    expect(r.out).toContain("ct release signs off only the latest iteration (#2)");
+    const last = await score("undo", 4, "--iteration", "2");
+    expect(last.out).toContain("Run ct release");
+  }, 60_000);
+
+  it("a named iteration's playback is checked against its own evidence", async () => {
+    project("older");
+    rendered("older", false);
+    recheck("older", "export default 2;\n");
+    const r = await score("older", 4, "--iteration", "1", "--playback", "full");
+    expect(r.code, r.out).toBe(0);
+    expect(store.readState("older").iterations[0].review).toMatchObject({ playback: "full" });
+  }, 60_000);
+
+  it("a new score clears the sign-off and any playback it did not repeat", async () => {
+    project("cleared");
+    const digest = rendered("cleared", false);
+    await score("cleared", 4, "--playback", "full");
+    store.updateIteration("cleared", 1, { release: { digest, editorial: "", at: "" } });
+    await score("cleared", 4);
+    const [it] = store.readState("cleared").iterations;
+    expect(it.release).toBeUndefined();
+    expect(it.review).toBeUndefined();
+  }, 60_000);
+
+  it("a version whose gate has errors is not marked best", async () => {
+    project("failing");
+    store.recordCheck("failing", sourceHash("failing").combined, [{ source: "lint", rule: "read-time", severity: "error", message: "x" }]);
+    const r = await score("failing", 5);
+    expect(r.code, r.out).toBe(0);
+    expect(store.readState("failing").best).toBeUndefined();
+  }, 60_000);
+
+  it("playback is refused when the reviewed video is not the recorded render", async () => {
+    project("stale");
+    rendered("stale", false);
+    store.updateIteration("stale", 1, { render: { file: "out/other.mp4", draft: false, at: "", digest: "other" } });
+    const r = await score("stale", 4, "--playback", "full");
+    expect(r.code, r.out).toBe(2);
+    expect(reviewNames("stale")).toEqual([]);
+  }, 60_000);
+
+  it("a record of the wrong shape, or one that cannot be read, is damaged like a broken file", async () => {
+    project("shapes");
+    await score("shapes", 4, "--critique", "good");
+    const dir = join(store.iterationDir("shapes", 1), "reviews");
+    const good = { id: "x", scores: { mean: 4 }, critique: null };
+    const bad = ["null", "{}", "[]", "42", JSON.stringify({ ...good, scores: null }), JSON.stringify({ ...good, critique: 5 })];
+    bad.forEach((text, i) => writeFileSync(join(dir, `00${i + 2}.json`), text));
+    mkdirSync(join(dir, "008.json"));
+    symlinkSync("009.json", join(dir, "009.json")); // a link to itself: unreadable even as root
+    const ids = ["002", "003", "004", "005", "006", "007", "008", "009"];
+    const status = await ct(["status", "shapes"]);
+    expect(status.code, status.out).toBe(0);
+    expect(status.result.iterations[0].damagedReviews).toEqual(ids);
+    expect(status.result.iterations[0].reviews.map((x) => x.id)).toEqual(["001"]);
+    expect((await reviews()).latestCritique("shapes", 1)).toBeUndefined();
+    const next = await score("shapes", 4);
+    expect(next.result?.review, next.out).toBe("010");
+  }, 60_000);
+
+  it("a disk without hard links still takes reviews, and never overwrites one", async () => {
+    project("linkless");
+    const fs = await import("node:fs");
+    const dir = join(store.iterationDir("linkless", 1), "reviews");
+    let code = "";
+    let listed: typeof fs.readdirSync | (() => string[]) = fs.readdirSync;
+    vi.resetModules();
+    vi.doMock("node:fs", () => ({
+      ...fs,
+      readdirSync: (...args: Parameters<typeof fs.readdirSync>) => (listed as typeof fs.readdirSync)(...args),
+      linkSync: () => {
+        throw Object.assign(new Error(`${code}: link`), { code });
+      },
+    }));
+    try {
+      const { addReview } = await reviews();
+      const record = { at: "", iteration: 1, hash: "h", scores: { mean: 4 } };
+      for (code of ["EPERM", "ENOTSUP", "EOPNOTSUPP", "ENOSYS"]) addReview("linkless", 1, record, code);
+      expect(fs.readdirSync(dir).sort()).toEqual([1, 2, 3, 4].flatMap((n) => [`00${n}.json`, `00${n}.md`]));
+      expect(readFileSync(join(dir, "004.md"), "utf8")).toBe("ENOSYS");
+      const saved = readFileSync(join(dir, "001.json"), "utf8");
+      listed = () => [];
+      expect(() => addReview("linkless", 1, { ...record, hash: "other" })).toThrow("EEXIST");
+      expect(readFileSync(join(dir, "001.json"), "utf8")).toBe(saved);
+      listed = fs.readdirSync;
+      code = "EACCES";
+      expect(() => addReview("linkless", 1, record)).toThrow("EACCES");
+      expect(fs.readdirSync(dir)).toHaveLength(8);
+    } finally {
+      vi.doUnmock("node:fs");
+      vi.resetModules();
+    }
+  });
+
+  it("a blank --critique is refused like a blank --file", async () => {
+    project("spaces");
+    const before = stateText("spaces");
+    for (const text of [" \n\t", ""]) {
+      const r = await score("spaces", 4, `--critique=${text}`);
+      expect(r.code, r.out).toBe(2);
+    }
+    expect(stateText("spaces")).toBe(before);
+    expect(reviewNames("spaces")).toEqual([]);
+  }, 60_000);
 
   it("a critique piped in is stored exactly", async () => {
     project("piped");
@@ -372,7 +529,7 @@ Keep (don't touch): the carry into the end card
   it("a critique read from a terminal is refused", async () => {
     project("terminal");
     const before = stateText("terminal");
-    const r = await ct([...scoreArgs("terminal", 4), "--file", "-"], { text: "typed at a terminal\n" }, { NODE_OPTIONS: "--import=data:text/javascript,process.stdin.isTTY=true" });
+    const r = await ct([...marks("terminal", 4), "--file", "-"], { stdin: { text: "typed at a terminal\n" }, env: { NODE_OPTIONS: "--import=data:text/javascript,process.stdin.isTTY=true" } });
     expect(r.code, r.out).toBe(2);
     expect(r.out).toContain("stdin is a terminal");
     expect(stateText("terminal")).toBe(before);
