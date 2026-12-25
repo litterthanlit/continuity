@@ -51,6 +51,7 @@ function report() {
     cwd: root,
     env: { ...process.env, CT_ROOT: root, CT_RESULT_FILE: out },
     stdio: "pipe",
+    encoding: "utf8",
   });
   result = JSON.parse(readFileSync(out, "utf8"));
 }
@@ -130,6 +131,49 @@ describe("ct report", () => {
     expect(md).toContain("**read-time** hook — short hold");
     expect(md).toContain("- #0 vs #1 → **#1**\n");
     expect(md).toContain("Review notes are kept locally in .continuity/review.md and are not shared.");
+  });
+
+  function expectPrivateWriteRefused() {
+    writeFileSync(project(".continuity", "review.md"), "previous contents");
+    expect(report).toThrow(expect.objectContaining({
+      status: 1,
+      stdout: expect.stringContaining("Cannot verify that review.md stays private"),
+    }));
+    expect(state("review.md")).toBe("previous contents");
+  }
+
+  it("refuses private words when an ignore override exposes review.md", () => {
+    const ignore = join(root, ".gitignore");
+    const original = readFileSync(ignore, "utf8");
+    try {
+      writeFileSync(ignore, original + "\n!projects/demo/.continuity/review.md\n");
+      expectPrivateWriteRefused();
+    } finally {
+      writeFileSync(ignore, original);
+    }
+  });
+
+  it("refuses to overwrite a tracked review even when the ignore rule matches", () => {
+    const file = "projects/demo/.continuity/review.md";
+    git("add", "-f", file);
+    try {
+      expectPrivateWriteRefused();
+    } finally {
+      git("rm", "--cached", "-q", file);
+    }
+  });
+
+  it("replaces the private file without writing through a link", async () => {
+    const { link, stat } = await import("node:fs/promises");
+    const file = project(".continuity", "review.md");
+    const other = join(root, "other.md");
+    rmSync(file);
+    writeFileSync(other, "untouched");
+    await link(other, file);
+    report();
+    expect(readFileSync(other, "utf8")).toBe("untouched");
+    expect(state("review.md")).toContain(MARKERS.note);
+    if (process.platform !== "win32") expect((await stat(file)).mode & 0o077).toBe(0);
   });
 
   it("a new iteration does not show the last one's notes", () => {

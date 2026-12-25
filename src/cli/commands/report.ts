@@ -1,5 +1,6 @@
-import { copyFileSync, existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { spawnSync } from "node:child_process";
+import { copyFileSync, existsSync, mkdtempSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
 import { buildProject } from "../../build/build.js";
 import { digest, editorialHash, validReview } from "../lib/review.js";
 import { stateDir, rel, WORK_ROOT, projectDir } from "../../paths.js";
@@ -13,6 +14,39 @@ import { emitResult } from "../lib/result.js";
 import { productProof } from "../lib/proof.js";
 import { privateReview, sharedReport, type PrivateWords, type SharedFacts } from "../lib/report.js";
 import { AXES } from "./iterate.js";
+
+function inGitWorkspace(dir: string): boolean {
+  if (process.env.GIT_DIR) return true;
+  for (let root = dir; ; root = dirname(root)) {
+    const marker = join(root, ".git");
+    // Linked worktrees have a gitfile. An empty .git directory alone is not a repository.
+    if (statSync(marker, { throwIfNoEntry: false })?.isFile() || existsSync(join(marker, "HEAD"))) return true;
+    if (dirname(root) === root) return false;
+  }
+}
+
+// A worktree may override the template ignores, or already track review.md.
+// Check the actual index (no --no-index) before writing any private text.
+function writePrivateReview(file: string, text: string) {
+  const dir = realpathSync(dirname(file));
+  const stage = mkdtempSync(join(dir, ".review-"));
+  const temp = join(stage, "review.md");
+  try {
+    if (inGitWorkspace(dir)) {
+      for (const path of [join(dir, "review.md"), temp]) {
+        const check = spawnSync("git", ["check-ignore", "--quiet", "--", path], { cwd: dir });
+        if (check.status !== 0) {
+          throw new Error("Cannot verify that review.md stays private. Ensure Git is available, review.md is untracked and .continuity/* is ignored (ct init).");
+        }
+      }
+    }
+    // Replace the directory entry, never follow an existing link or reuse its permissions.
+    writeFileSync(temp, text, { mode: 0o600, flag: "wx" });
+    renameSync(temp, file);
+  } finally {
+    rmSync(stage, { recursive: true, force: true });
+  }
+}
 
 export const reportCmd: Command = {
   name: "report",
@@ -123,7 +157,7 @@ export const reportCmd: Command = {
     };
 
     const privateFile = join(stateDir(slug), "review.md");
-    writeFileSync(privateFile, privateReview(words));
+    writePrivateReview(privateFile, privateReview(words));
     const out = join(stateDir(slug), "report.md");
     const markdown = sharedReport(facts);
     writeFileSync(out, markdown);
