@@ -52,11 +52,11 @@ export const status: Command = {
     /** By iteration, the id of its last review when that record is damaged. */
     const broken = new Map<number, string>();
     const iterations = s.iterations.map((it) => {
-      const { records, damaged, latest } = readReviews(slug, it.n);
+      const { records, damaged, latest } = readReviews(slug, it.n, it.hash);
       const reviews = records.map((r) => {
         const file = r.critique && join(reviewsDir(slug, it.n), r.critique);
         const { text, problem } = file ? readCritique(file) : {};
-        return { ...r, standing: standing(slug, r, it, r === latest), file, critiqueGaps: critiqueGaps(text), critiqueProblem: problem };
+        return { ...r, standing: standing(slug, r, it, r === latest, combined), file, critiqueGaps: critiqueGaps(text), critiqueProblem: problem };
       });
       if (!latest && damaged.length) broken.set(it.n, damaged.at(-1)!);
       return { ...it, dir: iterationDir(slug, it.n), reviews, damagedReviews: damaged };

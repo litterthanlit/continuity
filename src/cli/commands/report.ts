@@ -182,7 +182,9 @@ export const reportCmd: Command = {
     };
 
     const privateFile = join(stateDir(slug), "review.md");
-    writePrivateReview(privateFile, privateReview(words), facts.privateNotes);
+    // Even the presence of feedback is private, so it must never change the shared report's flag.
+    const containsPrivateWords = facts.privateNotes || Boolean(words.feedback?.length);
+    writePrivateReview(privateFile, privateReview(words), containsPrivateWords);
     // Images go after the private write, so a refusal leaves the old report and its images together.
     const stills = join(dir, "stills");
     if (existsSync(stills)) {

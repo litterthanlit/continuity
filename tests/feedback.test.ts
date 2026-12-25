@@ -307,6 +307,46 @@ describe("ct feedback", () => {
     expect(new Set(saved("parallel").map((d) => d.words)).size).toBe(12);
   }, 240_000);
 
+  it("feedback alone protects the log and private report without announcing it in public", async () => {
+    const slug = "only-feedback";
+    project(slug);
+    const ignore = join(root, ".gitignore");
+    const rules = readFileSync(ignore, "utf8");
+    const dir = `projects/${slug}/.continuity`;
+    const privatePath = `${dir}/review.md`;
+    const git = (...args: string[]) => execFileSync("git", args, { cwd: root, encoding: "utf8" });
+    const { feedback: command } = await import("../src/cli/commands/feedback.js");
+    const save = () => command.run({ _: [slug], flags: { words: "ONLY-PRIVATE" } });
+    try {
+      writeFileSync(ignore, rules + `\n!${dir}/decisions.jsonl\n`);
+      await expect(save()).rejects.toThrow("decisions.jsonl stays private");
+      expect(logText(slug)).toBe("");
+      writeFileSync(ignore, rules + `\n!${privatePath}\n`);
+      expect(await save()).toBe(0);
+      for (const name of ["report.md", "review.md"]) writeFileSync(join(root, dir, name), "previous");
+      const refuse = async () => {
+        const r = await ct(["report", slug]);
+        expect(r.code, r.out).toBe(1);
+        expect(r.out).toContain("review.md stays private");
+        for (const name of ["report.md", "review.md"]) expect(readFileSync(join(root, dir, name), "utf8")).toBe("previous");
+      };
+      await refuse();
+      git("add", privatePath);
+      writeFileSync(ignore, rules);
+      try {
+        await refuse();
+      } finally {
+        git("rm", "--cached", "-q", privatePath);
+      }
+      const r = await ct(["report", slug]);
+      expect(r.code, r.out).toBe(0);
+      expect(readFileSync(join(root, privatePath), "utf8")).toContain("ONLY-PRIVATE");
+      expect(readFileSync(join(root, dir, "report.md"), "utf8")).not.toMatch(/ONLY-PRIVATE|feedback|review\.md/i);
+    } finally {
+      writeFileSync(ignore, rules);
+    }
+  }, 240_000);
+
   it("feedback never reaches the shared report", async () => {
     project("told");
     const report = async () => {
