@@ -1,9 +1,9 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { dirname, join, relative } from "node:path";
-import { CONFIG_FILE, PKG_ROOT, PROJECTS_DIR, WORK_CONFIG, WORK_ROOT, depDir, rel } from "../../paths.js";
+import { dirname, isAbsolute, join, relative } from "node:path";
+import { BUILD_DIR, CONFIG_FILE, OUT_DIR, PKG_ROOT, PROJECTS_DIR, WORK_CONFIG, WORK_ROOT, depDir, rel } from "../../paths.js";
 import { UsageError } from "../lib/args.js";
 import type { Command } from "../lib/command.js";
-import { color, log, ok } from "../lib/log.js";
+import { color, log, ok, warn } from "../lib/log.js";
 import { emitResult } from "../lib/result.js";
 import { doctor } from "./doctor.js";
 import { ensureEsmProjects } from "./new.js";
@@ -42,6 +42,32 @@ function upsertBlock(file: string, block: string, wrap: (s: string) => string): 
   if (next === cur) return "unchanged";
   writeFileSync(file, next);
   return "updated";
+}
+
+/**
+ * The managed .gitignore rules. They name each folder by its resolved path from the repo root:
+ * git never matches a pattern written with `./`, `..` or a doubled slash. A folder no rule can
+ * name gets a warning in place of its rules.
+ */
+function ignoreRules(): { rules: string; warnings: string[] } {
+  const folders = [
+    { slot: "{{projects}}", key: "projectsDir", dir: PROJECTS_DIR, exposed: "the private review notes in <project>/.continuity/" },
+    { slot: "{{build}}", key: "buildDir", dir: BUILD_DIR, exposed: "generated builds" },
+    { slot: "{{out}}", key: "outDir", dir: OUT_DIR, exposed: "renders" },
+  ] as const;
+  const warnings: string[] = [];
+  let lines = template("gitignore").split("\n");
+  for (const { slot, key, dir, exposed } of folders) {
+    const path = rel(dir);
+    const outside = isAbsolute(path);
+    // Projects at the root still have rules of their own (/*/.continuity/*); a build or out folder there would be the whole repo.
+    if (outside || (path === "." && key !== "projectsDir")) {
+      const where = outside ? `outside ${WORK_ROOT}` : "the repo root";
+      warnings.push(`${key} "${WORK_CONFIG[key]}" is ${where}, so this repo's .gitignore cannot cover it: git will not ignore ${exposed} there. Point ${key} in ${CONFIG_FILE} at a folder inside the repo, or ignore them yourself`);
+      lines = lines.filter((l) => !l.includes(slot));
+    } else lines = lines.map((l) => l.replaceAll(slot, path === "." ? "" : posix(path)));
+  }
+  return { rules: lines.join("\n"), warnings };
 }
 
 /**
@@ -118,12 +144,10 @@ export const init: Command = {
       done(`wrote ${rel(tsconfig)} (editor types for scene files)`);
     }
 
-    const ignore = template("gitignore")
-      .replaceAll("{{projects}}", posix(WORK_CONFIG.projectsDir))
-      .replaceAll("{{build}}", posix(WORK_CONFIG.buildDir))
-      .replaceAll("{{out}}", posix(WORK_CONFIG.outDir));
-    const gi = upsertBlock(join(WORK_ROOT, ".gitignore"), ignore, (s) => `# continuity:begin\n${s}\n# continuity:end`);
+    const { rules, warnings } = ignoreRules();
+    const gi = upsertBlock(join(WORK_ROOT, ".gitignore"), rules, (s) => `# continuity:begin\n${s}\n# continuity:end`);
     if (gi !== "unchanged") done(`${gi} .gitignore`);
+    warnings.forEach(warn);
 
     if (!skipClaude) {
       const md = upsertBlock(join(WORK_ROOT, "CLAUDE.md"), template("CLAUDE.md"), (s) => `${BEGIN}\n${s}\n${END}`);
@@ -140,7 +164,7 @@ ${color.bold("Next")}
   2. Make a video:  /continuity:make-video <your brief>
      or by hand:    npx ct new <slug> --aspect 16:9  →  npx ct check <slug>  →  npx ct render <slug>
 `);
-    emitResult({ root: WORK_ROOT, projectsDir: PROJECTS_DIR, changes });
+    emitResult({ root: WORK_ROOT, projectsDir: PROJECTS_DIR, changes, warnings });
     // Toolchain gaps (no Chrome yet, no ffmpeg) don't fail setup; doctor says what to install.
     if ((await doctor.run(a)) !== 0) log("Fix the issues above before checking or rendering (`npx ct doctor` re-checks).");
     return 0;
