@@ -68,7 +68,7 @@ brief.md → storyboard.json → style frames → scenes → GATE → LOOK → f
   verification of the generated motion assertions).
 - `npx ct render <p>` succeeded with clean render QC.
 - Review and score the final encode with its actual playback coverage. Use `npx ct release <p>` for local MP4 sign-off. Disclose pending playback and other blockers.
-- `projects/<p>/.continuity/report.md` summarises what was made and known gaps.
+- `projects/<p>/.continuity/report.md` summarises what was made and known gaps (shared; notes, critique and reasons stay in the Git-ignored `review.md` beside it).
 
 ## Where things are
 

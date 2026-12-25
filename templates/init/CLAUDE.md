@@ -22,4 +22,5 @@ Hard rules:
 - **Never edit `build/`** — it is generated.
 - **Done means:** `npx ct check <p>` 0 errors (`--deep` once before the final
   render), you have *read* the latest sheet.png and stills, critique ≥ 4/5 on every
-  axis, `npx ct render <p>` with clean QC, and `projects/<p>/.continuity/report.md`.
+  axis, `npx ct render <p>` with clean QC, and `projects/<p>/.continuity/report.md`
+  (shared; notes, critique and reasons stay in the Git-ignored `review.md` beside it).
