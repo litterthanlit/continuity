@@ -479,7 +479,7 @@ export function registerTools(server: McpServer, ws: Workspace) {
       title: "Compare structure with the other films",
       description: "How alike a film's structure is to the other films: opening, pacing, joins, moves and framing (copy, colour and sound take no part). Advice only, not a quality score: high likeness is not a fault. Builds the named projects and runs their theme and scene modules. Pass a nonempty against list to limit the comparison. Omitting against builds every other eligible film.",
       inputSchema: z.object({ slug, against: z.array(slug).min(1).max(40).optional(), top: z.number().int().min(1).optional().describe("how many matches to return (default 3)") }),
-      annotations: { readOnlyHint: false },
+      annotations: { readOnlyHint: false, destructiveHint: false },
     },
     async ({ slug, against, top }, ctx) =>
       ct(ws, ctx, ["similar", slug, ...flag("against", against?.join(",")), ...flag("top", top)], { key: slug, headline: (r) => (Array.isArray(r.matches) ? `similar — compared with ${strs(r, "compared").length} film(s)` : `similar ${counts(r)}`) }),

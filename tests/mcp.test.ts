@@ -60,7 +60,7 @@ describe("MCP server (stdio)", () => {
 
   it("similar refuses an empty list before running any projects", async () => {
     const tool = (await client.listTools()).tools.find((t) => t.name === "similar");
-    expect(tool?.annotations?.readOnlyHint).toBe(false);
+    expect(tool?.annotations).toMatchObject({ readOnlyHint: false, destructiveHint: false });
     const r = await call("similar", { slug: "demo", against: [] });
     expect(r.isError).toBe(true);
     expect(r.content[0].text).toContain("against");
