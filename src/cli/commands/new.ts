@@ -33,8 +33,10 @@ export const newProject: Command = {
   name: "new",
   summary: "Scaffold a project from the template (brief, storyboard, one scene).",
   usage:
-    `ct new <project> [--aspect ${Object.keys(ASPECTS).join("|")}] [--theme ${Object.keys(themes).join("|")}] [--title "…"]\n` +
+    `ct new <project> [--aspect ${Object.keys(ASPECTS).join("|")}] [--theme ${Object.keys(themes).join("|")}] [--type ${KIT_NAMES.join("|")}] [--title "…"]\n` +
     `  --theme  litt-dark (default) or litt-light; both are first-class`,
+  flags: { aspect: "string", theme: "string", type: "string", title: "string" },
+  positionals: 1,
   async run(a) {
     const slug = requireSlug(a);
     if (!/^[a-z][a-z0-9-]*$/.test(slug)) throw new UsageError("project names are lowercase kebab-case");

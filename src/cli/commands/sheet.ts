@@ -19,6 +19,8 @@ export const sheet: Command = {
     "  --every    seconds between frames (default: fits ~20 frames per sheet)\n" +
     "  --anchors  overlay the 6×6 A1–F6 anchor grid (for precise critique)\n" +
     "  --per      frames per sheet image (default 20)",
+  flags: { every: "number", per: "number", scene: "string", anchors: "boolean" },
+  positionals: 1,
   async run(a) {
     const slug = requireSlug(a);
     const scene = sceneFlag(a);

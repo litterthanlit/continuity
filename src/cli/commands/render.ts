@@ -4,7 +4,7 @@ import { copyFileSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { OUT_DIR, buildDir, rel } from "../../paths.js";
 import { countBySeverity, formatFindings } from "../../spec/findings.js";
-import { flagBool, flagNum, flagStr, requireSlug } from "../lib/args.js";
+import { flagBool, flagNum, flagStr, requireSlug, UsageError } from "../lib/args.js";
 import type { Command } from "../lib/command.js";
 import { avSync } from "../lib/beats.js";
 import { probe, qc } from "../lib/ffmpeg.js";
@@ -20,14 +20,18 @@ export const render: Command = {
   name: "render",
   summary: "Render the video (MP4 by default) and QC the encoded file (duration, resolution, black/frozen segments).",
   usage:
-    "ct render <project> [--draft] [--quality looks|delivery] [--workers N] [--format mp4|webm|mov|gif] [--force]\n" +
+    "ct render <project> [--draft] [--quality looks|delivery|draft] [--workers N] [--format mp4|webm|mov|gif] [--force]\n" +
     "  --draft   fast preview quality (use while iterating)\n" +
     "  --force   render even if lint reports errors",
+  flags: { draft: "boolean", force: "boolean", quality: "string", format: "string", workers: "number" },
+  positionals: 1,
   async run(a) {
     const slug = requireSlug(a);
-    const draft = flagBool(a, "draft") || flagStr(a, "quality") === "draft";
+    const quality = flagStr(a, "quality") ?? (flagBool(a, "draft") ? "draft" : "looks");
+    if (!["looks", "delivery", "draft"].includes(quality)) throw new UsageError("--quality must be one of looks, delivery, draft");
+    const draft = flagBool(a, "draft") || quality === "draft";
     const format = flagStr(a, "format") ?? "mp4";
-    if (!FORMATS.has(format)) throw new Error(`--format must be one of ${[...FORMATS].join(", ")}`);
+    if (!FORMATS.has(format)) throw new UsageError(`--format must be one of ${[...FORMATS].join(", ")}`);
     const { build, findings } = await buildAndLint(slug, { hf: false });
     log(buildSummary(build));
     const c = countBySeverity(findings);
@@ -43,8 +47,6 @@ export const render: Command = {
     mkdirSync(outDir, { recursive: true });
     const name = `${slug}-${build.hash}${draft ? "-draft" : ""}.${format}`;
     const file = join(outDir, name);
-    const quality = flagStr(a, "quality") ?? (draft ? "draft" : "looks");
-    if (!["looks", "delivery"].includes(quality) && !(draft && quality === "draft")) throw new Error("Use looks or delivery quality, or --draft for previews");
     const workers = String(flagNum(a, "workers") ?? 4);
     step(`rendering ${tl.duration}s @${tl.fps}fps (${quality}, ${workers} workers)…`);
     const t0 = Date.now();

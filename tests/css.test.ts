@@ -31,10 +31,12 @@ describe("the litt kit", () => {
     expect([...track].sort((a, b) => b - a)).toEqual(track);
   });
 
-  it("resolves storyboard type > theme type > litt", () => {
+  it("resolves a brand kit on the theme > storyboard type > theme type name > litt", () => {
     expect(resolveKit(littDark).name).toBe("litt");
     const brand = defineKit("litt", { name: "brand", roles: { display: { weight: 600 } } });
     expect(resolveKit({ ...littDark, type: brand }).name).toBe("brand");
+    expect(resolveKit({ ...littDark, type: brand }, "litt").name).toBe("brand");
+    expect(() => resolveKit({ ...littDark, type: brand }, "swiss")).toThrow(/Unknown type kit/);
     expect(() => resolveKit(littDark, "swiss")).toThrow(/Unknown type kit/);
   });
 

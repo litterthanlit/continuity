@@ -18,6 +18,8 @@ export const review: Command = {
   name: "review",
   summary: "Review encoded motion, audio, joins and mobile playback. Makes a draft if needed.",
   usage: "ct review <project> [--at 1.2,3.8]  inspect adjacent encoded frames at extra timestamps",
+  flags: { at: "numbers" },
+  positionals: 1,
   async run(a) {
     const slug = requireSlug(a);
     const it = currentIteration(slug);

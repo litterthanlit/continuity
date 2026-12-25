@@ -16,6 +16,8 @@ export const check: Command = {
     "ct check <project> [--scene <id>] [--deep] [--json] [--snapshots]\n" +
     "  --scene  isolated check of one scene (parallel builders); not the project gate\n" +
     "  --deep   inspect text every frame and verify generated motion assertions (slow; run before delivery)",
+  flags: { scene: "string", deep: "boolean", json: "boolean", snapshots: "boolean" },
+  positionals: 1,
   async run(a) {
     const slug = requireSlug(a);
     const json = flagBool(a, "json");

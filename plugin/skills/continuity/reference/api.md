@@ -272,6 +272,17 @@ export default defineTheme("litt-dark", {
 });
 ```
 Keep the accent a fill that reaches 3:1 on the canvas with `accent-fg` at 4.5:1 on it, and
-`accent-text` at 4.5:1 on the canvas. The neutrals, type and material stay litt's. A brand kit
-(`defineKit("litt", { roles: { display: { weight: 600 } } })`) exists for the rare brand that
-needs it; families come from the registry (Geist, Geist Mono).
+`accent-text` at 4.5:1 on the canvas. The neutrals, type and material stay litt's. A `theme.ts`
+must `export default` its theme; one that does not fails the build.
+
+A brand kit (`defineKit`) exists for the rare brand that needs it:
+```ts
+import { defineKit, defineTheme } from "continuity";
+export default defineTheme("litt-dark", {
+  type: defineKit("litt", { name: "acme", roles: { display: { weight: 600 } } }),
+});
+```
+It applies whatever the storyboard's `type` says (`ct new` writes `"type": "litt"`); a scene's own
+`type` still overrides it for that scene. Families come from the registry: keep Geist and Geist
+Mono for litt. For an approved external identity only, a project theme can use `fonts.fraunces`
+or `fonts.fredoka` for display.

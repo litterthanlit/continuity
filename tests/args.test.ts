@@ -2,7 +2,8 @@ import { tmpdir } from "node:os";
 import { dirname, join, parse } from "node:path";
 import { describe, expect, it } from "vitest";
 import { assertDisposable } from "../src/build/build.js";
-import { parseArgs, requireSlug, sceneFlag, UsageError } from "../src/cli/lib/args.js";
+import { COMMANDS } from "../src/cli/commands/index.js";
+import { flagNum, flagNums, parseArgs, requireSlug, sceneFlag, UsageError, validateArgs } from "../src/cli/lib/args.js";
 import { BUILD_DIR, PROJECTS_DIR, WORK_ROOT, buildDir, projectDir } from "../src/paths.js";
 
 const args = (...argv: string[]) => parseArgs(argv);
@@ -24,6 +25,63 @@ describe("requireSlug", () => {
       expect(() => requireSlug(args(bad)), bad).toThrow(UsageError);
     }
     expect(() => requireSlug(args())).toThrow(UsageError);
+  });
+});
+
+describe("validateArgs", () => {
+  const cmd = { flags: { draft: "boolean", workers: "number", at: "numbers", scene: "string" }, positionals: 1 } as const;
+  const check = (...argv: string[]) => () => validateArgs(parseArgs(argv, cmd.flags), cmd);
+
+  it("accepts each kind of declared flag, and --help", () => {
+    expect(check("demo", "--draft", "--workers", "4", "--at=1,2.5", "--scene", "hook")).not.toThrow();
+    for (const v of ["true", "false", "1", "0"]) expect(check("demo", `--draft=${v}`), v).not.toThrow();
+    expect(check("--help")).not.toThrow();
+    expect(check("--h")).not.toThrow();
+    // MCP video_review sends an empty list for `at: []`.
+    expect(check("demo", "--at=")).not.toThrow();
+  });
+
+  it("keeps the project that follows a boolean flag", () => {
+    expect(parseArgs(["--draft", "demo"], cmd.flags)).toEqual({ _: ["demo"], flags: { draft: true } });
+    expect(parseArgs(["--draft", "demo"])).toEqual({ _: [], flags: { draft: "demo" } });
+  });
+
+  it.each([
+    [["--drfat"], "unknown flag --drfat (did you mean --draft?)"],
+    [["--colour=red"], "unknown flag --colour"],
+    [["--constructor"], "unknown flag --constructor"],
+    [["--draft=yes"], '--draft takes no value (or true, false, 1, 0), got "yes"'],
+    [["--workers"], "--workers needs a value"],
+    [["--workers="], "--workers needs a value"],
+    [["--scene"], "--scene needs a value"],
+    [["--at"], "--at needs a value"],
+    [["--workers", "many"], '--workers expects a number, got "many"'],
+    [["--at", "1,two"], '--at: "two" is not a number'],
+    [["--at", "1,,2"], '--at: "1,,2" has an empty entry'],
+    [["extra", "more"], 'unexpected argument "extra"'],
+  ])("refuses %j", (argv, message) => {
+    const run = check("demo", ...argv);
+    expect(run).toThrow(UsageError);
+    expect(run).toThrow(message);
+  });
+
+  it("reports a bad number as a usage error from the readers too", () => {
+    expect(() => flagNum(args("--at=x"), "at")).toThrow(UsageError);
+    expect(() => flagNums(args("--at=x"), "at")).toThrow(UsageError);
+  });
+});
+
+describe("each command's usage and declared flags", () => {
+  // Accepted but left out of the usage line on purpose.
+  const unlisted: Record<string, string[]> = {
+    // `--claude=false` is the older spelling of --no-claude.
+    init: ["claude"],
+  };
+
+  it.each(COMMANDS.map((c) => [c.name, c] as const))("agree for ct %s", (name, cmd) => {
+    const shown = new Set([...cmd.usage.matchAll(/--([a-z][a-z-]*)/g)].map((m) => m[1]));
+    const declared = Object.keys(cmd.flags).filter((f) => !unlisted[name]?.includes(f));
+    expect([...shown].sort()).toEqual(declared.sort());
   });
 });
 

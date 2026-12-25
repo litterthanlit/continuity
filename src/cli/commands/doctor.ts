@@ -22,6 +22,8 @@ export const doctor: Command = {
   name: "doctor",
   summary: "Check the toolchain: Node, HyperFrames pin, headless Chrome, ffmpeg.",
   usage: "ct doctor",
+  flags: {},
+  positionals: 0,
   async run() {
     let bad = 0;
     const checks: Array<{ name: string; ok: boolean; detail: string }> = [];

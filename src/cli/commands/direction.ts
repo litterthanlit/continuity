@@ -16,6 +16,8 @@ export const direction: Command = {
   name: "direction",
   summary: "List art directions or compare two treatments on one real scene (3s silent pilots).",
   usage: "ct direction [<project> --scene <id> --a cinematic --b enterprise [--at localSeconds] [--theme-a litt-dark --theme-b litt-light]]",
+  flags: { scene: "string", a: "string", b: "string", "theme-a": "string", "theme-b": "string", at: "number" },
+  positionals: 1,
   async run(a) {
     if (!a._.length) {
       log(JSON.stringify(profiles, null, 2));

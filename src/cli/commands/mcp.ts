@@ -36,6 +36,8 @@ export const mcp: Command = {
   name: "mcp",
   summary: "Run the Continuity MCP server (stdio) — the gate, eyes and studio as tools for any MCP client. --config prints client setup.",
   usage: "ct mcp [--config]",
+  flags: { config: "boolean" },
+  positionals: 0,
   async run(a) {
     if (flagBool(a, "config")) {
       log(config());

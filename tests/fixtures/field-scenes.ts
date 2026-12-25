@@ -113,7 +113,7 @@ export function layeredFilm(): string {
 export function carriedFilm(bg: "solid" | "gradient", carry: { dir: string; distance: number }): string {
   const view = `<Stage bg="${bg}"${bg === "gradient" ? ' gradient="aurora"' : ""}><Safe><Headline ct="h">{text.h}</Headline></Safe></Stage>`;
   return fixtureProject([
-    { id: "a", duration: 2, text: { h: "Carried" }, view, transition: { type: "carry", duration: 0.5, ...carry } },
+    { id: "a", duration: 2, text: { h: "Carried" }, view, transition: { type: "carry", duration: 0.5, dir: carry.dir, distance: carry.distance } },
     { id: "b", duration: 2, text: { h: "Landed" }, view },
   ]);
 }

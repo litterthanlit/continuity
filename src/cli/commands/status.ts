@@ -11,6 +11,8 @@ export const status: Command = {
   name: "status",
   summary: "Iteration history: gate results, renders, scores, verdicts and the current best.",
   usage: "ct status <project>",
+  flags: {},
+  positionals: 1,
   async run(a) {
     const slug = requireSlug(a);
     const s = readState(slug);

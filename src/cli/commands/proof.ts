@@ -10,6 +10,8 @@ export const proof: Command = {
   name: "proof",
   summary: "Check compiled product copy, animated claims, brand tokens and pinned evidence.",
   usage: "ct proof <project> [--json]",
+  flags: { json: "boolean" },
+  positionals: 1,
   async run(a) {
     const build = await buildProject(requireSlug(a), { write: false });
     const data = productProof(build);

@@ -72,7 +72,7 @@ export interface Theme {
   background: StageBackground;
   /** litt's two radii at 2×: controls 8, surfaces 16 (a surface is a control plus the inset). Pills stay full. */
   radius: { control: number; surface: number };
-  /** Type kit a brand theme.ts pins. The storyboard's `type` wins over it; with neither, `litt`. */
+  /** Type kit a brand theme.ts pins. A kit object wins over the storyboard's `type`; a kit name does not. With neither, `litt`. */
   type?: KitName | TypeKit;
   /** Brand overrides of the moving gradient presets (`gradients.ts`); the rest keep litt's. */
   gradients?: Partial<Record<GradientName, GradientSpec>>;

@@ -17,6 +17,8 @@ export const stills: Command = {
     "  default   one settled 'hero' frame per scene\n" +
     "  --beats   a frame just after every storyboard beat\n" +
     "  --at      exact global times (seconds)",
+  flags: { at: "numbers", beats: "boolean", scene: "string" },
+  positionals: 1,
   async run(a) {
     const slug = requireSlug(a);
     const scene = sceneFlag(a);
