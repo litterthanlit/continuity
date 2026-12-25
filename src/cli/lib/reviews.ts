@@ -4,6 +4,7 @@ import { join, resolve } from "node:path";
 import { sourceHash } from "../../build/hash.js";
 import { WORK_ROOT } from "../../paths.js";
 import { digest, editorialHash, validReview, type Playback } from "./review.js";
+import { verifyPrivateFile } from "./private-files.js";
 import { iterationDir, readState, type IterationRecord } from "./store.js";
 
 /** One critique of one iteration. Written once: nothing ever rewrites it. */
@@ -46,15 +47,14 @@ const NO_LINKS = ["EPERM", "ENOTSUP", "EOPNOTSUPP", "ENOSYS"];
  * Written beside its place, then linked into it: never seen half written, and never replaces a file.
  * Without hard links it is created in place, still never over another; a half record reads as damaged.
  */
-function publish(dir: string, name: string, text: string) {
-  const tmp = join(dir, `.tmp-${randomUUID()}`);
+function publish(file: string, tmp: string, text: string) {
   try {
-    writeFileSync(tmp, text, { flag: "wx" });
+    writeFileSync(tmp, text, { flag: "wx", mode: 0o600 });
     try {
-      linkSync(tmp, join(dir, name));
+      linkSync(tmp, file);
     } catch (e) {
       if (!NO_LINKS.includes((e as NodeJS.ErrnoException).code ?? "")) throw e;
-      writeFileSync(join(dir, name), text, { flag: "wx" });
+      writeFileSync(file, text, { flag: "wx", mode: 0o600 });
     }
   } finally {
     rmSync(tmp, { force: true });
@@ -71,8 +71,17 @@ export function addReview(slug: string, n: number, r: Omit<ReviewRecord, "id" | 
   mkdirSync(dir, { recursive: true });
   const id = String(Math.max(0, ...files(dir).map((f) => parseInt(f, 10) || 0)) + 1).padStart(3, "0");
   const record: ReviewRecord = { id, ...r, critique: critique ? `${id}.md` : null };
-  if (critique) publish(dir, `${id}.md`, critique);
-  publish(dir, `${id}.json`, JSON.stringify(record, null, 2) + "\n");
+  // Verify both files before publishing either. A refusal must leave no orphaned critique.
+  const json = join(dir, `${id}.json`);
+  const jsonTmp = join(dir, `.tmp-${randomUUID()}`);
+  verifyPrivateFile(json, jsonTmp);
+  if (critique) {
+    const md = join(dir, `${id}.md`);
+    const mdTmp = join(dir, `.tmp-${randomUUID()}`);
+    verifyPrivateFile(md, mdTmp);
+    publish(md, mdTmp, critique);
+  }
+  publish(json, jsonTmp, JSON.stringify(record, null, 2) + "\n");
   return record;
 }
 
