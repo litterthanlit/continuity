@@ -1,8 +1,9 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { dirname, isAbsolute, join, relative } from "node:path";
-import { BUILD_DIR, CONFIG_FILE, OUT_DIR, PKG_ROOT, PROJECTS_DIR, WORK_CONFIG, WORK_ROOT, depDir, rel } from "../../paths.js";
+import { dirname, join, relative } from "node:path";
+import { CONFIG_FILE, PKG_ROOT, PROJECTS_DIR, WORK_CONFIG, WORK_ROOT, depDir, rel } from "../../paths.js";
 import { UsageError } from "../lib/args.js";
 import type { Command } from "../lib/command.js";
+import { ignoreRules } from "../lib/ignore-rules.js";
 import { color, log, ok, warn } from "../lib/log.js";
 import { emitResult } from "../lib/result.js";
 import { doctor } from "./doctor.js";
@@ -42,32 +43,6 @@ function upsertBlock(file: string, block: string, wrap: (s: string) => string): 
   if (next === cur) return "unchanged";
   writeFileSync(file, next);
   return "updated";
-}
-
-/**
- * The managed .gitignore rules. They name each folder by its resolved path from the repo root:
- * git never matches a pattern written with `./`, `..` or a doubled slash. A folder no rule can
- * name gets a warning in place of its rules.
- */
-function ignoreRules(): { rules: string; warnings: string[] } {
-  const folders = [
-    { slot: "{{projects}}", key: "projectsDir", dir: PROJECTS_DIR, exposed: "the private review notes in <project>/.continuity/" },
-    { slot: "{{build}}", key: "buildDir", dir: BUILD_DIR, exposed: "generated builds" },
-    { slot: "{{out}}", key: "outDir", dir: OUT_DIR, exposed: "renders" },
-  ] as const;
-  const warnings: string[] = [];
-  let lines = template("gitignore").split("\n");
-  for (const { slot, key, dir, exposed } of folders) {
-    const path = rel(dir);
-    const outside = isAbsolute(path);
-    // Projects at the root still have rules of their own (/*/.continuity/*); a build or out folder there would be the whole repo.
-    if (outside || (path === "." && key !== "projectsDir")) {
-      const where = outside ? `outside ${WORK_ROOT}` : "the repo root";
-      warnings.push(`${key} "${WORK_CONFIG[key]}" is ${where}, so this repo's .gitignore cannot cover it: git will not ignore ${exposed} there. Point ${key} in ${CONFIG_FILE} at a folder inside the repo, or ignore them yourself`);
-      lines = lines.filter((l) => !l.includes(slot));
-    } else lines = lines.map((l) => l.replaceAll(slot, path === "." ? "" : posix(path)));
-  }
-  return { rules: lines.join("\n"), warnings };
 }
 
 /**
@@ -126,6 +101,7 @@ export const init: Command = {
   summary: "Set up this repo for Continuity: config, projects dir, .gitignore, CLAUDE.md rules, Claude Code permissions.",
   usage: "ct init [--no-claude]",
   async run(a) {
+    const { rules, warnings } = ignoreRules(template("gitignore"));
     const changes: string[] = [];
     const done = (what: string) => {
       changes.push(what);
@@ -144,7 +120,6 @@ export const init: Command = {
       done(`wrote ${rel(tsconfig)} (editor types for scene files)`);
     }
 
-    const { rules, warnings } = ignoreRules();
     const gi = upsertBlock(join(WORK_ROOT, ".gitignore"), rules, (s) => `# continuity:begin\n${s}\n# continuity:end`);
     if (gi !== "unchanged") done(`${gi} .gitignore`);
     warnings.forEach(warn);

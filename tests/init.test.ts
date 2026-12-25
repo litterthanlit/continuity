@@ -1,10 +1,11 @@
 /** `ct init` in throwaway repos: it must not drop or overwrite what is the user's. */
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 import { PKG_ROOT } from "../src/paths.js";
+import { gitPath } from "../src/cli/lib/ignore-rules.js";
 
 const made: string[] = [];
 afterAll(() => made.forEach((d) => rmSync(d, { recursive: true, force: true })));
@@ -27,9 +28,9 @@ function ignored(root: string, paths: string[]): string[] {
     writeFileSync(join(root, p), "x\n");
   }
   spawnSync("git", ["init", "-q"], { cwd: root });
-  const r = spawnSync("git", ["check-ignore", "--stdin"], { cwd: root, input: paths.join("\n"), encoding: "utf8" });
+  const r = spawnSync("git", ["check-ignore", "--stdin", "-z"], { cwd: root, input: paths.join("\0") + "\0", encoding: "utf8" });
   expect(r.stderr).toBe("");
-  return r.stdout.split("\n").filter(Boolean);
+  return r.stdout.split("\0").filter(Boolean);
 }
 
 describe("ct init", () => {
@@ -75,6 +76,65 @@ describe("ct init: the .gitignore rules", () => {
     expect(r.stdout).not.toMatch(/\.gitignore cannot/);
     const hidden = [...evidence(projects), `${build}a/index.html`, `${out}a.mp4`];
     expect(ignored(root, [...hidden, ...kept(projects)])).toEqual(hidden);
+  });
+
+  it.each([
+    ["!videos", "build[1]", "out[1]", ["build1/file", "out1/file"]],
+    ["#clips", "$&{{out}}", "renders", ["renders-copy/file"]],
+    ["$&{{build}}", "build", "out", ["$&build/a/.continuity/state.json"]],
+  ])("treat %s and the output names as literal folder names", (projects, build, out, siblings) => {
+    const config = { projectsDir: `./${projects}`, buildDir: `./${build}`, outDir: `./${out}` };
+    const root = repo({ "package.json": "{}\n", "continuity.json": JSON.stringify(config) });
+    expect(init(root).status).toBe(0);
+    const hidden = [...evidence(projects + "/"), `${build}/a/index.html`, `${out}/a.mp4`];
+    expect(ignored(root, [...hidden, ...kept(projects + "/"), ...siblings])).toEqual(hidden);
+  });
+
+  it.skipIf(process.platform === "win32")("escapes literal wildcards and backslashes on POSIX", () => {
+    const config = { projectsDir: "a*b?", buildDir: "my\\build", outDir: "out?" };
+    const root = repo({ "package.json": "{}\n", "continuity.json": JSON.stringify(config) });
+    expect(init(root).status).toBe(0);
+    const hidden = [...evidence("a*b?/"), "my\\build/a/index.html", "out?/a.mp4"];
+    const visible = [...kept("a*b?/"), ...evidence("aXXb1/"), "my/build/file", "out1/file"];
+    expect(ignored(root, [...hidden, ...visible])).toEqual(hidden);
+  });
+
+  it("converts Windows separators before escaping Git patterns", () => {
+    const folder = gitPath("media\\out[1]", "\\");
+    const root = repo({ ".gitignore": `/${folder}/\n` });
+    expect(ignored(root, ["media/out[1]/file", "media/out1/file"])).toEqual(["media/out[1]/file"]);
+  });
+
+  it.each([["projectsDir", "\n"], ["buildDir", "\r"], ["outDir", "\r\n"]])("rejects line breaks in %s before any writes", (key, newline) => {
+    const config = { [key]: `bad${newline}*/../output` };
+    const root = repo({ "package.json": "{}\n", "continuity.json": JSON.stringify(config), ".gitignore": "mine\n" });
+    const r = init(root);
+    expect(r.status).toBe(2);
+    expect(r.stdout).toContain(key);
+    expect(readFileSync(join(root, ".gitignore"), "utf8")).toBe("mine\n");
+    expect(existsSync(join(root, "projects"))).toBe(false);
+    expect(existsSync(join(root, "output"))).toBe(false);
+  });
+
+  it("omits outputs equal to or above the projects folder after normalization", () => {
+    const config = { projectsDir: "./media/videos", buildDir: "./media/videos/build/..", outDir: "media" };
+    const root = repo({ "package.json": "{}\n", "continuity.json": JSON.stringify(config) });
+    const r = init(root);
+    expect(r.status).toBe(0);
+    expect(r.stdout).toMatch(/buildDir .*\.gitignore cannot cover it/);
+    expect(r.stdout).toMatch(/outDir .*\.gitignore cannot cover it/);
+    const hidden = evidence("media/videos/");
+    expect(ignored(root, [...hidden, ...kept("media/videos/"), "media/readme.txt"])).toEqual(hidden);
+  });
+
+  it("keeps output subfolders and distinct prefixes", () => {
+    const config = { projectsDir: "videos", buildDir: "videos/build", outDir: "video" };
+    const root = repo({ "package.json": "{}\n", "continuity.json": JSON.stringify(config) });
+    const r = init(root);
+    expect(r.status).toBe(0);
+    expect(r.stdout).not.toMatch(/\.gitignore cannot/);
+    const hidden = [...evidence("videos/"), "videos/build/frame.png", "video/a.mp4"];
+    expect(ignored(root, [...hidden, ...kept("videos/")])).toEqual(hidden);
   });
 
   it("are repaired by running init again when an older init wrote them with ./", () => {
