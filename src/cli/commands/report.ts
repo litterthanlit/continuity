@@ -15,6 +15,8 @@ import { productProof } from "../lib/proof.js";
 import { privateReview, sharedReport, type PrivateWords, type SharedFacts } from "../lib/report.js";
 import { AXES } from "./iterate.js";
 
+// Looks for .git on disk only: a workspace versioned just through GIT_DIR/GIT_WORK_TREE counts as
+// outside Git and is not checked.
 function inGitWorkspace(dir: string): boolean {
   for (let root = dir; ; root = dirname(root)) {
     const marker = join(root, ".git");
@@ -51,7 +53,12 @@ function removeStale(dir: string) {
     if (!e.isDirectory() || !/^\.review-[A-Za-z0-9]{6}$/.test(e.name)) continue;
     const path = join(dir, e.name);
     const age = Date.now() - (lstatSync(path, { throwIfNoEntry: false })?.mtimeMs ?? Date.now());
-    if (age > 3_600_000) rmSync(path, { recursive: true, force: true });
+    if (age <= 3_600_000) continue;
+    try {
+      rmSync(path, { recursive: true, force: true });
+    } catch {
+      /* e.g. another user's folder: it stays, and the report goes on */
+    }
   }
 }
 
