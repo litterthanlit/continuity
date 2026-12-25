@@ -8,11 +8,11 @@ import { feedbackOf, picksOf, readDecisions, winnerOf } from "../lib/decisions.j
 import { color, excerpt, log, printable, warn } from "../lib/log.js";
 import { iterationDir, iterationForHash, readState } from "../lib/store.js";
 import { emitResult } from "../lib/result.js";
-import { critiqueGaps, type CritiqueProblem, readCritique, readReviews, reviewsDir, standing } from "../lib/reviews.js";
+import { critiqueGaps, type CritiqueProblem, readCritique, readReviews, reviewsDir, type Standing, standing } from "../lib/reviews.js";
 
 interface Reviewed {
   n: number;
-  reviews: { id: string; at: string; file: string | null; critiqueGaps: string[]; critiqueProblem?: CritiqueProblem }[];
+  reviews: { id: string; at: string; file: string | null; standing: Standing; critiqueGaps: string[]; critiqueProblem?: CritiqueProblem }[];
   damagedReviews: string[];
 }
 
@@ -35,6 +35,25 @@ function latestCritiqueLine(iterations: Reviewed[], broken: Map<number, string>)
 }
 
 const PROBLEM = { missing: "file is missing", unreadable: "cannot be read" };
+const NOT_CURRENT = { "earlier cut": "is of an earlier cut", "brief changed": "was made before the brief changed", "no video reviewed": "judged no video", superseded: "is superseded" };
+
+/**
+ * The newest review that still speaks for the sources on screen, from any iteration of them: a
+ * restore and then a check record an old cut as a new iteration.
+ */
+function currentCritiqueOf(cuts: Reviewed[], broken: Map<number, string>): { file: string } | { why: string } {
+  if (!cuts.length) return { why: "the sources changed since the last iteration" };
+  const last = cuts.findLast((it) => it.reviews.length || it.damagedReviews.length)?.n;
+  if (broken.has(last!)) return { why: `review ${broken.get(last!)} of iteration #${last} is unreadable` };
+  const reviews = cuts.flatMap((it) => it.reviews.map((r) => ({ n: it.n, r }))).sort((x, y) => x.r.at.localeCompare(y.r.at));
+  const found = reviews.findLast((x) => x.r.standing === "current") ?? reviews.at(-1);
+  if (!found) return { why: "this cut has not been reviewed" };
+  const { n, r } = found;
+  const review = `review ${r.id} of iteration #${n}`;
+  if (r.standing !== "current") return { why: `${review} ${NOT_CURRENT[r.standing]}` };
+  if (r.critiqueProblem) return { why: `${review}: its critique ${PROBLEM[r.critiqueProblem]}` };
+  return r.critiqueGaps[0] === "no critique" ? { why: `${review} saved none` } : { file: r.file! };
+}
 
 export const status: Command = {
   name: "status",
@@ -63,8 +82,8 @@ export const status: Command = {
     });
     // A restore can put a different cut on screen than the one most recently critiqued.
     const current = iterationForHash(s, combined)?.n ?? null;
-    const review = iterations.find((it) => it.n === current)?.reviews.find((r) => r.standing === "current");
-    const currentCritique = review?.file && !review.critiqueProblem && review.critiqueGaps[0] !== "no critique" ? review.file : null;
+    const found = currentCritiqueOf(iterations.filter((it) => it.hash === combined), broken);
+    const currentCritique = "file" in found ? found.file : null;
     emitResult({
       slug,
       best: s.best ?? null,
@@ -110,7 +129,7 @@ export const status: Command = {
     }
     const latest = latestCritiqueLine(iterations, broken);
     if (latest) log(`latest critique: ${printable(latest)}`);
-    log(`current critique: ${currentCritique ? printable(rel(currentCritique)) : "none"}`);
+    log(`current critique: ${printable("file" in found ? rel(found.file) : `none — ${found.why}`)}`);
     sayFeedback();
     for (const v of verdicts.slice(-5)) log(color.dim(`verdict: #${v.a} vs #${v.b} → ${v.winner ? "#" + v.winner : v.outcome} · ${v.by}${v.reason ? " — " + excerpt(v.reason) : ""}`));
     if (!s.iterations.some((i) => i.hash === combined)) log(color.yellow("sources changed since the last iteration — run `npx ct check " + slug + "`"));

@@ -668,11 +668,11 @@ Keep (don't touch): the carry into the end card
     const result = join(root, "restored-result.json");
     const printed = vi.spyOn(console, "log").mockImplementation(() => {});
     vi.stubEnv("CT_RESULT_FILE", result);
-    async function check(current: number, expected: string | null) {
+    async function check(current: number, expected: string | null, why?: string) {
       printed.mockClear();
       expect(await status.run({ _: [slug], flags: {} })).toBe(0);
       expect(JSON.parse(readFileSync(result, "utf8"))).toMatchObject({ current, currentCritique: expected });
-      expect(printed).toHaveBeenCalledWith(`current critique: ${expected ? relative(root, expected) : "none"}`);
+      expect(printed).toHaveBeenCalledWith(`current critique: ${expected ? relative(root, expected) : `none — ${why}`}`);
     }
     try {
       const first = reviewFile(slug, 1, "001.md");
@@ -682,18 +682,65 @@ Keep (don't touch): the carry into the end card
       await check(1, first);
       expect(printed).toHaveBeenCalledWith(`latest critique: ${relative(root, second)} (iteration #2)`);
       writeFileSync(file(slug, "brief.md"), "changed");
-      await check(1, null);
+      await check(1, null, "review 001 of iteration #1 was made before the brief changed");
       writeFileSync(file(slug, "brief.md"), "one");
       writeFileSync(reviewFile(slug, 1, "002.json"), "{");
-      await check(1, null);
+      await check(1, null, "review 002 of iteration #1 is unreadable");
       rmSync(reviewFile(slug, 1, "002.json"));
       rmSync(first);
-      await check(1, null);
+      await check(1, null, "review 001 of iteration #1: its critique file is missing");
     } finally {
       vi.unstubAllEnvs();
       printed.mockRestore();
     }
   });
+
+  const currentLine = async (slug: string) => {
+    const r = await ct(["status", slug]);
+    expect(r.code, r.out).toBe(0);
+    return r.out.split("\n").find((l) => l.startsWith("current critique:"));
+  };
+
+  it("a restored cut keeps its critique after a check makes it a new iteration", async () => {
+    const slug = "rechecked";
+    const { addReview } = await reviews();
+    project(slug);
+    const add = (n: number, at: string, critique: string | undefined, draft?: boolean) => {
+      const digest = draft === undefined ? undefined : rendered(slug, draft, n);
+      const hash = store.readState(slug).iterations[n - 1].hash;
+      const cut = digest === undefined ? undefined : { digest, draft: draft!, editorial: review.editorialHash(slug) };
+      addReview(slug, n, { iteration: n, hash, at, cut, scores: { mean: 4 } }, critique);
+    };
+    add(1, "2026-01-01", "about the first", false);
+    recheck(slug, "export default 2;\n");
+    store.restoreIteration(slug, 1);
+    recheck(slug, "export default 1;\n");
+    expect(store.readState(slug).iterations).toHaveLength(3);
+    const first = `current critique: ${relative(root, reviewFile(slug, 1, "001.md"))}`;
+    expect(await currentLine(slug)).toBe(first);
+    add(3, "2026-01-02", "no video judged");
+    expect(await currentLine(slug)).toBe(first);
+    add(3, "2026-01-03", "about the third", false);
+    expect(await currentLine(slug)).toBe(`current critique: ${relative(root, reviewFile(slug, 3, "002.md"))}`);
+    // A damaged newer record is not stood in for by an older iteration's review.
+    writeFileSync(reviewFile(slug, 3, "003.json"), "{");
+    expect(await currentLine(slug)).toBe("current critique: none — review 003 of iteration #3 is unreadable");
+  }, 240_000);
+
+  it("status says why there is no current critique", async () => {
+    const slug = "whynone";
+    project(slug);
+    expect(await currentLine(slug)).toBe("current critique: none — this cut has not been reviewed");
+    await score(slug, 4, "--critique", "judged without a video");
+    expect(await currentLine(slug)).toBe("current critique: none — review 001 of iteration #1 judged no video");
+    rendered(slug, false);
+    await score(slug, 4);
+    expect(await currentLine(slug)).toBe("current critique: none — review 002 of iteration #1 saved none");
+    rendered(slug, true);
+    expect(await currentLine(slug)).toBe("current critique: none — review 002 of iteration #1 is of an earlier cut");
+    writeFileSync(file(slug, "scenes", "a.tsx"), "export default 9;\n");
+    expect(await currentLine(slug)).toBe("current critique: none — the sources changed since the last iteration");
+  }, 240_000);
 
   it("status prints where the latest critique is", async () => {
     await twice("where");
@@ -808,7 +855,7 @@ describe("the critic's instructions", () => {
   it("iterate reviews the current cut when there is no current critique", () => {
     const text = readFileSync(join(pkg, "plugin", "commands", "iterate.md"), "utf8").replace(/\s+/g, " ");
     expect(text).toContain("the `current critique:` path");
-    expect(text).toContain("When that line says `none`, or is not there, have the critic review the current cut first; never work from an older critique.");
+    expect(text).toContain("When that line says `none` (a reason may follow), or is not there, have the critic review the current cut first; never work from an older critique.");
   });
 
   it("the commands speak of the newest review", () => {
