@@ -3,12 +3,27 @@ import { copyFileSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSy
 import { dirname, join, posix } from "node:path";
 import type { Page } from "puppeteer-core";
 import type { BuildResult } from "../../build/build.js";
-import { campaignFrame, type campaignPlans } from "../../spec/campaign.js";
+import { campaignFrame, campaignPlans, campaignSchema } from "../../spec/campaign.js";
 import type { Finding } from "../../spec/findings.js";
-import { PROJECTS_DIR } from "../../paths.js";
+import { loadMusic, type Music } from "../../audio/music.js";
+import { projectDir, PROJECTS_DIR } from "../../paths.js";
 import { cueSheet } from "../commands/mix.js";
 
 type Plan = ReturnType<typeof campaignPlans>[number];
+export async function loadCampaign(slug: string, dir = projectDir(slug)) {
+  const read = (file:string) => JSON.parse(readFileSync(join(dir,file),"utf8"));
+  const manifest = campaignSchema.parse(read("campaign.json"));
+  const music = new Map<number,Music>();
+  for (const cut of manifest.cuts) {
+    if (cut.music && existsSync(join(dir,cut.music.src))) {
+      assertRegularUnder(dir, posix.normalize(cut.music.src));
+      music.set(cut.seconds,await loadMusic(dir,cut.music));
+    }
+  }
+  const grids = new Map([...music].map(([seconds,m])=>[seconds,m.grid]));
+  return campaignPlans(read("storyboard.json"),manifest,grids).map(p=>({...p,music:music.get(p.seconds)}));
+}
+
 const AUDIO_ASSET = /\.(wav|mp3|m4a|aac|ogg|flac|vtt)$/i;
 
 function assertRegularUnder(root: string, relPath: string): string {
@@ -35,7 +50,7 @@ export function fingerprint(root: string) {
     const stat = lstatSync(path);
     if (stat.isDirectory()) {
       for (const name of readdirSync(path).sort()) {
-        if (!key && name === ".continuity") continue;
+        if (!key && (name === ".continuity" || name === "board")) continue;
         visit(join(path, name), key + "/" + name);
       }
     } else if (stat.isFile()) {

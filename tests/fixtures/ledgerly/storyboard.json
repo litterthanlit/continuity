@@ -1,0 +1,131 @@
+{
+  "title": "Ledgerly",
+  "theme": "litt-light",
+  "format": {
+    "aspect": "16:9",
+    "fps": 30
+  },
+  "scenes": [
+    {
+      "id": "decision",
+      "duration": 5,
+      "intent": "Move the hiring date",
+      "beats": [
+        {
+          "id": "grab",
+          "at": 1.2
+        },
+        {
+          "id": "settle",
+          "at": 3.2
+        }
+      ],
+      "text": {
+        "label": "Runway",
+        "before": "14 months",
+        "after": "19 months",
+        "ask": "Hire two engineers",
+        "jan": "January",
+        "jun": "June"
+      },
+      "elements": [
+        {
+          "id": "label",
+          "role": "label"
+        },
+        {
+          "id": "runway",
+          "role": "stat"
+        },
+        {
+          "id": "ask",
+          "role": "body"
+        },
+        {
+          "id": "track",
+          "role": "ui"
+        },
+        {
+          "id": "handle",
+          "role": "ui"
+        },
+        {
+          "id": "month",
+          "role": "caption"
+        }
+      ]
+    },
+    {
+      "id": "forecast",
+      "duration": 5,
+      "intent": "Compare the two forecasts",
+      "beats": [
+        {
+          "id": "extend",
+          "at": 1
+        },
+        {
+          "id": "close",
+          "at": 3.4
+        }
+      ],
+      "text": {
+        "title": "Five more months",
+        "m14": "14",
+        "m19": "19"
+      },
+      "elements": [
+        {
+          "id": "title",
+          "role": "headline"
+        },
+        {
+          "id": "old",
+          "role": "ui"
+        },
+        {
+          "id": "new",
+          "role": "ui"
+        },
+        {
+          "id": "m14",
+          "role": "caption"
+        },
+        {
+          "id": "m19",
+          "role": "stat"
+        }
+      ]
+    },
+    {
+      "id": "close",
+      "duration": 4,
+      "intent": "Invite a trial",
+      "beats": [
+        {
+          "id": "land",
+          "at": 0.6
+        }
+      ],
+      "text": {
+        "name": "Ledgerly",
+        "line": "See the runway before you hire.",
+        "cta": "Try it free"
+      },
+      "elements": [
+        {
+          "id": "name",
+          "role": "headline"
+        },
+        {
+          "id": "line",
+          "role": "body"
+        },
+        {
+          "id": "cta",
+          "role": "cta"
+        }
+      ]
+    }
+  ]
+}

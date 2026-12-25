@@ -191,3 +191,13 @@ it("isolates per-cut sound assets and invalidates only affected review evidence 
     expect(() => prepareVariant("master", p15, root)).toThrow(/Unsupported/);
   } finally { rmSync(root, { recursive: true, force: true }); }
 });
+
+it("a cut timed to its own music resolves without changing the raw plan",()=>{
+  const grid = {bpm:120,beatsPerBar:4,beats:Array.from({length:17},(_,i)=>i/2),bars:[0,2,4,6],hits:[],span:[0,8] as [number,number]};
+  const raw = structuredClone(board);
+  raw.scenes.find((s:{id:string})=>s.id===run.id).duration={beats:8};
+  const [cut]=campaignPlans(raw,{aspects:["16:9"],cuts:[{...silentFirst,music:{src:"assets/test.wav"},
+    shots:[{...run,duration:undefined},{...mark,duration:2,review:[]}]}]},new Map([[first.seconds,grid]]));
+  expect(cut.resolved.scenes[0].duration).toBe(4);
+  expect(cut.storyboard.scenes[0].duration).toEqual({beats:8});
+});

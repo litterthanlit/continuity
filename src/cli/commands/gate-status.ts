@@ -25,7 +25,7 @@ function projectOf(top: string, path: string): string | undefined {
   if (!abs.startsWith(PROJECTS_DIR + sep)) return undefined;
   const [slug, ...rest] = relative(PROJECTS_DIR, abs).split(sep);
   const file = rest.join("/");
-  if (!file || file.startsWith(".continuity/") || file.endsWith(".md")) return undefined;
+  if (!file || file.startsWith("board/") || file.startsWith(".continuity/") || file.endsWith(".md")) return undefined;
   if (slug.startsWith("_defects") || slug === "_template") return undefined; // fixtures that are meant to fail / templates
   return slug;
 }

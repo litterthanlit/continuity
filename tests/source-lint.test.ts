@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { lintSources } from "../src/lint/source.js";
+import { boardRefs, lintSources } from "../src/lint/source.js";
 
 function project(files: Record<string, string>): string {
   const dir = mkdtempSync(join(tmpdir(), "ct-src-"));
@@ -122,4 +122,17 @@ it("allows palette definitions only in the project theme, keeping determinism ch
   const findings = lintSources(project({ "theme.ts": code + "\nMath.random();", "scenes/theme.ts": code }));
   expect(findings.filter(f => f.rule === "litt-hex").map(f => f.scene)).toEqual(["theme"]);
   expect(findings.some(f => f.rule === "nondeterministic-api")).toBe(true);
+});
+
+it.each([["js","import '../board/colors.js'"],["mts","export * from '../board/colors.js'"],["cjs","require('../board/colors')"]])("a helper under assets cannot import a board via %s",async(ext,code)=>{
+  const dir=project({"scenes/a.tsx":"import '../assets/palette."+ext+"'",
+    ["assets/palette."+ext]:code,"board/colors.js":"throw Error()"});
+  expect((await boardRefs(dir)).some(f=>f.rule==="board-in-film" && f.message.includes("assets/palette"))).toBe(true);
+});
+it("checks literal paths but skips planning scripts",async()=>{
+  const files={"board/notes.ts":"Math.random()","lib/board/x.ts":"export const x=1","scenes/a.tsx":"import '../lib/board/x'; const note='the board/room'"};
+  expect(await boardRefs(project(files))).toEqual([]);
+  expect(lintSources(project(files))).toEqual([]);
+  for(const path of ["'./board/x'","'./Board/x'","'././board/file'","\u0060\u0024{root}/board/x\u0060"])
+    expect((await boardRefs(project({...files,"theme.ts":"const src="+path})))[0].rule).toBe("board-in-film");
 });

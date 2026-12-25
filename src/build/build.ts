@@ -1,3 +1,4 @@
+import { boardRefs } from "../lint/source.js";
 import { copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -202,6 +203,8 @@ export async function buildProject(
   const { storyboard: sb, music, findings: sbFindings } = await loadStoryboard(slug, src);
   findings.push(...sbFindings);
   if (!sb) return { ...empty, findings };
+  findings.push(...await boardRefs(src));
+  if (findings.length) return { ...empty, findings };
 
   let direction;
   try {

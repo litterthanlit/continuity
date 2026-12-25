@@ -1,3 +1,4 @@
+import { firstFrame } from "../../spec/storyboard.js";
 import { createHash } from "node:crypto";
 import { closeSync, existsSync, openSync, readFileSync, readSync } from "node:fs";
 import { join } from "node:path";
@@ -67,10 +68,10 @@ export function reviewFrames(scenes: Shot[], fps: number, count: number, alerts:
   add(0, "open");
   add(count - 1, "end");
   for (const [i, s] of scenes.entries()) {
-    const start = Math.ceil(s.start * fps - 1e-6);
+    const start = firstFrame(s.start, fps);
     const prev = scenes[i - 1];
     if (prev) {
-      const end = Math.ceil((prev.start + prev.duration) * fps - 1e-6);
+      const end = firstFrame(prev.start + prev.duration, fps);
       for (const n of [start - 1, start, start + 1, Math.round((start + end) / 2), end - 1, end]) add(n, "→ " + s.scene);
     }
     for (const [id, at] of Object.entries(s.beats ?? {})) {

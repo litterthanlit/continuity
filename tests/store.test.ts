@@ -227,3 +227,21 @@ it("invalidates review when only the brief or the encoded bytes change", async (
   writeFileSync(file, "replacement");
   expect(validReview(slug, it.dir, hash)).toBeUndefined();
 });
+
+it("board edits and restore leave the check and planning files independent",()=>{
+  const dir=join(root,"projects","demo");
+  const original=sourceHash("demo");
+  store.recordCheck("demo",original.combined,[]);
+  const n=store.currentIteration("demo").n;
+  mkdirSync(join(dir,"board"),{recursive:true});
+  for(const s of ["{}","invalid"]) {
+    writeFileSync(join(dir,"board","board.json"),s);
+    expect(sourceHash("demo")).toEqual(original);
+    expect(store.currentIteration("demo").record.gate?.ok).toBe(true);
+  }
+  mkdirSync(join(dir,"lib","board"),{recursive:true});
+  writeFileSync(join(dir,"lib","board","x.ts"),"x");
+  expect(sourceHash("demo")).not.toEqual(original);
+  store.restoreIteration("demo",n);
+  expect(readFileSync(join(dir,"board","board.json"),"utf8")).toBe("invalid");
+});

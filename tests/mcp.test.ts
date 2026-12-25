@@ -90,6 +90,15 @@ describe("MCP server (stdio)", () => {
     expect(r.content[0].text).toContain("compared with 2 film(s)");
   }, 120_000);
 
+  it("edits planning files and reports board problems separately",async()=>{
+    const write=(path:string, content:string)=>call("write_project_file",{slug:"demo",path,content});
+    expect((await write("board/art/x.svg","<svg/>")).isError).toBeFalsy();
+    expect((await write("board/board.json","{")).isError).toBeFalsy();
+    const result=await call("lint",{slug:"demo",storyboardOnly:true});
+    expect(result.structuredContent?.findings).toContainEqual(expect.objectContaining({rule:"board"}));
+    await write("board/board.json",JSON.stringify({version:1,panels:[]}));
+  });
+
   it("writes sources through the sandbox and returns lint findings", async () => {
     const bad = await call("write_project_file", { slug: "demo", path: "scenes/hook.tsx", content: "export default 1;\n" });
     const lint = bad.structuredContent?.lint as { ok: boolean; findings: Array<{ rule: string; source: string }> };
@@ -101,7 +110,7 @@ describe("MCP server (stdio)", () => {
   }, 120_000);
 
   it("refuses paths outside a project's sources", async () => {
-    for (const path of ["../../package.json", "scenes/../../x.tsx", "/etc/passwd", "build/index.html", ".continuity/state.json", "scenes/x.js"]) {
+    for (const path of ["board/art/x.png", "board/../x", "../../package.json", "scenes/../../x.tsx", "/etc/passwd", "build/index.html", ".continuity/state.json", "scenes/x.js"]) {
       const r = await call("write_project_file", { slug: "demo", path, content: "x" });
       expect(r.isError, path).toBe(true);
       expect((await call("read_project_file", { slug: "demo", path })).isError, path).toBe(true);
