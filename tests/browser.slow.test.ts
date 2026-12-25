@@ -586,7 +586,7 @@ d("visual boards",()=>{
     rmSync(result,{force:true});
     const env={...process.env,CT_ROOT:root,CT_RESULT_FILE:result};
     const code=await promisify(execFile)(process.execPath,[join(ROOT,"bin/ct.mjs"),...args],{env}).then(()=>0,e=>{
-      if(!existsSync(result)) throw e;
+      if(!existsSync(result)) throw Error([e.message,e.stdout,e.stderr].join("\n"));
       return e.code;
     });
     return {code,...JSON.parse(readFileSync(result,"utf8"))};
@@ -660,7 +660,9 @@ d("visual boards",()=>{
   },360000);
   it("a split scene chooses a built frame inside each panel",async()=>{
     const dir=join(root,"projects/split");
+    writeFileSync(join(root,"continuity.json"),"{}");
     mkdirSync(join(dir,"scenes"),{recursive:true});
+    writeFileSync(join(root,"projects/package.json"),JSON.stringify({type:"module"}));
     mkdirSync(join(dir,"board"),{recursive:true});
     writeFileSync(join(dir,"storyboard.json"),JSON.stringify({title:"Split",format:{aspect:"16:9",fps:30},scenes:[{id:"change",duration:5,intent:"Change colour"}]}));
     writeFileSync(join(dir,"board/board.json"),JSON.stringify({version:1,panels:["red","blue"].map((id,i)=>({id,scene:"change",frames:[{at:i*3.2,place:{}}]}))}));
