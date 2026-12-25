@@ -11,6 +11,6 @@ Deliver the final cut of: $ARGUMENTS
 3. For MP4 run `npx ct review <slug>`, have the critic score final playback and run
    `npx ct release <slug>`. Report any blockers explicitly. Other formats are exports
    without MP4 release sign-off.
-4. `npx ct sheet <slug>` and `npx ct report <slug>`.
+4. `npx ct sheet <slug>` and `npx ct report <slug>` (notes and critique stay in the Git-ignored `.continuity/review.md`).
 5. Send the user the rendered file, the contact sheet and the motion chart, with
    a 3-line summary: duration/format, gate + critique status, known gaps.
