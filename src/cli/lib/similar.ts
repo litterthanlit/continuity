@@ -23,7 +23,8 @@ export interface Likeness {
   overall: number;
   opening: number;
   structure: number;
-  joins: number;
+  /** Null when neither film has a join. */
+  joins: number | null;
   moves: number;
   framing: number | null;
 }
@@ -33,23 +34,26 @@ const COLUMNS = "ABCDEF";
 
 const isCamera = (t: Tween) => t.kind === "camera" || t.target.endsWith(".camera");
 
-/** What the camera does in a scene: the first zoom says push or pull; travel alone is a pan. */
+/** What the camera does in a scene: the first zoom says push or pull; travel alone is a pan; turning or moving in depth, a move. */
 function cameraMove(sc: SceneTimeline): string {
-  const scale = new Map<string, number>();
+  /** Where the camera was last left, by property. */
+  const last = new Map<string, number>();
   let pans = false;
+  let moves = false;
   for (const t of sc.tweens.filter(isCamera).sort((a, b) => a.start - b.start)) {
     if (t.measure?.kind === "focus") return "push";
-    for (const p of ["scale", "x", "y"] as const) {
+    for (const p of ["scale", "x", "y", "z", "rotate", "rotateX", "rotateY"] as const) {
       const range = t.props[p];
       if (!range) continue;
-      const from = range[0] ?? scale.get(p) ?? (p === "scale" ? 1 : 0);
-      scale.set(p, range[1]);
+      const from = range[0] ?? last.get(p) ?? (p === "scale" ? 1 : 0);
+      last.set(p, range[1]);
       if (range[1] === from) continue;
       if (p === "scale") return range[1] > from ? "push" : "pull";
-      pans = true;
+      if (p === "x" || p === "y") pans = true;
+      else moves = true;
     }
   }
-  return pans ? "pan" : "still";
+  return pans ? "pan" : moves ? "move" : "still";
 }
 
 /** The grid cells of an anchor: "B2" or "B2:C3". */
@@ -68,7 +72,7 @@ export function fingerprint(b: BuildResult): Fingerprint {
   const [first] = scenes;
   const [opens] = timeline.scenes;
   const inFirst = b.elements.filter((e) => e.scene === first.id);
-  const roles = (first.elements.length ? first.elements : inFirst).flatMap((e) => (e.role ? [`role:${e.role}`] : []));
+  const roles = first.elements.flatMap((e) => (e.role ? [`role:${e.role}`] : []));
   const opening = new Set([
     ...roles,
     ...opens.tweens.flatMap((t) => (t.preset ? [`move:${t.preset}`] : [])),
@@ -119,25 +123,28 @@ const ratio = (a: number, b: number) => (Math.max(a, b) > 0 ? Math.min(a, b) / M
 /** The nearest of `from`'s items for place `i` of `length`. */
 const resample = <T>(from: T[], i: number, length: number): T => from[Math.floor(((i + 0.5) * from.length) / length)];
 
+const mean = (values: number[]) => values.reduce((s, v) => s + v, 0) / values.length;
+
 export function likeness(a: Fingerprint, b: Fingerprint): Likeness {
   const longest = Math.max(a.joins.length, b.joins.length);
   const keys = [...new Set([...Object.keys(a.moves), ...Object.keys(b.moves)])].sort();
-  const anchored = (f: Fingerprint) => f.framing.some((s) => s.length);
   const scenes = Math.max(a.structure.length, b.structure.length);
-  /** The mean, over the longer film's scenes, of a measure between the two films' nearest ones. */
-  const perScene = <T>(x: T[], y: T[], same: (p: T, q: T) => number) =>
-    Array.from({ length: scenes }, (_, i) => same(resample(x, i, scenes), resample(y, i, scenes))).reduce((s, v) => s + v, 0) / scenes;
+  /** The longer film's places, each with the two films' nearest scenes. */
+  const pairs = <T>(x: T[], y: T[]) => Array.from({ length: scenes }, (_, i) => [resample(x, i, scenes), resample(y, i, scenes)] as const);
+  const anchored = (f: Fingerprint) => f.framing.some((s) => s.length);
+  // A place where neither film says where anything sits says nothing about their framing.
+  const framed = anchored(a) && anchored(b) ? pairs(a.framing, b.framing).filter(([p, q]) => p.length || q.length) : [];
 
   const parts = {
     opening: jaccard(a.opening, b.opening),
-    structure: perScene(a.structure, b.structure, ratio) * ratio(a.structure.length, b.structure.length),
-    joins: longest ? 1 - editDistance(a.joins, b.joins) / longest : 1,
+    structure: mean(pairs(a.structure, b.structure).map(([p, q]) => ratio(p, q))) * ratio(a.structure.length, b.structure.length),
+    joins: longest ? 1 - editDistance(a.joins, b.joins) / longest : null,
     // Two films with no moves at all are alike in that.
     moves: keys.length ? keys.reduce((s, k) => s + Math.min(a.moves[k] ?? 0, b.moves[k] ?? 0), 0) : 1,
-    framing: anchored(a) && anchored(b) ? perScene(a.framing, b.framing, jaccard) : null,
+    framing: framed.length ? mean(framed.map(([p, q]) => jaccard(p, q))) : null,
   };
 
-  // Without framing the other parts carry its weight.
+  // The other parts carry the weight of one that says nothing.
   let sum = 0;
   let weight = 0;
   for (const [part, w] of Object.entries(WEIGHTS)) {
@@ -150,14 +157,14 @@ export function likeness(a: Fingerprint, b: Fingerprint): Likeness {
 }
 
 const SHARED = [
-  ["opening", "opens the same way"],
-  ["structure", "same pacing"],
-  ["joins", "same joins"],
+  ["opening", "opens in a similar way"],
+  ["structure", "similar pacing"],
+  ["joins", "similar joins"],
   ["moves", "similar moves"],
   ["framing", "similar framing"],
 ] as const;
 
 /** The parts two films share, in words. */
-export const shared = (l: Likeness): string => SHARED.filter(([part]) => (l[part] ?? 0) >= 0.7).map(([, words]) => words).join("; ") || "little in common";
+export const shared = (l: Likeness): string => SHARED.filter(([part]) => (l[part] ?? 0) >= 0.7).map(([, words]) => words).join("; ") || "no part stands out";
 
 export const describe = (other: string, l: Likeness): string => `${other}: ${shared(l)}`;

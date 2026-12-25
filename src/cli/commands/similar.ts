@@ -10,14 +10,14 @@ import { emitResult } from "../lib/result.js";
 import { describe, fingerprint, likeness, shared, type Likeness } from "../lib/similar.js";
 
 const isFilm = (slug: string) => existsSync(join(projectDir(slug), "storyboard.json"));
-/** A trial or a campaign cut made from `master`. */
-const derived = (name: string, master: string) => name.startsWith(`${master}-trial-`) || name.startsWith(`${master}-campaign-`);
+/** The film a trial or a campaign cut was made from; a film that is neither is its own. */
+const master = (slug: string) => slug.split(/-(?:trial|campaign)-/)[0];
 
-/** Every other film worth comparing with: not a gallery, a bench run or a copy of this one (or its master). */
+/** Every other film worth comparing with: not a gallery, a bench run, or a copy that shares this one's master. */
 function pool(slug: string): string[] {
   return readdirSync(PROJECTS_DIR)
     .filter((s) => s !== slug && !s.startsWith("_") && !s.startsWith(".") && isFilm(s))
-    .filter((s) => (!s.startsWith("bench-") || slug.startsWith("bench-")) && !derived(s, slug) && !derived(slug, s))
+    .filter((s) => (!s.startsWith("bench-") || slug.startsWith("bench-")) && master(s) !== master(slug))
     .sort();
 }
 
@@ -26,10 +26,21 @@ const round = (l: Likeness): Likeness => ({
   overall: r2(l.overall),
   opening: r2(l.opening),
   structure: r2(l.structure),
-  joins: r2(l.joins),
+  joins: l.joins === null ? null : r2(l.joins),
   moves: r2(l.moves),
   framing: l.framing === null ? null : r2(l.framing),
 });
+
+/** The films `--against` names, each once. */
+function named(list: string, self: string): string[] {
+  const names = list.split(",").map((s) => s.trim());
+  if (names.includes("")) throw new UsageError("--against has an empty entry");
+  const slugs = [...new Set(names.map((s) => requireSlug({ _: [s], flags: {} })))];
+  if (slugs.includes(self)) throw new UsageError(`--against names ${self} itself`);
+  const unknown = slugs.filter((s) => !isFilm(s));
+  if (unknown.length) throw new UsageError(`--against: no project "${unknown.join('", "')}" with a storyboard.json`);
+  return slugs;
+}
 
 async function build(slug: string): Promise<BuildResult | undefined> {
   try {
@@ -42,7 +53,7 @@ async function build(slug: string): Promise<BuildResult | undefined> {
 
 export const similar: Command = {
   name: "similar",
-  summary: "How alike a film's structure is to earlier ones (opening, pacing, joins, moves, framing). Advice only.",
+  summary: "How alike a film's structure is to the other films (opening, pacing, joins, moves, framing). Advice only.",
   usage: "ct similar <project> [--against a,b] [--top 3]",
   flags: { against: "string", top: "number" },
   positionals: 1,
@@ -50,11 +61,8 @@ export const similar: Command = {
     const slug = requireSlug(a);
     const top = flagNum(a, "top") ?? 3;
     if (!Number.isInteger(top) || top < 1) throw new UsageError("--top takes a whole number from 1");
-    const against = flagStr(a, "against")
-      ?.split(",")
-      .map((s) => requireSlug({ _: [s.trim()], flags: {} }));
-    const unknown = against?.filter((s) => !isFilm(s));
-    if (unknown?.length) throw new UsageError(`--against: no project "${unknown.join('", "')}" with a storyboard.json`);
+    const list = flagStr(a, "against");
+    const against = list === undefined ? undefined : named(list, slug);
 
     const own = await buildProject(slug, { write: false });
     if (!own.ok) {

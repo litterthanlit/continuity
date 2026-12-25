@@ -456,8 +456,8 @@ export function registerTools(server: McpServer, ws: Workspace) {
   server.registerTool(
     "similar",
     {
-      title: "Compare structure with earlier films",
-      description: "How alike a film's structure is to earlier ones: opening, pacing, joins, moves and framing (copy, colour and sound take no part). Advice only, not a quality score: high likeness is not a fault. against= names the films to compare with; default every other film.",
+      title: "Compare structure with the other films",
+      description: "How alike a film's structure is to the other films: opening, pacing, joins, moves and framing (copy, colour and sound take no part). Advice only, not a quality score: high likeness is not a fault. against= names the films to compare with; default every other film.",
       inputSchema: z.object({ slug, against: z.array(slug).max(40).optional(), top: z.number().int().min(1).optional().describe("how many matches to return (default 3)") }),
       annotations: { readOnlyHint: true },
     },
