@@ -201,3 +201,7 @@ it("a cut timed to its own music resolves without changing the raw plan",()=>{
   expect(cut.resolved.scenes[0].duration).toBe(4);
   expect(cut.storyboard.scenes[0].duration).toEqual({beats:8});
 });
+
+it("keeps board sheets out of campaigns",()=>{
+  expect(()=>campaignPlans(board,{...manifest,cuts:[{...first,sound:"./board/cues.json"}]})).toThrow(/cannot come from board/);
+});

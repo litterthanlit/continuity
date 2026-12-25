@@ -136,3 +136,10 @@ it("checks literal paths but skips planning scripts",async()=>{
   for(const path of ["'./board/x'","'./Board/x'","'././board/file'","\u0060\u0024{root}/board/x\u0060"])
     expect((await boardRefs(project({...files,"theme.ts":"const src="+path})))[0].rule).toBe("board-in-film");
 });
+
+it("resolves imports through symbolic links before executing anything",async()=>{
+  const {symlinkSync}=await import("node:fs");
+  const dir=project({"board/data.ts":"export const x=0","scenes/s.tsx":"import '../helper';"});
+  symlinkSync(join(dir,"board/data.ts"),join(dir,"helper.ts"));
+  expect(await boardRefs(dir)).toContainEqual(expect.objectContaining({rule:"board-in-film"}));
+});

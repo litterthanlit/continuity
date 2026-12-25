@@ -245,3 +245,26 @@ it("board edits and restore leave the check and planning files independent",()=>
   store.restoreIteration("demo",n);
   expect(readFileSync(join(dir,"board","board.json"),"utf8")).toBe("invalid");
 });
+
+it("reports one shared error per cut with all affected shapes, even while the mixes are missing",async()=>{
+  const {cpSync}=await import("node:fs");
+  const {loadBoard}=await import("../src/cli/lib/board.js");
+  const dir=join(root,"projects","tempo");
+  mkdirSync(join(dir,"board"),{recursive:true});
+  for(const name of ["storyboard.json","campaign.json"]) cpSync(join("projects","tempo",name),join(dir,name));
+  const manifest=JSON.parse(readFileSync(join(dir,"campaign.json"),"utf8"));
+  manifest.cuts[1].shots[0].beats=[];
+  writeFileSync(join(dir,"campaign.json"),JSON.stringify(manifest));
+  writeFileSync(join(dir,"board/board.json"),JSON.stringify({version:1,panels:[
+    {scene:"set",id:"turn",frames:[{at:"turn",place:{}}]},
+    {scene:"detail",id:"detail",frames:[{at:"start",place:{}}]},
+  ]}));
+  const {findings,views}=await loadBoard("tempo");
+  expect(views).toHaveLength(13);
+  expect(findings.filter(f=>f.rule==="music")).toHaveLength(1);
+  const errors=findings.filter(f=>f.rule==="board"&&f.severity==="error");
+  expect(errors).toHaveLength(1);
+  expect(errors[0].data?.views).toEqual(manifest.aspects.map((aspect:string)=>({seconds:15,aspect})));
+  writeFileSync(join(dir,"storyboard.json"),"{");
+  expect(await loadBoard("tempo")).toMatchObject({views:[],findings:[{rule:"storyboard-json"}]});
+});

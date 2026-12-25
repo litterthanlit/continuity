@@ -158,7 +158,7 @@ export function resolveBoard(sb: Storyboard, board: BoardFile | undefined, o: { 
               box: cells(e.anchor!),
               role: e.role,
               key: Object.hasOwn(s.text, e.id) ? e.id : undefined,
-              copy: s.text[e.id],
+              copy: Object.hasOwn(s.text,e.id) ? s.text[e.id] : undefined,
             },
           ]),
       );
@@ -224,7 +224,7 @@ export function resolveBoard(sb: Storyboard, board: BoardFile | undefined, o: { 
             box: Array.isArray(v) ? v : v.box,
             role: elements.get(id)?.role,
             key,
-            copy: key === undefined ? undefined : s.text[key],
+            copy: key !== undefined && Object.hasOwn(s.text,key) ? s.text[key] : undefined,
             draw: board?.draw?.[s.id + "." + id],
           });
         }

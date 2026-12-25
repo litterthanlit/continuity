@@ -98,3 +98,42 @@ it("loads all campaign cuts and older films without drawn boards", async () => {
     );
   }
 });
+
+it("resolves beat offsets once at 24 fps and gives a cut priority",()=>{
+  const {sb,file,resolve}=fixture();
+  sb.format={fps:24,aspect:"9:16",campaign:{seconds:15,intent:"Short edit",reviews:[]}};
+  sb.scenes[0].beats[0].at=1.01;
+  file.panels[0].layouts!["15s 9:16"]=[{at:"grab",place:{label:[1,2,3,4]}}];
+  expect(resolve().panels[0].poses.map(p=>p.frame)).toEqual([25]);
+});
+it("reports the panel and offers a spelling suggestion",()=>{
+  const {file,resolve}=fixture();
+  file.panels[1].frames![1].at="clse";
+  expect(resolve().issues.join()).toContain('panel "five-more": forecast has no beat "clse" (did you mean "close"?)');
+});
+it("tracks deleted and reinserted items, independently of camera notes",()=>{
+  const {file,resolve}=fixture();
+  file.panels[0].frames!.push({at:4,place:{track:null}},{at:4.5,place:{track:[1,1,1,1]}});
+  const p=resolve().panels[0];
+  expect(paintOrder(p.poses[3]).map(([k])=>k).slice(0,2)).toEqual(["handle","track"]);
+  file.panels[0].camera!.move="pan";
+  expect(resolve().panels[0].rev).not.toBe(p.rev);
+});
+it("finds ambiguous moments, copy mistakes, invalid framing and shortened shots",()=>{
+  const {file,sb,resolve}=fixture();
+  const p=file.panels[0];
+  p.layouts!["16:9"]=p.frames!;
+  p.focus="runwa";
+  p.camera!.to="mont";
+  p.frames![0].place!.month={box:[1,2,3,4],text:"ja"};
+  p.frames![0].place!.handel=null;
+  p.frames![1].at=4.5;
+  sb.scenes[0].duration=3.3;
+  sb.scenes[0].beats[0].id="start";
+  const issues=resolve().issues.join();
+  for(const s of ["ambiguous","frames","focus","camera.to","text key","element","outside"]) expect(issues).toContain(s);
+});
+it.each(["board/x.wav","./board/x.wav","././board/x.wav",".//board/x.wav","Board/x.wav"])("keeps music out of %s",src=>{
+  const r=parseStoryboard({...read("storyboard"),music:{src}});
+  expect(r.ok?[]:r.issues.join()).toContain("cannot come from board/");
+});
