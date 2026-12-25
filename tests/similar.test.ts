@@ -55,6 +55,36 @@ describe("likeness", () => {
     expect(l.moves).toBeCloseTo(1, 9);
   });
 
+  it("the same film cut twice as slowly is not the same pacing", () => {
+    const b = builds["example-type"];
+    const t = b.timeline!;
+    const slow = fingerprint({ ...b, timeline: { ...t, duration: t.duration * 2, scenes: t.scenes.map((s) => ({ ...s, start: s.start * 2, duration: s.duration * 2 })) } });
+    const l = likeness(prints["example-type"], slow);
+    expect(l.structure).toBeCloseTo(0.5, 9);
+    expect(say("slow", l)).not.toContain("same pacing");
+  });
+
+  it("the same holds in the same order score 1", () => {
+    const a: Fingerprint = { ...prints["kora"], structure: [2, 5, 3] };
+    expect(likeness(a, { ...prints["example-type"], structure: [2, 5, 3] }).structure).toBe(1);
+  });
+
+  it("twice the shots halves the count factor", () => {
+    const of = (structure: number[]): Fingerprint => ({ ...prints["kora"], structure });
+    expect(likeness(of([2, 2]), of([2, 2, 2, 2])).structure).toBe(0.5);
+    // A zero hold matches only another zero hold.
+    expect(likeness(of([0]), of([0])).structure).toBe(1);
+    expect(likeness(of([0]), of([2])).structure).toBe(0);
+  });
+
+  it("leaves a join's tweens out of the moves", () => {
+    const b = builds["example-launch"];
+    const t = b.timeline!;
+    expect(t.scenes.some((s) => s.tweens.some((w) => w.kind === "transition"))).toBe(true);
+    const bare = fingerprint({ ...b, timeline: { ...t, scenes: t.scenes.map((s) => ({ ...s, tweens: s.tweens.filter((w) => w.kind !== "transition") })) } });
+    expect(prints["example-launch"].moves).toEqual(bare.moves);
+  });
+
   it("unlike films score lower than like ones", () => {
     const like = between("example-launch", "example-type").overall;
     expect(like).toBeGreaterThan(between("example-launch", "tempo").overall);
@@ -68,7 +98,7 @@ describe("likeness", () => {
   });
 
   it("a film of one still scene divides by nothing", () => {
-    const bare: Fingerprint = { opening: [], structure: prints["kora"].structure, joins: [], moves: {}, framing: [[]] };
+    const bare: Fingerprint = { opening: [], structure: [3], joins: [], moves: {}, framing: [[]] };
     expect(likeness(bare, bare)).toEqual({ overall: 1, opening: 1, structure: 1, joins: 1, moves: 1, framing: null });
     for (const v of Object.values(likeness(bare, prints["example-type"]))) if (v !== null) expect(Number.isFinite(v)).toBe(true);
   });

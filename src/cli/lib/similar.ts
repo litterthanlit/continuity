@@ -9,11 +9,11 @@ import { PROPS, type SceneTimeline, type Tween } from "../../motion/types.js";
 export interface Fingerprint {
   /** The first scene, as a sorted set: `role:…`, `move:…`, `camera:…`, `register:…`, `ui`, `join:…`. */
   opening: string[];
-  /** The scene boundaries as shares of the film, read at 12 equal steps through the scenes. */
+  /** Each scene's hold in seconds, in order: from its start to the next one's, the last to the end. */
   structure: number[];
   /** The join after each scene but the last; `cut` for none. */
   joins: string[];
-  /** Each preset's (or raw tween's main prop's) share of the non-camera tweens. */
+  /** Each preset's (or raw tween's main prop's) share of the scenes' own tweens: not the camera's or a join's. */
   moves: Record<string, number>;
   /** Per scene, the grid cells its anchored, non-decor elements cover. */
   framing: string[][];
@@ -29,7 +29,6 @@ export interface Likeness {
 }
 
 const WEIGHTS = { opening: 0.25, structure: 0.15, joins: 0.15, moves: 0.25, framing: 0.2 } as const;
-const STEPS = 12;
 const COLUMNS = "ABCDEF";
 
 const isCamera = (t: Tween) => t.kind === "camera" || t.target.endsWith(".camera");
@@ -79,19 +78,13 @@ export function fingerprint(b: BuildResult): Fingerprint {
     ...(joins.length ? [`join:${joins[0]}`] : []),
   ]);
 
-  // Scene i runs from its start to the next one's; the last to the end. So the shares sum to 1.
-  const ends = timeline.scenes.map((_, i) => (timeline.scenes[i + 1]?.start ?? timeline.duration) / timeline.duration);
-  const boundaries = [0, ...ends];
-  const structure = Array.from({ length: STEPS }, (_, k) => {
-    const x = ((k + 0.5) / STEPS) * ends.length;
-    const i = Math.floor(x);
-    return boundaries[i] + (boundaries[i + 1] - boundaries[i]) * (x - i);
-  });
+  const structure = timeline.scenes.map((s, i) => (timeline.scenes[i + 1]?.start ?? timeline.duration) - s.start);
 
   const counts = new Map<string, number>();
   let total = 0;
   for (const t of timeline.scenes.flatMap((s) => s.tweens)) {
-    if (isCamera(t)) continue;
+    // A join's tweens are counted in `joins`.
+    if (isCamera(t) || t.kind === "transition") continue;
     // A raw tween is named for what it changes; opacity only when it changes nothing else.
     const key = t.preset ?? `prop:${PROPS.find((p) => p !== "opacity" && t.props[p]) ?? "opacity"}`;
     counts.set(key, (counts.get(key) ?? 0) + 1);
@@ -120,27 +113,28 @@ function editDistance(a: string[], b: string[]): number {
   return row[b.length];
 }
 
+/** One hold over the other, the shorter over the longer; two of nothing are the same. */
+const ratio = (a: number, b: number) => (Math.max(a, b) > 0 ? Math.min(a, b) / Math.max(a, b) : 1);
+
 /** The nearest of `from`'s items for place `i` of `length`. */
 const resample = <T>(from: T[], i: number, length: number): T => from[Math.floor(((i + 0.5) * from.length) / length)];
 
 export function likeness(a: Fingerprint, b: Fingerprint): Likeness {
-  const counts = [a.joins.length + 1, b.joins.length + 1];
-  const apart = a.structure.reduce((s, v, i) => s + Math.abs(v - b.structure[i]), 0) / STEPS;
   const longest = Math.max(a.joins.length, b.joins.length);
   const keys = [...new Set([...Object.keys(a.moves), ...Object.keys(b.moves)])].sort();
   const anchored = (f: Fingerprint) => f.framing.some((s) => s.length);
-  const scenes = Math.max(a.framing.length, b.framing.length);
+  const scenes = Math.max(a.structure.length, b.structure.length);
+  /** The mean, over the longer film's scenes, of a measure between the two films' nearest ones. */
+  const perScene = <T>(x: T[], y: T[], same: (p: T, q: T) => number) =>
+    Array.from({ length: scenes }, (_, i) => same(resample(x, i, scenes), resample(y, i, scenes))).reduce((s, v) => s + v, 0) / scenes;
 
   const parts = {
     opening: jaccard(a.opening, b.opening),
-    structure: (1 - Math.min(1, 4 * apart) + Math.min(...counts) / Math.max(...counts)) / 2,
+    structure: perScene(a.structure, b.structure, ratio) * ratio(a.structure.length, b.structure.length),
     joins: longest ? 1 - editDistance(a.joins, b.joins) / longest : 1,
     // Two films with no moves at all are alike in that.
     moves: keys.length ? keys.reduce((s, k) => s + Math.min(a.moves[k] ?? 0, b.moves[k] ?? 0), 0) : 1,
-    framing:
-      anchored(a) && anchored(b)
-        ? Array.from({ length: scenes }, (_, i) => jaccard(resample(a.framing, i, scenes), resample(b.framing, i, scenes))).reduce((s, v) => s + v, 0) / scenes
-        : null,
+    framing: anchored(a) && anchored(b) ? perScene(a.framing, b.framing, jaccard) : null,
   };
 
   // Without framing the other parts carry its weight.
