@@ -264,6 +264,41 @@ describe("ct report", () => {
     withStray(1, (env) => expectPrivateWriteRefused(env));
   });
 
+  it("does not offer ct init for a file in another repository", async () => {
+    const { verifyPrivateFile } = await import("../src/cli/lib/private-files.js");
+    const other = mkdtempSync(join(tmpdir(), "ct-elsewhere-"));
+    try {
+      execFileSync("git", ["init", "-q"], { cwd: other });
+      const check = () => verifyPrivateFile(join(other, "review.md"));
+      expect(check).toThrow("add a rule for it to the .gitignore of the repository that holds it");
+      expect(check).not.toThrow("ct init adds");
+    } finally {
+      rmSync(other, { recursive: true, force: true });
+    }
+  });
+
+  it.skipIf(process.platform === "win32").each(["my notes", "it's $HOME (a);b"])("gives a git rm command a shell can run for %j", async (name) => {
+    const { verifyPrivateFile } = await import("../src/cli/lib/private-files.js");
+    const path = `${name}/review.md`;
+    mkdirSync(join(root, name));
+    writeFileSync(join(root, path), "words");
+    git("add", "-f", "--", path);
+    try {
+      let message = "";
+      try {
+        verifyPrivateFile(join(root, path));
+      } catch (e) {
+        message = (e as Error).message;
+      }
+      const command = /run `(git rm --cached .+)`\.$/.exec(message)![1];
+      execFileSync("sh", ["-c", command], { cwd: root });
+      expect(git("ls-files", "--", path)).toBe("");
+    } finally {
+      git("rm", "--cached", "--ignore-unmatch", "-qf", "--", path);
+      rmSync(join(root, name), { recursive: true });
+    }
+  });
+
   it("checks the temporary file as well as review.md", () => {
     withIgnored("!projects/demo/.continuity/.review-*", () => expectPrivateWriteRefused());
   });
