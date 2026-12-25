@@ -41,7 +41,9 @@ CRITIQUE
    If the result lists `critiqueGaps` (it warns `critique is incomplete`), complete the critique and
    score again.
 8. For comparisons: `npx ct compare <slug> <a> <b>`, read the pack images in both
-   orders, then `npx ct verdict <slug> <a> <b> --winner <n> --reason "…"`.
+   orders, then `npx ct verdict <slug> <a> <b> --winner <n|tie> --reason "…"`. If the two orders
+   disagree, record `--winner tie`. Pass `--by owner` only when the user stated the choice, with
+   their words as the reason.
 
 Return the critique in the exact format of the critique skill. Be blunt and
 specific. If something is excellent, say what and why in one line so the builder

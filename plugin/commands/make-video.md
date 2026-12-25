@@ -40,7 +40,8 @@ a plugin they are namespaced (`continuity:director`, `continuity:scene-builder`,
    (no review, or `critique missing`), ask the critic to save it before fixing anything.
 6. **Iterate (max 3 rounds).** Apply the fixes (dispatch builders for scene-local
    fixes), gate, re-critique. If a round scores lower, `npx ct compare` the two
-   iterations, record a `verdict`, and `npx ct restore <slug> best` if needed.
+   iterations, record a `verdict` (`--winner tie` if the two packs disagree; `--by owner` only for a
+   choice the user stated, with their words as the reason), and `npx ct restore <slug> best` if needed.
    Proceed to final review when the gate has 0 errors, the litt warnings are fixed or justified, and
    every axis ≥ 4.
 7. **Deliver.** Run `npx ct check <slug> --deep` and `npx ct render <slug>`.

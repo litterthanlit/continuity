@@ -25,7 +25,8 @@ latest critique in `npx ct status <slug>` / the critic.)
    `npx ct status <slug>` must show the review with its critique; if it is missing
    (no review, or `critique missing`), ask the critic to save it before fixing anything.
 6. `npx ct compare <slug> <best> <new>`; read both packs (A|B and B|A);
-   `npx ct verdict <slug> <best> <new> --winner <n> --reason "…"`.
+   `npx ct verdict <slug> <best> <new> --winner <n|tie|neither|later> --reason "…"` (`tie` if the
+   packs disagree; `--by owner` only when the user stated the choice, with their words as the reason).
    If the new one lost or tied, `npx ct restore <slug> best` and tell the user
    why the change didn't land.
 7. Summarize: what changed, scores before → after, the verdict, and the next
