@@ -45,6 +45,7 @@ interface Result {
 }
 
 let runs = 0;
+let tables = 0;
 function ct(args: string[], { env, stdin }: { env?: NodeJS.ProcessEnv; stdin?: { text: string; after?: number } } = {}): Promise<{ code: number | null; out: string; result: Result }> {
   const resultFile = join(root, `result-${++runs}.json`);
   return new Promise((resolve, reject) => {
@@ -737,10 +738,106 @@ Keep (don't touch): the carry into the end card
     await score(slug, 4);
     expect(await currentLine(slug)).toBe("current critique: none — review 002 of iteration #1 saved none");
     rendered(slug, true);
-    expect(await currentLine(slug)).toBe("current critique: none — review 002 of iteration #1 is of an earlier cut");
+    expect(await currentLine(slug)).toBe("current critique: none — review 002 of iteration #1 does not match the video on disk");
     writeFileSync(file(slug, "scenes", "a.tsx"), "export default 9;\n");
     expect(await currentLine(slug)).toBe("current critique: none — the sources changed since the last iteration");
   }, 240_000);
+
+  it("names the damaged record when the newest judged review is beside it", async () => {
+    const slug = "damagedbeside";
+    const { addReview } = await reviews();
+    project(slug);
+    recheck(slug, "export default 2;\n");
+    recheck(slug, "export default 1;\n");
+    for (const [n, at] of [[3, "2026-01-01"], [1, "2026-01-02"]] as const) {
+      const digest = rendered(slug, false, n);
+      const cut = { digest, draft: false, editorial: review.editorialHash(slug) };
+      addReview(slug, n, { iteration: n, hash: store.readState(slug).iterations[n - 1].hash, at, cut, scores: { mean: 4 } }, "a critique");
+    }
+    writeFileSync(reviewFile(slug, 1, "002.json"), "{");
+    expect(await currentLine(slug)).toBe("current critique: none — review 002 of iteration #1 is unreadable");
+  }, 240_000);
+
+  // What `ct render` leaves: a new render on the record, and no new `ct review` evidence.
+  it("a restored cut's older critique does not come back after a final render", async () => {
+    const slug = "finalrender";
+    project(slug);
+    rendered(slug, true);
+    await score(slug, 4, "--critique", "the first draft");
+    recheck(slug, "export default 2;\n");
+    store.restoreIteration(slug, 1);
+    recheck(slug, "export default 1;\n");
+    rendered(slug, true, 3);
+    await score(slug, 4, "--critique", "the third draft");
+    expect(await currentLine(slug)).toContain("iterations/003/reviews/001.md");
+    const final = join(store.iterationDir(slug, 3), "render.mp4");
+    writeFileSync(final, "the final");
+    store.updateIteration(slug, 3, { render: { file: relative(root, final), draft: false, at: "", digest: review.digest(final) } });
+    expect(await currentLine(slug)).toBe("current critique: none — review 001 of iteration #3 does not match the video on disk");
+  }, 240_000);
+
+  it.each(["review.json", "render.mp4"])("says the video on disk does not match when %s is gone", async (name) => {
+    const slug = `gone-${name.replace(".", "-")}`;
+    project(slug);
+    rendered(slug, false);
+    await score(slug, 4, "--critique", "judged");
+    rmSync(join(store.iterationDir(slug, 1), name));
+    expect(await currentLine(slug)).toBe("current critique: none — review 001 of iteration #1 does not match the video on disk");
+  }, 240_000);
+
+  /**
+   * Iterations #1 and #3 hold the same sources. Reviews are added in the order written: "1" or "3",
+   * then what the review judged: the video on the record, another video, the video under an older
+   * brief, or none. The answer is a review ("3:001") or the reason there is none.
+   */
+  it.each<[string, string]>([
+    ["", "this cut has not been reviewed"],
+    ["1:video", "1:001"],
+    ["1:none", "review 001 of iteration #1 judged no video"],
+    ["1:other", "review 001 of iteration #1 does not match the video on disk"],
+    ["1:brief", "review 001 of iteration #1 was made before the brief changed"],
+    ["1:video 1:video", "1:002"],
+    ["1:other 1:video", "1:002"],
+    ["1:video 1:other", "review 002 of iteration #1 does not match the video on disk"],
+    ["1:video 1:brief", "review 002 of iteration #1 was made before the brief changed"],
+    ["1:video 1:none", "review 001 of iteration #1 was superseded by a later review"],
+    ["1:video 3:video", "3:001"],
+    ["3:video 1:video", "1:001"],
+    ["1:video 3:other", "review 001 of iteration #3 does not match the video on disk"],
+    ["1:video 3:brief", "review 001 of iteration #3 was made before the brief changed"],
+    ["3:video 1:other", "review 001 of iteration #1 does not match the video on disk"],
+    ["1:other 3:video", "3:001"],
+    ["1:brief 3:video", "3:001"],
+    ["1:video 3:none", "1:001"],
+    ["1:video 3:none 3:none", "1:001"],
+    ["1:other 3:none", "review 001 of iteration #1 does not match the video on disk"],
+    ["1:video 3:other 3:none", "review 001 of iteration #3 was superseded by a later review"],
+    ["1:video 3:brief 3:none", "review 001 of iteration #3 was superseded by a later review"],
+    ["1:video 3:video 3:none", "review 001 of iteration #3 was superseded by a later review"],
+  ])("current critique after reviews %j: %s", async (reviewed, expected) => {
+    const slug = `table-${++tables}`;
+    const { addReview } = await reviews();
+    const { status } = await import("../src/cli/commands/status.js");
+    project(slug);
+    recheck(slug, "export default 2;\n");
+    recheck(slug, "export default 1;\n");
+    const digests: Record<string, string> = { 1: rendered(slug, false, 1), 3: rendered(slug, false, 3) };
+    reviewed.split(" ").filter(Boolean).forEach((entry, i) => {
+      const [n, judged] = entry.split(":");
+      const hash = store.readState(slug).iterations[Number(n) - 1].hash;
+      const cut = judged === "none" ? undefined : { digest: judged === "other" ? "0".repeat(64) : digests[n], draft: false, editorial: judged === "brief" ? "older" : review.editorialHash(slug) };
+      addReview(slug, Number(n), { iteration: Number(n), hash, at: `2026-01-${String(i + 1).padStart(2, "0")}`, cut, scores: { mean: 4 } }, "a critique");
+    });
+    const printed = vi.spyOn(console, "log").mockImplementation(() => {});
+    try {
+      expect(await status.run({ _: [slug], flags: {} })).toBe(0);
+      const file = /^(\d):(\d+)$/.exec(expected);
+      const line = file ? relative(root, reviewFile(slug, Number(file[1]), `${file[2]}.md`)) : `none — ${expected}`;
+      expect(printed).toHaveBeenCalledWith(`current critique: ${line}`);
+    } finally {
+      printed.mockRestore();
+    }
+  });
 
   it("status prints where the latest critique is", async () => {
     await twice("where");

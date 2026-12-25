@@ -12,7 +12,7 @@ import { critiqueGaps, type CritiqueProblem, readCritique, readReviews, reviewsD
 
 interface Reviewed {
   n: number;
-  reviews: { id: string; at: string; file: string | null; standing: Standing; critiqueGaps: string[]; critiqueProblem?: CritiqueProblem }[];
+  reviews: { id: string; at: string; cut?: object; file: string | null; standing: Standing; critiqueGaps: string[]; critiqueProblem?: CritiqueProblem }[];
   damagedReviews: string[];
 }
 
@@ -35,20 +35,23 @@ function latestCritiqueLine(iterations: Reviewed[], broken: Map<number, string>)
 }
 
 const PROBLEM = { missing: "file is missing", unreadable: "cannot be read" };
-const NOT_CURRENT = { "earlier cut": "is of an earlier cut", "brief changed": "was made before the brief changed", "no video reviewed": "judged no video", superseded: "is superseded" };
+const NOT_CURRENT = { "earlier cut": "does not match the video on disk", "brief changed": "was made before the brief changed", "no video reviewed": "judged no video", superseded: "was superseded by a later review" };
 
 /**
- * The newest review that still speaks for the sources on screen, from any iteration of them: a
- * restore and then a check record an old cut as a new iteration.
+ * The critique of the sources on screen, from any iteration of them: a restore and then a check
+ * record an old cut as a new iteration. Only the newest review that judged a video can answer; when
+ * it no longer stands, no older one takes its place.
  */
 function currentCritiqueOf(cuts: Reviewed[], broken: Map<number, string>): { file: string } | { why: string } {
   if (!cuts.length) return { why: "the sources changed since the last iteration" };
   const last = cuts.findLast((it) => it.reviews.length || it.damagedReviews.length)?.n;
   if (broken.has(last!)) return { why: `review ${broken.get(last!)} of iteration #${last} is unreadable` };
   const reviews = cuts.flatMap((it) => it.reviews.map((r) => ({ n: it.n, r }))).sort((x, y) => x.r.at.localeCompare(y.r.at));
-  const found = reviews.findLast((x) => x.r.standing === "current") ?? reviews.at(-1);
+  const found = reviews.findLast((x) => x.r.cut) ?? reviews.at(-1);
   if (!found) return { why: "this cut has not been reviewed" };
   const { n, r } = found;
+  // Its iteration ends in a damaged record, which is why nothing in it stands.
+  if (broken.has(n)) return { why: `review ${broken.get(n)} of iteration #${n} is unreadable` };
   const review = `review ${r.id} of iteration #${n}`;
   if (r.standing !== "current") return { why: `${review} ${NOT_CURRENT[r.standing]}` };
   if (r.critiqueProblem) return { why: `${review}: its critique ${PROBLEM[r.critiqueProblem]}` };
