@@ -1,6 +1,6 @@
 /** The bench's judging: picks are stored before the key is revealed, and luck is stated. No `claude` call, no paid run. */
 import { spawnSync } from "node:child_process";
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -54,13 +54,17 @@ describe("tally", () => {
     expect(bench.tally(comparison(10), picks([8, "left"], [2, "right"]))).toMatchObject({ luck: 0.0546875, decision: "left is better" });
   });
 
-  it("needs ten judged pairs", () => {
-    expect(bench.tally(comparison(8), picks([8, "right"])).decision).toBe("not proven");
-  });
-
-  it("does not name a winner the other side matches", () => {
-    expect(bench.tally(comparison(20), picks([8, "right"], [12, "left"])).decision).toBe("left is better");
-    expect(bench.tally(comparison(16), picks([8, "right"], [8, "left"])).decision).toBe("not proven");
+  it.each<[number, number, number, string]>([
+    [8, 2, 0, "right is better"],
+    [9, 5, 0, "not proven"],
+    [9, 8, 0, "not proven"],
+    [12, 8, 0, "not proven"],
+    [8, 0, 0, "not proven"],
+    [8, 0, 2, "right is better"],
+  ])("takes %i wins, %i losses and %i ties as %s", (wins, losses, ties, decision) => {
+    const n = wins + losses + ties;
+    expect(bench.tally(comparison(n), picks([wins, "right"], [losses, "left"], [ties, "tie"])).decision).toBe(decision);
+    if (decision === "not proven") expect(bench.tally(comparison(n), picks([wins, "left"], [losses, "right"], [ties, "tie"])).decision).toBe(decision);
   });
 
   it("never decides a same-against-same run", () => {
@@ -76,7 +80,7 @@ describe("tally", () => {
     const c = comparison(10, "change", ["left", "both"]);
     const t = bench.tally(c, picks([10, "right"]));
     expect(t).toMatchObject({ briefs: 10, judged: 8, right: 8, unjudged: 0, missingLeft: 2, missingRight: 1, decision: "not proven" });
-    expect(bench.view(c, t).lines.join("\n")).toMatch(/missing video, left: 2[\s\S]*missing video, right: 1/);
+    expect(bench.view(c, t, true).lines.join("\n")).toMatch(/missing video, left: 2[\s\S]*missing video, right: 1/);
   });
 });
 
@@ -86,6 +90,7 @@ describe("claudeArgs", () => {
     const after = (f: string) => args[args.indexOf(f) + 1];
     expect(after("-p")).toBe("do it");
     expect(after("--setting-sources")).toBe("project");
+    expect(args).toContain("--strict-mcp-config");
     expect(after("--allowedTools")).toBe("Read Bash(npx ct:*)");
     expect(after("--disallowedTools")).toBe("Edit(src/**)");
     expect(after("--model")).toBe("m");
@@ -128,6 +133,8 @@ describe("compare, judge, tally", () => {
     mkdirSync(dirs.results, { recursive: true });
   };
   const pack = (cmp: string, pair: string, pass: number, letter: string) => join(dirs.out, "judge", cmp, pair, `pass-${pass}`, `${letter}.mp4`);
+  const publicPicks = (cmp: string) => join(dirs.results, `${cmp}.picks.jsonl`);
+  const privatePicks = (cmp: string) => join(dirs.out, "judge-keys", cmp, "picks.jsonl");
 
   it("stores picks before the key is revealed", () => {
     fresh("main");
@@ -162,21 +169,48 @@ describe("compare, judge, tally", () => {
     expect(() => bench.judge(dirs, c.id, "p9", 1, "A")).toThrow(/unknown pair/);
     expect(() => bench.judge(dirs, c.id, "p3", 1, "A")).toThrow(/no pack/);
     for (const f of walk(dirs.results)) expect(readFileSync(f, "utf8")).not.toContain("private words");
-    expect(readFileSync(join(dirs.out, "judge", c.id, "notes.jsonl"), "utf8")).toContain("private words");
+    expect(readFileSync(join(dirs.out, "judge-notes", `${c.id}.jsonl`), "utf8")).toContain("private words");
+    // Nothing shared holds a note, and nothing public holds a pick.
+    for (const f of walk(join(dirs.out, "judge")).filter((f) => !f.endsWith(".mp4") && statSync(f).isFile())) expect.fail(`${f} is in the shared folder`);
+    expect(existsSync(publicPicks(c.id))).toBe(false);
+    expect(readFileSync(privatePicks(c.id), "utf8")).toContain('"pair":"p1"');
 
-    const hidden = bench.tallyComparison(dirs, c.id);
-    expect(hidden.lines.join("\n")).toContain("1 of 3 pairs judged");
-    for (const secret of [A, B, "left", "right", "not proven", "%"]) expect(JSON.stringify(hidden)).not.toContain(secret);
+    const progressOnly = (done: string) => {
+      const t = bench.tallyComparison(dirs, c.id);
+      expect(t.lines.join("\n")).toContain(done);
+      for (const secret of [A, B, "left", "right", "not proven", "decision", "luck", "%", "tie"]) expect(JSON.stringify(t)).not.toContain(secret);
+    };
+    progressOnly("1 of 3 pairs judged");
+    expect(() => bench.tallyComparison(dirs, c.id, true)).toThrow(/1 pair still without a pick/);
+    expect(existsSync(publicPicks(c.id))).toBe(false);
 
+    const bytes = readFileSync(pack(c.id, "p2", 1, "A"));
     copyFileSync(pack(c.id, "p2", 1, "B"), pack(c.id, "p2", 1, "A"));
     expect(() => bench.judge(dirs, c.id, "p2", 1, "A")).toThrow(/changed/);
+    writeFileSync(pack(c.id, "p2", 1, "A"), bytes);
     bench.judge(dirs, c.id, "p2", 2, "tie");
-    const shown = bench.tallyComparison(dirs, c.id);
+    // Every pair has a pick, and still nothing shows until the reveal is asked for.
+    progressOnly("2 of 3 pairs judged");
+    expect(existsSync(publicPicks(c.id))).toBe(false);
+
+    const shown = bench.tallyComparison(dirs, c.id, true);
     const text = shown.lines.join("\n");
-    for (const part of [A, B, "2 of 3 pairs judged", "missing video, right: 1", "not proven"]) expect(text).toContain(part);
-    const [first] = readFileSync(join(dirs.results, `${c.id}.picks.jsonl`), "utf8").split("\n");
+    for (const part of [A, B, "2 of 3 pairs judged", "missing video, right: 1", "luck:", "decision: not proven"]) expect(text).toContain(part);
+    const published = readFileSync(publicPicks(c.id), "utf8");
+    expect(published).toBe(readFileSync(privatePicks(c.id), "utf8"));
+    const [first] = published.split("\n");
     expect(JSON.parse(first)).toMatchObject({ comparison: c.id, pair: "p1", pass: 1, choice: "A" });
     expect(["left", "right"]).toContain(JSON.parse(first).outcome);
+
+    // Closed: no late pick, and a second reveal rewrites nothing.
+    expect(() => bench.judge(dirs, c.id, "p1", 2, "B")).toThrow(/this comparison is closed/);
+    writeFileSync(privatePicks(c.id), "");
+    expect(bench.tallyComparison(dirs, c.id, true).lines).toEqual(shown.lines);
+    expect(readFileSync(publicPicks(c.id), "utf8")).toBe(published);
+    // A fresh clone has the results and no out/.
+    rmSync(dirs.out, { recursive: true });
+    for (const reveal of [false, true]) expect(bench.tallyComparison(dirs, c.id, reveal).lines).toEqual(shown.lines);
+    expect(() => bench.judge(dirs, c.id, "p2", 1, "A")).toThrow(/closed/);
   });
 
   it("refuses to copy a render that no longer matches its recorded digest", () => {
@@ -214,6 +248,25 @@ describe("compare, judge, tally", () => {
     expect(bench.kindOf(bench.refOf("x", bench.loadRun(committed, runs[0])), bench.refOf("y", bench.loadRun(committed, runs[1])))).toBe("change");
   });
 
+  it("says when a same-against-same could not be recognised", () => {
+    const line = /same-against-same could not be recognised/;
+    fresh("unknown-model");
+    const said = (a: Record<string, unknown>, b: Record<string, unknown>) => {
+      writeRun(A, [["one", "red"]], a);
+      writeRun(B, [["one", "blue"]], b);
+      const r = spawnSync(process.execPath, ["--import", "tsx", join(PKG_ROOT, "bench/run.ts"), "compare", A, B], {
+        cwd: PKG_ROOT, encoding: "utf8", env: { ...process.env, BENCH_RESULTS: dirs.results, BENCH_OUT: dirs.out },
+      });
+      expect(r.status).toBe(0);
+      return r.stdout;
+    };
+    expect(said({ revision: "abc" }, { revision: "abc" })).toMatch(line);
+    expect(said({ revision: "abc", model: "m" }, { revision: "abc" })).toMatch(line);
+    expect(said({ revision: "abc", model: "m" }, { revision: "abc", model: "m" })).not.toMatch(line);
+    expect(said({ revision: "abc" }, { revision: "def" })).not.toMatch(line);
+    expect(said({}, {})).not.toMatch(line);
+  });
+
   it("works from the command line: judge says only recorded, summary takes only runs", () => {
     fresh("cli");
     writeRun(A, [["one", "red"]]);
@@ -230,12 +283,17 @@ describe("compare, judge, tally", () => {
     const judged = cli("judge", id, "p1", "--pass", "1", "--pick", "B", "--note", "private words");
     expect(judged.status).toBe(0);
     expect(judged.stdout.split("\n")[0]).toBe("recorded");
-    expect(judged.stdout).toContain("notes.jsonl");
+    expect(judged.stdout).toContain("judge-notes");
     expect(judged.stdout).not.toMatch(/left|right/);
     for (const run of [A, B]) expect(judged.stdout).not.toContain(run);
     expect(cli("judge", id, "p1", "--pass", "1", "--pick", "A").status).toBe(1);
     expect(cli("judge", id, "p1", "--pass", "3", "--pick", "A").status).toBe(2);
-    expect(cli("tally", id).stdout).toContain("1 of 1 pairs judged");
+    const progress = cli("tally", id).stdout;
+    expect(progress).toContain("1 of 1 pairs judged");
+    expect(progress).not.toContain("decision");
+    expect(cli("tally", id, "--reveal").stdout).toContain("decision: not proven");
+    const late = cli("judge", id, "p1", "--pass", "2", "--pick", "A");
+    expect([late.status, late.stderr.trim()]).toEqual([1, "this comparison is closed"]);
     expect(cli("summary", id).status).toBe(2);
     expect(cli("compare", A, "--self", B).status).toBe(2);
   });

@@ -19,16 +19,23 @@ The bench measures **the harness**, not one video: run every brief through
 A person decides. `pnpm bench compare <runA> <runB>` pairs the two runs' videos by brief and
 trial and packs each pair twice, `out/judge/<cmp>/<pair>/pass-1|2/{A,B}.mp4`, the second pass
 reversed. Metadata is stripped, so nothing in a pack names a run. Show the judge one pass and
-the brief; keep `out/judge-keys/` to yourself. Record each pick before anything is revealed:
+the brief; keep `out/judge-keys/` to yourself. Record each pick, then reveal:
 
 ```
 pnpm bench judge <cmp> <pair> --pass 1 --pick A|B|tie|neither [--note "…"]
-pnpm bench tally <cmp>
+pnpm bench tally <cmp>            # progress only: "n of m pairs judged"
+pnpm bench tally <cmp> --reveal   # the result, once
 ```
 
-A pick is final. Two passes that disagree make the pair a tie. Picks are committed with the
-comparison (`bench/results/<cmp>.picks.jsonl`); notes stay in `out/judge/<cmp>/notes.jsonl`,
-because the repository is public. Keep that file out of what you hand to a second judge.
+A pick is final. Two passes that disagree make the pair a tie. Until the reveal, picks live only
+in `out/judge-keys/<cmp>/picks.jsonl`, so nothing shared or committed says who is winning.
+`--reveal` is refused until every pair with both videos has a pick. It then writes
+`bench/results/<cmp>.picks.jsonl` (commit it with the comparison), prints which run is which and
+closes the comparison: no further pick is taken, and `tally` prints the same result from that
+file alone. Do any second passes before revealing.
+
+Notes stay in `out/judge-notes/<cmp>.jsonl`, outside the packs and `bench/results`, because the
+repository is public. `out/judge/<cmp>/` holds only videos.
 
 ### Four steps
 1. **Same against same.** `pnpm bench run --repeat 2`, then `compare <run> --self` pairs trial 1
@@ -37,14 +44,14 @@ because the repository is public. Keep that file out of what you hand to a secon
 2. **Four briefs, as a process check.** Run and judge four pairs to find broken runs and unclear
    questions. It proves nothing: two identical systems win three of four 31% of the time.
 3. **Ten pairs, to decide.** A side is better only with at least 10 judged pairs of which it wins
-   at least 8 (and more than the other side). Anything else is `not proven`, and the older
-   harness stays.
+   at least 8, with luck no higher than 8 wins to 2 has (5.5%), however many pairs were judged.
+   Anything else is `not proven`, and the older harness stays.
 4. **Read the numbers.** `briefs` counts every pair, failed runs included. `judged` is the pairs
    with a pick. A missing video is listed on its own line and is never a win for the other side.
    `tie` and `neither` are judged and nobody's win. `luck` is the one-sided sign test on the
    leading side's wins and losses: how often identical systems would give a side named in
-   advance that lead (either side leading is about twice as likely). Which run is which appears
-   once every pair with both videos has a pick.
+   advance that lead (either side leading is about twice as likely). Two runs of one revision
+   are recognised as the same only when both record a model (`--model`); otherwise use `--self`.
 
 ### Reported apart
 Quality (critique scores and picks), technical results (gate, render QC, motion, time, cost)
@@ -66,6 +73,8 @@ actual release approval. A sampled review can pass the creative rubric while pla
 approval remains pending. Earlier results with missing evidence stay unverified. Cost
 per approval includes failed attempts.
 
-A measured run uses project settings only (`--setting-sources project`) with auto memory off, so
-the runner's own settings, plugins or memory cannot tilt it. Results record `claudeVersion` and
-`isolated`. Keep the rendered files available locally until the comparison is judged.
+A measured run uses project settings only (`--setting-sources project`), no MCP servers
+(`--strict-mcp-config`) and auto memory off, so the runner's own settings, plugins, servers or
+memory cannot tilt it. It also ignores the person's own settings for signing in: sign-in that
+relies on `apiKeyHelper` in user settings needs an environment variable or a project setting
+instead. This has not been tried with a paid run. Results record `claudeVersion` and `isolated`. Keep the rendered files available locally until the comparison is judged.

@@ -3,14 +3,15 @@
  * picks and states the odds of luck. Every directory is passed in; importing this does nothing.
  *
  *   <results>/<cmp>.json          the comparison (which runs, which pairs), without the A/B answer
- *   <results>/<cmp>.picks.jsonl   one line per pick
- *   <out>/judge/<cmp>/            what is shown to a judge, and their private notes
- *   <out>/judge-keys/<cmp>/       which video is which: never share
+ *   <results>/<cmp>.picks.jsonl   the picks, written once by the reveal: it closes the comparison
+ *   <out>/judge/<cmp>/            the packs: all that is shown to a judge
+ *   <out>/judge-keys/<cmp>/       which video is which, and the picks until the reveal: never share
+ *   <out>/judge-notes/<cmp>.jsonl private notes
  */
 import { randomInt } from "node:crypto";
 import { spawnSync } from "node:child_process";
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { join, resolve, sep } from "node:path";
+import { dirname, join, resolve, sep } from "node:path";
 import { UsageError } from "../src/cli/lib/args.js";
 import { digest } from "../src/cli/lib/review.js";
 
@@ -46,8 +47,8 @@ const CHOICES: readonly string[] = ["A", "B", "tie", "neither"];
 const FFMPEG = process.env.HYPERFRAMES_FFMPEG_PATH || "ffmpeg";
 
 export function claudeArgs(prompt: string, allow: string[], deny: string[], model?: string): string[] {
-  // Project settings only: a person's own settings and plugins must not tilt a measured run.
-  const args = ["-p", prompt, "--output-format", "json", "--permission-mode", "acceptEdits", "--setting-sources", "project",
+  // Project settings and no MCP servers: a person's own settings and plugins must not tilt a measured run.
+  const args = ["-p", prompt, "--output-format", "json", "--permission-mode", "acceptEdits", "--setting-sources", "project", "--strict-mcp-config",
     "--allowedTools", allow.join(" "), "--disallowedTools", deny.join(" ")];
   if (model) args.push("--model", model);
   return args;
@@ -86,7 +87,8 @@ export function tally(c: Comparison, picks: { pair: string; outcome?: Outcome }[
   }
   const { left, right, tie: ties, neither } = count;
   const judged = left + right + ties + neither;
-  const better = (wins: number, losses: number) => judged >= 10 && wins >= 8 && wins > losses;
+  // At least as unlikely by luck as 8 wins to 2, however many pairs there are.
+  const better = (wins: number, losses: number) => judged >= 10 && wins >= 8 && luck(wins, losses) <= luck(8, 2);
   return {
     kind: c.kind, briefs: c.pairs.length, judged, left, right, ties, neither, unjudged,
     missingLeft: c.pairs.filter((p) => p.missing === "left" || p.missing === "both").length,
@@ -99,16 +101,16 @@ export function tally(c: Comparison, picks: { pair: string; outcome?: Outcome }[
 
 const describeRun = (r: RunRef) => `run ${r.run} (revision ${r.revision?.slice(0, 7) ?? "unknown"}, model ${r.model ?? "unknown"})`;
 
-/** What may be shown: progress only until every pair with both videos has a pick. */
-export function view(c: Comparison, t: Tally): { lines: string[]; data: Record<string, unknown> } {
+/** What may be shown: progress only, until the comparison is revealed. */
+export function view(c: Comparison, t: Tally, revealed: boolean): { lines: string[]; data: Record<string, unknown> } {
   const progress = `${t.judged} of ${t.briefs} pairs judged`;
-  if (t.unjudged) {
+  if (!revealed) {
     const noVideo = c.pairs.filter((p) => p.missing).length;
     return {
       lines: [
         `${c.id} · ${progress}`,
         ...(noVideo ? [`${noVideo} without a video: counted, not judged`] : []),
-        "which run is which is shown once every pair with both videos has a pick",
+        t.unjudged ? "tally --reveal is possible once every pair with both videos has a pick" : "tally --reveal closes the comparison and shows the result",
       ],
       data: { comparison: c.id, judged: t.judged, briefs: t.briefs, noVideo, complete: false },
     };
@@ -173,7 +175,10 @@ function strip(src: string, dst: string) {
 const packDir = (dirs: Dirs, cmp: string) => join(dirs.out, "judge", cmp);
 const passDir = (dirs: Dirs, cmp: string, pair: string, pass: number) => join(packDir(dirs, cmp), pair, `pass-${pass}`);
 const keyFile = (dirs: Dirs, cmp: string, pair: string) => join(dirs.out, "judge-keys", cmp, `${pair}.json`);
-const picksFile = (dirs: Dirs, cmp: string) => join(dirs.results, `${cmp}.picks.jsonl`);
+const privatePicks = (dirs: Dirs, cmp: string) => join(dirs.out, "judge-keys", cmp, "picks.jsonl");
+/** Its existence closes the comparison. */
+const publicPicks = (dirs: Dirs, cmp: string) => join(dirs.results, `${cmp}.picks.jsonl`);
+const notesFile = (dirs: Dirs, cmp: string) => join(dirs.out, "judge-notes", `${cmp}.jsonl`);
 
 interface Key { first: "left" | "right"; digests: Record<"1" | "2", { A: string; B: string }> }
 type Slot = { brief: string; trial: number; left?: RunResult; right?: RunResult };
@@ -242,8 +247,7 @@ function loadComparison(dirs: Dirs, id: string): Comparison {
   return JSON.parse(readFileSync(file, "utf8")) as Comparison;
 }
 
-function loadPicks(dirs: Dirs, id: string): StoredPick[] {
-  const file = picksFile(dirs, id);
+function loadPicks(file: string): StoredPick[] {
   return existsSync(file) ? readFileSync(file, "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l) as StoredPick) : [];
 }
 
@@ -255,12 +259,13 @@ export function judge(dirs: Dirs, cmp: string, pair: string, pass: number, pick:
   if (pass !== 1 && pass !== 2) throw new UsageError("--pass is 1 or 2");
   if (!CHOICES.includes(pick)) throw new UsageError(`--pick is one of ${CHOICES.join(", ")}`);
   const choice = pick as Choice;
+  if (existsSync(publicPicks(dirs, cmp))) throw new Error("this comparison is closed");
   const dir = passDir(dirs, cmp, p.id, pass);
   const files = { A: join(dir, "A.mp4"), B: join(dir, "B.mp4") };
   if (p.missing || !existsSync(keyFile(dirs, cmp, p.id)) || !existsSync(files.A) || !existsSync(files.B)) {
     throw new Error(`no pack for ${p.id} (${p.brief}) pass ${pass}`);
   }
-  if (loadPicks(dirs, cmp).some((x) => x.pair === p.id && x.pass === pass)) throw new Error(`${p.id} pass ${pass} already has a pick, and a pick is final`);
+  if (loadPicks(privatePicks(dirs, cmp)).some((x) => x.pair === p.id && x.pass === pass)) throw new Error(`${p.id} pass ${pass} already has a pick, and a pick is final`);
   const key = JSON.parse(readFileSync(keyFile(dirs, cmp, p.id), "utf8")) as Key;
   for (const letter of ["A", "B"] as const) {
     if (digest(files[letter]) !== key.digests[pass][letter]) throw new Error(`${files[letter]} has changed since it was packed: nothing recorded`);
@@ -268,15 +273,29 @@ export function judge(dirs: Dirs, cmp: string, pair: string, pass: number, pick:
   const aSide = pass === 1 ? key.first : key.first === "left" ? "right" : "left";
   const outcome: Outcome = choice === "A" ? aSide : choice === "B" ? (aSide === "left" ? "right" : "left") : choice;
   const at = new Date().toISOString();
-  appendFileSync(picksFile(dirs, cmp), JSON.stringify({ comparison: cmp, pair: p.id, pass, choice, outcome, at } satisfies StoredPick) + "\n");
+  appendFileSync(privatePicks(dirs, cmp), JSON.stringify({ comparison: cmp, pair: p.id, pass, choice, outcome, at } satisfies StoredPick) + "\n");
   if (!note) return {};
-  // Beside the pack, not in results: the repository is public.
-  const notes = join(packDir(dirs, cmp), "notes.jsonl");
+  // Outside the pack, which gets shared, and outside results: the repository is public.
+  const notes = notesFile(dirs, cmp);
+  mkdirSync(dirname(notes), { recursive: true });
   appendFileSync(notes, JSON.stringify({ pair: p.id, pass, note, at }) + "\n");
   return { notes };
 }
 
-export function tallyComparison(dirs: Dirs, cmp: string) {
+/** Progress, or with `reveal` the one step that publishes the picks and closes the comparison. */
+export function tallyComparison(dirs: Dirs, cmp: string, reveal = false) {
   const c = loadComparison(dirs, cmp);
-  return view(c, tally(c, loadPicks(dirs, cmp)));
+  const published = publicPicks(dirs, cmp);
+  // Once closed, the published file is the whole record: no out/ is needed, and nothing is rewritten.
+  if (existsSync(published)) return view(c, tally(c, loadPicks(published)), true);
+  const picks = loadPicks(privatePicks(dirs, cmp));
+  const t = tally(c, picks);
+  if (!reveal) return view(c, t, false);
+  if (t.unjudged) throw new Error(`cannot reveal ${cmp}: ${t.unjudged} ${t.unjudged === 1 ? "pair" : "pairs"} still without a pick`);
+  writeFileSync(published, picks.map((p) => JSON.stringify(p) + "\n").join(""), { flag: "wx" });
+  return view(c, t, true);
 }
+
+/** Two runs of one revision count as a change when either model is unknown: say so. */
+export const unrecognisedSame = (c: Comparison) =>
+  c.kind === "change" && !!c.left.revision && c.left.revision === c.right.revision && !(c.left.model && c.right.model);

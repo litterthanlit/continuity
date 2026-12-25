@@ -7,7 +7,8 @@
  *   pnpm bench compare <runA> <runB>        # blind packs, one pair per brief and trial
  *   pnpm bench compare <runA> --self        # same against same: trials 1+2, 3+4 of one run
  *   pnpm bench judge <cmp> <pair> --pass 1|2 --pick A|B|tie|neither [--note "…"]
- *   pnpm bench tally <cmp>                  # counts, odds of luck, decision
+ *   pnpm bench tally <cmp>                  # progress only
+ *   pnpm bench tally <cmp> --reveal         # once every pair has a pick: counts, luck, decision; closes it
  *
  * Each brief becomes project `bench-<brief>-<runId>`; results go to
  * bench/results/<runId>.json (BENCH_RESULTS and BENCH_OUT move results and packs). Runs are slow and spend model tokens — run them
@@ -23,7 +24,7 @@ import type { Command } from "../src/cli/lib/command.js";
 import { emitResult } from "../src/cli/lib/result.js";
 import { digest, editorialHash } from "../src/cli/lib/review.js";
 import { iterationDir, readState } from "../src/cli/lib/store.js";
-import { claudeArgs, compare, judge, loadRun, tallyComparison, type Dirs } from "./judge.js";
+import { claudeArgs, compare, judge, loadRun, tallyComparison, unrecognisedSame, type Dirs } from "./judge.js";
 
 const BRIEFS = join(ROOT, "bench/briefs");
 const RESULTS = resolve(process.env.BENCH_RESULTS || join(ROOT, "bench/results"));
@@ -148,7 +149,7 @@ const COMMANDS: Record<string, Pick<Command, "flags" | "positionals">> = {
   summary: { flags: {}, positionals: 1 },
   compare: { flags: { self: "boolean" }, positionals: 2 },
   judge: { flags: { pass: "number", pick: "string", note: "string" }, positionals: 2 },
-  tally: { flags: {}, positionals: 1 },
+  tally: { flags: { reveal: "boolean" }, positionals: 1 },
 };
 
 function main() {
@@ -193,6 +194,7 @@ function main() {
       console.log(`${p.id} · ${p.brief} · ${p.missing ? "no video: counted, not judged" : join(packs, p.id)}`);
     }
     for (const o of odd) console.log(`odd one out, not paired: ${o}`);
+    if (unrecognisedSame(comparison)) console.log("same-against-same could not be recognised: the revisions match but a model is unknown, so this is a change comparison");
     console.log("Show a judge one pass of a pair and the brief. Never share out/judge-keys.");
     emitResult({ comparison: comparison.id, packs, pairs: comparison.pairs.map(p => ({ id: p.id, brief: p.brief, missing: !!p.missing })), odd });
     return;
@@ -205,7 +207,7 @@ function main() {
     emitResult({ recorded: true, notes });
     return;
   }
-  const { lines, data } = tallyComparison(DIRS, args._[0]);
+  const { lines, data } = tallyComparison(DIRS, args._[0], flagBool(args, "reveal"));
   for (const line of lines) console.log(line);
   emitResult(data);
 }
