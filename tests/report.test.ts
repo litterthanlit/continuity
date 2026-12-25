@@ -21,6 +21,7 @@ const MARKERS = {
 
 let root: string;
 let store: typeof import("../src/cli/lib/store.js");
+let shared: typeof import("../src/cli/lib/report.js");
 let review: typeof import("../src/cli/lib/review.js");
 const previousRoot = process.env.CT_ROOT;
 let result: { markdown: string; file: string; privateFile: string };
@@ -28,6 +29,21 @@ let result: { markdown: string; file: string; privateFile: string };
 const project = (...p: string[]) => join(root, "projects", "demo", ...p);
 const state = (name: string) => readFileSync(project(".continuity", name), "utf8");
 const git = (...args: string[]) => execFileSync("git", args, { cwd: root, encoding: "utf8", env: { ...process.env, GIT_CONFIG_GLOBAL: "/dev/null" } });
+
+/** Give the current iteration a reviewed, released render, so the release line is printed. */
+function release(justification: string) {
+  const { n, dir, record } = store.currentIteration("demo");
+  const video = join(dir, "render.mp4");
+  writeFileSync(video, "not really a video");
+  const digest = review.digest(video);
+  const editorial = review.editorialHash("demo");
+  writeFileSync(join(dir, "review.json"), JSON.stringify({ hash: record.hash, editorial, video: "render.mp4", digest, audio: { present: false } }));
+  store.updateIteration("demo", n, {
+    render: { file: relative(root, video), draft: false, at: "2026-01-01T00:00:00Z", digest },
+    release: { digest, editorial, at: "2026-01-02T00:00:00Z", justification },
+  });
+  return { n, dir };
+}
 
 function report() {
   const out = join(root, ".git", "ct-result.json");
@@ -59,19 +75,13 @@ beforeAll(async () => {
   store = await import("../src/cli/lib/store.js");
   review = await import("../src/cli/lib/review.js");
 
-  // An iteration with a reviewed, released render, so the release line is printed.
-  const { n, dir, record } = store.currentIteration("demo");
-  const video = join(dir, "render.mp4");
-  writeFileSync(video, "not really a video");
-  const digest = review.digest(video);
-  const editorial = review.editorialHash("demo");
-  writeFileSync(join(dir, "review.json"), JSON.stringify({ hash: record.hash, editorial, video: "render.mp4", digest, audio: { present: false } }));
+  shared = await import("../src/cli/lib/report.js");
+
+  const { n, dir } = release(`client said\n## ${MARKERS.justification}`);
   writeFileSync(join(dir, "critique.md"), `# Critique\n\n${MARKERS.critique}\n`);
   store.writeFindings(dir, "findings.json", [{ source: "lint", rule: "read-time", severity: "warning", scene: "hook", message: "short hold" }]);
   store.updateIteration("demo", n, {
     gate: { ok: true, errors: 0, warnings: 1, at: "2026-01-01T00:00:00Z" },
-    render: { file: relative(root, video), draft: false, at: "2026-01-01T00:00:00Z", digest },
-    release: { digest, editorial, at: "2026-01-02T00:00:00Z", justification: `client said\n## ${MARKERS.justification}` },
     scores: { intent: 4, composition: 4, typography: 5, temporal: 4, craft: 4, mean: 4.2 },
     note: `client said\n## ${MARKERS.note}`,
     // A field this version knows nothing about stays private.
@@ -99,7 +109,7 @@ describe("ct report", () => {
       const text = readFileSync(join(root, file), "utf8");
       for (const marker of markers) expect(text, `${marker} in ${file}`).not.toContain(marker);
     }
-    for (const marker of markers) expect(result.markdown, `${marker} in the result`).not.toContain(marker);
+    for (const marker of markers) expect(JSON.stringify(result), `${marker} in the result`).not.toContain(marker);
   });
 
   it("the private words are still readable locally", () => {
@@ -115,7 +125,7 @@ describe("ct report", () => {
     expect(md).toContain("cinematic");
     expect(md).toContain("A question → One press → Done");
     expect(md).toContain("documented exceptions");
-    expect(md).toContain("1 warnings");
+    expect(md).toContain("\n- Gate: ✅ pass — 0 errors, 1 warnings\n");
     expect(md).toContain("craft 4 (mean 4.2)");
     expect(md).toContain("**read-time** hook — short hold");
     expect(md).toContain("- #0 vs #1 → **#1**\n");
@@ -133,5 +143,94 @@ describe("ct report", () => {
     expect(state("review.md")).toContain("No private notes on this iteration.");
     for (const marker of Object.values(MARKERS)) expect(state("review.md")).not.toContain(marker);
     expect(state("report.md")).not.toContain("review.md");
+  });
+
+  it("a blank justification and a reasonless verdict are no private words", () => {
+    release("");
+    const s = store.readState("demo");
+    s.verdicts = [{ a: 1, b: 2, winner: 2, reason: "", at: "2026-01-03T00:00:00Z" }, { a: 1, b: 2, winner: 2, reason: "  ", at: "2026-01-03T00:00:00Z" }];
+    store.writeState("demo", s);
+    report();
+    expect(state("report.md")).toContain("- Released: 2026-01-02T00:00:00Z · no exceptions\n");
+    expect(state("report.md")).toContain("- #1 vs #2 → **#2**\n");
+    expect(state("report.md")).not.toContain("review.md");
+    expect(state("review.md")).toContain("No private notes on this iteration.");
+    expect(state("review.md")).not.toContain("—");
+  });
+});
+
+describe("sharedReport", () => {
+  const full = (): import("../src/cli/lib/report.js").SharedFacts => ({
+    title: "Title",
+    logline: "Logline",
+    direction: { profile: "cinematic", hook: "Hook", action: "Action", payoff: "Payoff", claims: [{ kind: "verified", text: "Claim", source: "Source" }] },
+    proof: { origin: "Origin", sha256: "abc", blocked: [{ rule: "proof-rule", message: "why" }], inventory: [{ element: "hook.headline", kind: "claim", text: "Copy", source: "Doc" }] },
+    format: { aspect: "16:9", width: 1920, height: 1080, fps: 30, duration: 3, theme: "litt-dark" },
+    scenes: [{ id: "hook", start: 0, duration: 3, intent: "Intent", transition: "cut" }],
+    iteration: 3,
+    best: true,
+    hash: "h4sh",
+    earlierBest: 2,
+    playback: { value: "muted", state: "current encode" },
+    audio: { present: true, lufs: "-14", truePeakDb: "-1" },
+    critic: { mode: "local measurements", issues: 1, shots: 2 },
+    release: { at: "then", exceptions: true },
+    coverage: "Checked 90 frames",
+    deep: "requested",
+    gate: { ok: true, errors: 0, warnings: 1 },
+    scores: { axes: [{ axis: "intent", score: 4 }, { axis: "craft", score: 5 }], mean: 4.5 },
+    render: { file: "out/demo.mp4", draft: true },
+    findings: [{ rule: "read-time", element: "hook.headline", time: 1, message: "short hold" }],
+    errors: 0,
+    warnings: 1,
+    sheet: true,
+    history: [{ a: 1, b: 3, winner: 3 }],
+    privateNotes: true,
+  });
+
+  it("prints every field it is given", () => {
+    expect(shared.sharedReport(full()).split("\n")).toEqual([
+      "# Title", "",
+      "> Logline", "",
+      "**Direction** · cinematic", "",
+      "Hook → Action → Payoff", "",
+      "- verified · Claim · Source", "",
+      "## Product evidence", "",
+      "Origin", "",
+      "SHA-256 `abc`", "",
+      "- **Blocked** proof-rule · why",
+      "- hook.headline · claim · Copy · Doc", "",
+      "**Format:** 16:9 · 1920×1080 · 30fps · 3s · theme `litt-dark`", "",
+      "| # | Scene | In | Duration | Intent | Transition out |",
+      "|---|---|---|---|---|---|",
+      "| 1 | `hook` | 00:00.00 | 3s | Intent | cut |", "",
+      "## Iteration #3 (best)", "",
+      "- Sources: `h4sh`",
+      "- Earlier best: #2 (excluded from this report)",
+      "- Playback: muted (current encode)",
+      "- Audio · -14 LUFS · -1 dBTP",
+      "- Independent critic · local measurements · Technical issues 1 · Shots 2",
+      "- Released: then · documented exceptions",
+      "- Checked 90 frames",
+      "- Deep check requested",
+      "- Gate: ✅ pass — 0 errors, 1 warnings",
+      "- Critique: intent 4 · craft 5 (mean 4.5)",
+      "- Render: `out/demo.mp4` (draft)", "",
+      "### Known issues (0 errors, 1 warnings)", "",
+      "- **read-time** hook.headline @00:01.00 — short hold", "",
+      "![contact sheet](sheet.png)", "",
+      "## History", "",
+      "- #1 vs #3 → **#3**", "",
+      "Review notes are kept locally in .continuity/review.md and are not shared.", "",
+    ]);
+  });
+
+  it("words the other states", () => {
+    const md = shared.sharedReport({ ...full(), audio: { present: false }, release: { at: "then", exceptions: false }, deep: "no applicable fade assertions", gate: { ok: false, errors: 2, warnings: 0 } });
+    expect(md).toContain("\n- Audio · silent\n");
+    expect(md).toContain("\n- Released: then · no exceptions\n");
+    expect(md).toContain("\n- Deep check · no applicable fade assertions\n");
+    expect(md).toContain("\n- Gate: ❌ fail — 2 errors, 0 warnings\n");
+    expect(shared.sharedReport({ ...full(), release: undefined })).toContain("\n- Release pending\n");
   });
 });

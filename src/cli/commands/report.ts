@@ -71,7 +71,8 @@ export const reportCmd: Command = {
       critique: readFileSafe(join(dir, "critique.md")),
       justification: it.release?.justification,
       directionReason: d?.reason,
-      verdicts: s.verdicts.map((v) => ({ label: `#${v.a} vs #${v.b} → #${v.winner}`, reason: v.reason })),
+      // A verdict without a reason has no words to keep; the shared history already lists it.
+      verdicts: s.verdicts.filter((v) => v.reason?.trim()).map((v) => ({ label: `#${v.a} vs #${v.b} → #${v.winner}`, reason: v.reason })),
     };
     const facts: SharedFacts = {
       title: sb?.title ?? slug,
@@ -107,7 +108,7 @@ export const reportCmd: Command = {
       },
       audio,
       critic,
-      release: released ? { at: it.release!.at, exceptions: it.release!.justification !== undefined } : undefined,
+      release: released ? { at: it.release!.at, exceptions: Boolean(it.release!.justification) } : undefined,
       coverage: checks.find((f) => f.rule === "frame-coverage")?.message,
       deep: it.gate?.deep ? (checks.some((f) => f.rule === "motion-assertions") ? "no applicable fade assertions" : "requested") : undefined,
       gate: it.gate && { ok: it.gate.ok, errors: it.gate.errors, warnings: it.gate.warnings },
