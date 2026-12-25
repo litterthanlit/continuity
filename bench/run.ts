@@ -4,23 +4,30 @@
  *   pnpm bench list                         # briefs
  *   pnpm bench run [brief…] [--model m]     # run /make-video headlessly per brief
  *   pnpm bench summary <runId>              # table of a run's results
- *   pnpm bench compare <runA> <runB>        # pairwise packs per brief
+ *   pnpm bench compare <runA> <runB>        # blind packs, one pair per brief and trial
+ *   pnpm bench compare <runA> --self        # same against same: trials 1+2, 3+4 of one run
+ *   pnpm bench judge <cmp> <pair> --pass 1|2 --pick A|B|tie|neither [--note "…"]
+ *   pnpm bench tally <cmp>                  # counts, odds of luck, decision
  *
  * Each brief becomes project `bench-<brief>-<runId>`; results go to
- * bench/results/<runId>.json. Runs are slow and spend model tokens — run them
+ * bench/results/<runId>.json (BENCH_RESULTS and BENCH_OUT move results and packs). Runs are slow and spend model tokens — run them
  * deliberately (e.g. after a harness change), not in CI.
  */
-import { randomInt } from "node:crypto";
 import { spawnSync } from "node:child_process";
-import { copyFileSync, mkdtempSync, cpSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
-import { join, resolve, sep } from "node:path";
+import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { join, resolve } from "node:path";
 import { PKG_ROOT as ROOT, PROJECTS_DIR, OUT_DIR } from "../src/paths.js";
 import { sourceHash } from "../src/build/hash.js";
+import { UsageError, flagBool, flagNum, flagStr, parseArgs, validateArgs } from "../src/cli/lib/args.js";
+import type { Command } from "../src/cli/lib/command.js";
+import { emitResult } from "../src/cli/lib/result.js";
 import { digest, editorialHash } from "../src/cli/lib/review.js";
 import { iterationDir, readState } from "../src/cli/lib/store.js";
+import { claudeArgs, compare, judge, loadRun, tallyComparison, type Dirs } from "./judge.js";
 
 const BRIEFS = join(ROOT, "bench/briefs");
-const RESULTS = join(ROOT, "bench/results");
+const RESULTS = resolve(process.env.BENCH_RESULTS || join(ROOT, "bench/results"));
+const DIRS: Dirs = { root: ROOT, out: resolve(process.env.BENCH_OUT || OUT_DIR), results: RESULTS };
 
 interface BriefResult {
   brief: string;
@@ -43,6 +50,10 @@ interface BriefResult {
   iterations: number;
   render?: string;
   error?: string;
+  trial?: number;
+  claudeVersion?: string;
+  /** Run without the person's own settings, plugins or memory. */
+  isolated?: boolean;
 }
 
 /** The Bash commands this repo allows its agents (.claude/settings.json). */
@@ -50,12 +61,7 @@ const PROJECT_ALLOW = (JSON.parse(readFileSync(join(ROOT, ".claude/settings.json
 
 const briefs = () => readdirSync(BRIEFS).filter((f) => f.endsWith(".md")).map((f) => f.replace(/\.md$/, "")).sort();
 
-function flag(args: string[], name: string): string | undefined {
-  const i = args.indexOf(`--${name}`);
-  return i >= 0 ? args[i + 1] : undefined;
-}
-
-function runBrief(brief: string, runId: string, model?: string): BriefResult {
+function runBrief(brief: string, runId: string, trial: number, claudeVersion: string, model?: string): BriefResult {
   const project = `bench-${brief}-${runId}`;
   // A brief's input files (bench/assets/<brief>/) are staged in the project, so every run gets the
   // same input without copying anything (runs may not run cp, nor write outside projects/).
@@ -70,10 +76,10 @@ function runBrief(brief: string, runId: string, model?: string): BriefResult {
   const allow = [...PROJECT_ALLOW, "Read", "Write", "Edit", "Glob", "Grep", "Task", "Agent"];
   // The run is measured, so it must not change what measures it: no edits outside projects/.
   const engine = ["src", "bin", "plugin", "templates", "tests", "bench", "scripts", ".claude"].flatMap((d) => [`Edit(${d}/**)`, `Write(${d}/**)`]);
-  const args = ["-p", prompt, "--output-format", "json", "--permission-mode", "acceptEdits", "--allowedTools", allow.join(" "), "--disallowedTools", engine.join(" ")];
-  if (model) args.push("--model", model);
+  const args = claudeArgs(prompt, allow, engine, model);
   const t0 = Date.now();
-  const r = spawnSync("claude", args, { cwd: ROOT, encoding: "utf8", timeout: 3 * 60 * 60_000, maxBuffer: 64 * 1024 * 1024 });
+  const env = { ...process.env, CLAUDE_CODE_DISABLE_AUTO_MEMORY: "1" };
+  const r = spawnSync("claude", args, { cwd: ROOT, env, encoding: "utf8", timeout: 3 * 60 * 60_000, maxBuffer: 64 * 1024 * 1024 });
   const wallSeconds = Math.round((Date.now() - t0) / 1000);
   let meta: { total_cost_usd?: number; num_turns?: number; is_error?: boolean; result?: string } = {};
   try {
@@ -95,6 +101,7 @@ function runBrief(brief: string, runId: string, model?: string): BriefResult {
     brief,
     project,
     ok, processOk, technicalPass, creativePass, hash: current?.hash, model,
+    trial, claudeVersion, isolated: true,
     revision: spawnSync("git", ["rev-parse", "HEAD"], { cwd: ROOT, encoding: "utf8" }).stdout?.trim(),
     artifactDigest: current?.render?.digest,
     playback: current?.review?.playback,
@@ -111,8 +118,8 @@ function runBrief(brief: string, runId: string, model?: string): BriefResult {
 }
 
 function summary(runId: string) {
-  const file = join(RESULTS, `${runId}.json`);
-  const results = JSON.parse(readFileSync(file, "utf8")) as BriefResult[];
+  const results = loadRun(DIRS, runId) as BriefResult[];
+  emitResult({ run: runId, file: join(RESULTS, `${runId}.json`), results });
   console.log(`run ${runId}`);
   const approved = results.filter(r => r.ok && r.creativePass && r.technicalPass).length;
   const total = results.reduce((sum, r) => sum + (r.costUsd ?? 0), 0);
@@ -135,69 +142,77 @@ function summary(runId: string) {
   }
 }
 
+const COMMANDS: Record<string, Pick<Command, "flags" | "positionals">> = {
+  list: { flags: {}, positionals: 0 },
+  run: { flags: { model: "string", repeat: "number" }, positionals: Infinity },
+  summary: { flags: {}, positionals: 1 },
+  compare: { flags: { self: "boolean" }, positionals: 2 },
+  judge: { flags: { pass: "number", pick: "string", note: "string" }, positionals: 2 },
+  tally: { flags: {}, positionals: 1 },
+};
+
 function main() {
-  const [cmd, ...rest] = process.argv.slice(2);
-  if (!cmd || cmd === "list") {
+  const [cmd = "list", ...rest] = process.argv.slice(2);
+  if (!Object.hasOwn(COMMANDS, cmd)) throw new UsageError(`unknown command ${cmd}`);
+  const args = parseArgs(rest, COMMANDS[cmd].flags);
+  validateArgs(args, COMMANDS[cmd]);
+  if (args.flags.help || args.flags.h) {
+    console.log(`commands: ${Object.keys(COMMANDS).join(", ")} (see bench/run.ts)`);
+    return;
+  }
+  if (cmd === "list") {
     for (const b of briefs()) console.log(`${b.padEnd(22)} ${readFileSync(join(BRIEFS, `${b}.md`), "utf8").split("\n")[0].replace(/^#\s*/, "")}`);
+    emitResult({ briefs: briefs() });
     return;
   }
   if (cmd === "run") {
-    const which = rest.filter((a, i) => !a.startsWith("--") && !(i > 0 && rest[i - 1].startsWith("--")));
-    const list = which.length ? which : briefs();
-    const repeats = Number(flag(rest, "repeat") ?? 1);
-    if (!Number.isInteger(repeats) || repeats < 1 || repeats > 100 || list.some(b => !briefs().includes(b))) throw new Error("Choose known briefs and --repeat 1..100");
+    const list = args._.length ? args._ : briefs();
+    const repeats = flagNum(args, "repeat") ?? 1;
+    if (!Number.isInteger(repeats) || repeats < 1 || repeats > 100 || list.some(b => !briefs().includes(b))) throw new UsageError("Choose known briefs and --repeat 1..100");
     const runId = new Date().toISOString().replace(/\D/g, "");
-    if (spawnSync("claude", ["--version"]).status !== 0) {
-      console.error("the `claude` CLI is required for bench runs (Claude Code headless mode).");
-      process.exit(1);
-    }
+    const version = spawnSync("claude", ["--version"], { encoding: "utf8" });
+    if (version.status !== 0) throw new Error("the `claude` CLI is required for bench runs (Claude Code headless mode).");
     mkdirSync(RESULTS, { recursive: true });
     const results: BriefResult[] = [];
     for (let trial = 1; trial <= repeats; trial++) for (const b of list) {
       console.log(`▶ ${b} …`);
-      results.push(runBrief(b, runId + "-" + trial, flag(rest, "model")));
+      results.push(runBrief(b, runId + "-" + trial, trial, version.stdout.trim(), flagStr(args, "model")));
       writeFileSync(join(RESULTS, `${runId}.json`), JSON.stringify(results, null, 2) + "\n");
     }
     summary(runId);
     return;
   }
-  if (cmd === "summary") return summary(rest[0]);
+  if (cmd === "summary") return summary(args._[0]);
   if (cmd === "compare") {
-    const [a, b] = rest;
-    const ra = JSON.parse(readFileSync(join(RESULTS, `${a}.json`), "utf8")) as BriefResult[];
-    const rb = JSON.parse(readFileSync(join(RESULTS, `${b}.json`), "utf8")) as BriefResult[];
-    const artifact = (r: BriefResult) => {
-      if (!r.render || !r.render.endsWith(".mp4")) return;
-      const path = resolve(ROOT, r.render);
-      if (!path.startsWith(OUT_DIR + sep) || !existsSync(path)) return;
-      if (r.artifactDigest && r.artifactDigest !== digest(path)) return;
-      return path;
-    };
-    for (const x of ra) {
-      const index = rb.findIndex(r => r.brief === x.brief);
-      if (index < 0) continue;
-      const [y] = rb.splice(index, 1);
-      const left = artifact(x);
-      const right = artifact(y);
-      if (!left || !right) {
-        console.log(x.brief + " · missing or changed MP4, comparison unavailable");
-        continue;
-      }
-      const pack = mkdtempSync(join(OUT_DIR, "judge-"));
-      const order = randomInt(2) ? [left, right] : [right, left];
-      for (const pass of [0, 1]) {
-        const dir = join(pack, "pass-" + (pass + 1));
-        mkdirSync(dir);
-        copyFileSync(order[pass], join(dir, "A.mp4"));
-        copyFileSync(order[1 - pass], join(dir, "B.mp4"));
-      }
-      writeFileSync(join(pack, "key.json"), JSON.stringify({ firstPass: order, brief: x.brief }));
-      console.log(x.brief + " · share each pass separately, keep key.json private · " + pack);
+    const [a, b] = args._;
+    const self = flagBool(args, "self");
+    if (!a || self === !!b) throw new UsageError("compare <runA> <runB>, or compare <run> --self");
+    const { comparison, packs, odd } = compare(DIRS, a, b);
+    console.log(`${comparison.id} · ${comparison.pairs.length} pairs`);
+    for (const p of comparison.pairs) {
+      console.log(`${p.id} · ${p.brief} · ${p.missing ? "no video: counted, not judged" : join(packs, p.id)}`);
     }
+    for (const o of odd) console.log(`odd one out, not paired: ${o}`);
+    console.log("Show a judge one pass of a pair and the brief. Never share out/judge-keys.");
+    emitResult({ comparison: comparison.id, packs, pairs: comparison.pairs.map(p => ({ id: p.id, brief: p.brief, missing: !!p.missing })), odd });
     return;
   }
-  console.error(`unknown command ${cmd}`);
-  process.exit(2);
+  if (cmd === "judge") {
+    const [id, pair] = args._;
+    const { notes } = judge(DIRS, id, pair, flagNum(args, "pass") ?? NaN, flagStr(args, "pick") ?? "", flagStr(args, "note"));
+    console.log("recorded");
+    if (notes) console.log(`note kept private, not in bench/results: ${notes}`);
+    emitResult({ recorded: true, notes });
+    return;
+  }
+  const { lines, data } = tallyComparison(DIRS, args._[0]);
+  for (const line of lines) console.log(line);
+  emitResult(data);
 }
 
-main();
+try {
+  main();
+} catch (e) {
+  console.error((e as Error).message);
+  process.exitCode = e instanceof UsageError ? 2 : 1;
+}
