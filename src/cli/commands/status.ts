@@ -20,11 +20,11 @@ export const status: Command = {
     const s = readState(slug);
     const { combined } = sourceHash(slug);
     const iterations = s.iterations.map((it) => {
-      const { records, damaged, latest } = readReviews(slug, it.n);
+      const { records, damaged, latest } = readReviews(slug, it.n, it.hash);
       const reviews = records.map((r) => {
         const file = r.critique && join(reviewsDir(slug, it.n), r.critique);
         const critique = file && existsSync(file) ? readFileSync(file, "utf8") : undefined;
-        return { ...r, standing: standing(slug, r, it, r === latest), file, critiqueGaps: critiqueGaps(critique) };
+        return { ...r, standing: standing(slug, r, it, r === latest, combined), file, critiqueGaps: critiqueGaps(critique) };
       });
       return { ...it, dir: iterationDir(slug, it.n), reviews, damagedReviews: damaged };
     });

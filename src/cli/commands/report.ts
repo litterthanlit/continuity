@@ -1,5 +1,6 @@
-import { copyFileSync, existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { verifyPrivateFile } from "../lib/private-files.js";
+import { copyFileSync, existsSync, lstatSync, mkdtempSync, readdirSync, readFileSync, realpathSync, renameSync, rmdirSync, rmSync, writeFileSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
 import { buildProject } from "../../build/build.js";
 import { digest, editorialHash, validReview } from "../lib/review.js";
 import { stateDir, rel, WORK_ROOT, projectDir } from "../../paths.js";
@@ -14,6 +15,46 @@ import { productProof } from "../lib/proof.js";
 import { privateReview, sharedReport, type PrivateWords, type SharedFacts } from "../lib/report.js";
 import { latestCritique, readReviews } from "../lib/reviews.js";
 import { AXES } from "./iterate.js";
+
+const MARKER = ".continuity-review-stage";
+
+// An old directory with a matching name alone could be somebody's backup. Reclaim only a
+// marked stage with its expected files, never a directory tree or a link.
+function removeStale(dir: string) {
+  for (const e of readdirSync(dir, { withFileTypes: true })) {
+    if (!e.isDirectory() || !/^\.review-[A-Za-z0-9]{6}$/.test(e.name)) continue;
+    const path = join(dir, e.name);
+    try {
+      const info = lstatSync(path);
+      if (!info.isDirectory() || Date.now() - info.mtimeMs <= 3_600_000) continue;
+      const files = readdirSync(path, { withFileTypes: true });
+      if (!files.some((f) => f.name === MARKER) || files.some((f) => !f.isFile() || (f.name !== MARKER && f.name !== "review.md"))) continue;
+      rmSync(join(path, "review.md"), { force: true });
+      rmSync(join(path, MARKER));
+      rmdirSync(path);
+    } catch {
+      /* A changed or inaccessible stage stays, and the report goes on. */
+    }
+  }
+}
+
+function writePrivateReview(file: string, text: string, secret: boolean) {
+  const dir = realpathSync(dirname(file));
+  const stage = mkdtempSync(join(dir, ".review-"));
+  const temp = join(stage, "review.md");
+  try {
+    if (secret) verifyPrivateFile(file, temp);
+    writeFileSync(join(stage, MARKER), "", { flag: "wx" });
+    // Replace the directory entry, never follow an existing link or reuse its permissions.
+    writeFileSync(temp, text, { mode: 0o600, flag: "wx" });
+    renameSync(temp, file);
+  } finally {
+    rmSync(temp, { force: true });
+    rmSync(join(stage, MARKER), { force: true });
+    rmdirSync(stage);
+  }
+  removeStale(dir);
+}
 
 export const reportCmd: Command = {
   name: "report",
@@ -57,13 +98,7 @@ export const reportCmd: Command = {
     const checks = readFindings(dir, "findings.json");
     const findings = [...checks, ...readFindings(dir, "render-findings.json")].filter((f) => f.severity !== "info");
     const c = countBySeverity(findings);
-    const stills = join(dir, "stills");
-    if (existsSync(stills)) {
-      const files = readdirSync(stills).filter((f) => f.endsWith(".png")).sort();
-      if (files.length) copyFileSync(join(stills, files[0]), join(stateDir(slug), "poster.png"));
-    }
     const sheets = existsSync(dir) ? readdirSync(dir).filter((f) => /^sheet(-1)?\.png$/.test(f)) : [];
-    if (sheets.length) copyFileSync(join(dir, sheets[0]), join(stateDir(slug), "sheet.png"));
 
     const { damaged, latest } = readReviews(slug, it.n);
     const words: PrivateWords = {
@@ -127,7 +162,14 @@ export const reportCmd: Command = {
     };
 
     const privateFile = join(stateDir(slug), "review.md");
-    writeFileSync(privateFile, privateReview(words));
+    writePrivateReview(privateFile, privateReview(words), facts.privateNotes);
+    // Images go after the private write, so a refusal leaves the old report and its images together.
+    const stills = join(dir, "stills");
+    if (existsSync(stills)) {
+      const files = readdirSync(stills).filter((f) => f.endsWith(".png")).sort();
+      if (files.length) copyFileSync(join(stills, files[0]), join(stateDir(slug), "poster.png"));
+    }
+    if (sheets.length) copyFileSync(join(dir, sheets[0]), join(stateDir(slug), "sheet.png"));
     const out = join(stateDir(slug), "report.md");
     const markdown = sharedReport(facts);
     writeFileSync(out, markdown);
