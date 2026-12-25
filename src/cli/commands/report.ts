@@ -7,11 +7,12 @@ import { directionSchema } from "../../themes/direction.js";
 import { countBySeverity } from "../../spec/findings.js";
 import { requireSlug } from "../lib/args.js";
 import type { Command } from "../lib/command.js";
+import { readDecisions, winnerOf } from "../lib/decisions.js";
 import { log, ok } from "../lib/log.js";
 import { iterationDir, readFindings, readState } from "../lib/store.js";
 import { emitResult } from "../lib/result.js";
 import { productProof } from "../lib/proof.js";
-import { privateReview, sharedReport, type PrivateWords, type SharedFacts } from "../lib/report.js";
+import { pickLabel, privateReview, sharedReport, type PrivateWords, type SharedFacts } from "../lib/report.js";
 import { latestCritique, readReviews } from "../lib/reviews.js";
 import { AXES } from "./iterate.js";
 
@@ -66,6 +67,14 @@ export const reportCmd: Command = {
     if (sheets.length) copyFileSync(join(dir, sheets[0]), join(stateDir(slug), "sheet.png"));
 
     const { damaged, latest } = readReviews(slug, it.n);
+    // Who chose is left off a verdict from before the log: nobody recorded it.
+    const picks = readDecisions(slug).decisions.map((d) => ({
+      a: d.options[0].iteration,
+      b: d.options[1].iteration,
+      winner: winnerOf(d) ?? (d.outcome as "tie" | "neither" | "later"),
+      by: d.by === "unknown" ? undefined : d.by,
+      words: d.words,
+    }));
     const words: PrivateWords = {
       slug,
       iteration: it.n,
@@ -76,7 +85,7 @@ export const reportCmd: Command = {
       justification: it.release?.justification,
       directionReason: d?.reason,
       // A verdict without a reason has no words to keep; the shared history already lists it.
-      verdicts: s.verdicts.filter((v) => v.reason?.trim()).map((v) => ({ label: `#${v.a} vs #${v.b} → #${v.winner}`, reason: v.reason })),
+      verdicts: picks.filter((v) => v.words?.trim()).map((v) => ({ label: pickLabel(v), reason: v.words! })),
     };
     const facts: SharedFacts = {
       title: sb?.title ?? slug,
@@ -122,7 +131,7 @@ export const reportCmd: Command = {
       errors: c.errors,
       warnings: c.warnings,
       sheet: sheets.length > 0,
-      history: s.verdicts.map((v) => ({ a: v.a, b: v.b, winner: v.winner })),
+      history: picks.map((v) => ({ a: v.a, b: v.b, winner: v.winner, by: v.by })),
       privateNotes: Boolean(words.note || words.critique || words.justification || words.directionReason || words.verdicts.length),
     };
 
