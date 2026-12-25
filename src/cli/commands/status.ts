@@ -7,7 +7,7 @@ import type { Command } from "../lib/command.js";
 import { color, log } from "../lib/log.js";
 import { iterationDir, iterationForHash, readState } from "../lib/store.js";
 import { emitResult } from "../lib/result.js";
-import { listReviews, reviewsDir, standing } from "../lib/reviews.js";
+import { readReviews, reviewsDir, standing } from "../lib/reviews.js";
 
 export const status: Command = {
   name: "status",
@@ -19,15 +19,11 @@ export const status: Command = {
     const slug = requireSlug(a);
     const s = readState(slug);
     const { combined } = sourceHash(slug);
-    const iterations = s.iterations.map((it) => ({
-      ...it,
-      dir: iterationDir(slug, it.n),
-      reviews: listReviews(slug, it.n).map((r, i, all) => ({
-        ...r,
-        standing: standing(slug, r, it, i === all.length - 1),
-        file: r.critique && join(reviewsDir(slug, it.n), r.critique),
-      })),
-    }));
+    const iterations = s.iterations.map((it) => {
+      const { records, damaged, latest } = readReviews(slug, it.n);
+      const reviews = records.map((r) => ({ ...r, standing: standing(slug, r, it, r === latest), file: r.critique && join(reviewsDir(slug, it.n), r.critique) }));
+      return { ...it, dir: iterationDir(slug, it.n), reviews, damagedReviews: damaged };
+    });
     emitResult({
       slug,
       best: s.best ?? null,
@@ -59,6 +55,7 @@ export const status: Command = {
         const video = r.cut && (r.cut.draft ? "draft" : "final");
         log(color.dim(`    ${["review " + r.id, "mean " + r.scores.mean, video, r.standing].filter(Boolean).join(" · ")}`));
       }
+      for (const id of it.damagedReviews) log(color.yellow(`    review ${id} is unreadable and was left out`));
     }
     for (const v of s.verdicts.slice(-5)) log(color.dim(`verdict: #${v.a} vs #${v.b} → #${v.winner} — ${v.reason}`));
     if (!s.iterations.some((i) => i.hash === combined)) log(color.yellow("sources changed since the last iteration — run `npx ct check " + slug + "`"));

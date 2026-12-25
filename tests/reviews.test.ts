@@ -8,7 +8,7 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, 
 import { tmpdir } from "node:os";
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 const pkg = join(dirname(fileURLToPath(import.meta.url)), "..");
 let root: string;
@@ -40,7 +40,7 @@ interface Result {
   iteration: number;
   review: string;
   critique: string | null;
-  iterations: { reviews: { standing: string; file: string | null }[] }[];
+  iterations: { reviews: { id: string; standing: string; file: string | null }[]; damagedReviews: string[] }[];
 }
 
 let runs = 0;
@@ -211,5 +211,74 @@ describe("ct score", () => {
     expect(listReviews("parallel", 1).map((x) => x.id)).toEqual(ids);
     expect(all.map((r) => r.result.review).sort()).toEqual(ids);
     expect(() => JSON.parse(stateText("parallel"))).not.toThrow();
+  }, 90_000);
+
+  it("a write that fails part way leaves no half record, and no record is ever replaced", async () => {
+    project("crash");
+    const fs = await import("node:fs");
+    const dir = join(store.iterationDir("crash", 1), "reviews");
+    let failOn = "";
+    let listed: typeof fs.readdirSync | (() => string[]) = fs.readdirSync;
+    vi.resetModules();
+    vi.doMock("node:fs", () => ({
+      ...fs,
+      readdirSync: (...args: Parameters<typeof fs.readdirSync>) => (listed as typeof fs.readdirSync)(...args),
+      writeFileSync: (path: string, data: string, options?: object) => {
+        if (!failOn || !data.includes(failOn)) return fs.writeFileSync(path, data, options);
+        fs.writeFileSync(path, data.slice(0, 5), options);
+        throw new Error("disk full");
+      },
+    }));
+    try {
+      const { addReview } = await reviews();
+      const record = { at: "", iteration: 1, hash: "h", scores: { mean: 4 } };
+      for (const [marker, left] of [["the critique", []], ['"hash"', ["001.md"]]] as const) {
+        failOn = marker;
+        expect(() => addReview("crash", 1, record, "the critique")).toThrow("disk full");
+        expect(readdirSync(dir).sort(), marker).toEqual(left);
+        rmSync(dir, { recursive: true, force: true });
+      }
+      failOn = "";
+      addReview("crash", 1, record);
+      const saved = readFileSync(join(dir, "001.json"), "utf8");
+      listed = () => [];
+      expect(() => addReview("crash", 1, { ...record, hash: "other" })).toThrow("EEXIST");
+      expect(readFileSync(join(dir, "001.json"), "utf8")).toBe(saved);
+      expect(fs.readdirSync(dir)).toEqual(["001.json"]);
+    } finally {
+      vi.doUnmock("node:fs");
+      vi.resetModules();
+    }
+  });
+
+  it("a temp file left by a killed process is neither counted nor listed", async () => {
+    project("leftover");
+    const dir = join(store.iterationDir("leftover", 1), "reviews");
+    mkdirSync(dir);
+    writeFileSync(join(dir, ".tmp-abc-007.json"), "{");
+    const r = await score("leftover", 4);
+    expect(r.result?.review, r.out).toBe("001");
+    expect((await ct(["status", "leftover"])).result.iterations[0].damagedReviews).toEqual([]);
+  }, 60_000);
+
+  it("a damaged record is left out and named, and its id is not used again", async () => {
+    project("damaged");
+    await score("damaged", 4, "--critique", "first");
+    await score("damaged", 4, "--critique", "second");
+    const second = join(store.iterationDir("damaged", 1), "reviews", "002.json");
+    const cut = readFileSync(second, "utf8").slice(0, 20);
+    writeFileSync(second, cut);
+    const { listReviews, latestCritique } = await reviews();
+    expect(listReviews("damaged", 1).map((x) => x.id)).toEqual(["001"]);
+    expect(latestCritique("damaged", 1)).toBeUndefined();
+    const status = await ct(["status", "damaged"]);
+    expect(status.code, status.out).toBe(0);
+    expect(status.out).toContain("review 002 is unreadable and was left out");
+    expect(status.result.iterations[0].damagedReviews).toEqual(["002"]);
+    expect(status.result.iterations[0].reviews.map((x) => [x.id, x.standing])).toEqual([["001", "superseded"]]);
+    const next = await score("damaged", 4, "--critique", "third");
+    expect(next.result?.review, next.out).toBe("003");
+    expect(readFileSync(second, "utf8")).toBe(cut);
+    expect(latestCritique("damaged", 1)).toBe("third\n");
   }, 90_000);
 });
