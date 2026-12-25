@@ -1,9 +1,10 @@
 import { randomUUID } from "node:crypto";
-import { existsSync, linkSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { existsSync, linkSync, lstatSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { join, resolve } from "node:path";
 import { sourceHash } from "../../build/hash.js";
-import { editorialHash, type Playback } from "./review.js";
-import { iterationDir, type IterationRecord } from "./store.js";
+import { WORK_ROOT } from "../../paths.js";
+import { digest, editorialHash, validReview, type Playback } from "./review.js";
+import { iterationDir, readState, type IterationRecord } from "./store.js";
 
 /** One critique of one iteration. Written once: nothing ever rewrites it. */
 export interface ReviewRecord {
@@ -23,9 +24,13 @@ export interface ReviewRecord {
 }
 
 /** What readers of a record rely on. Anything else counts as damaged. */
-function isRecord(r: unknown): r is ReviewRecord {
+function isRecord(r: unknown, id: string, n: number, hash: string | undefined): r is ReviewRecord {
   const x = r as Partial<ReviewRecord> | null;
-  return typeof x?.id === "string" && typeof x.scores?.mean === "number" && (x.critique === null || typeof x.critique === "string");
+  if (!hash || x?.id !== id || x.iteration !== n || x.hash !== hash || typeof x.at !== "string") return false;
+  if (Number(id) < 1 || String(Number(id)).padStart(3, "0") !== id) return false;
+  if (x.critique !== null && x.critique !== `${id}.md`) return false;
+  if (x.cut !== undefined && (typeof x.cut?.digest !== "string" || typeof x.cut.editorial !== "string" || typeof x.cut.draft !== "boolean")) return false;
+  return typeof x.scores?.mean === "number";
 }
 
 export type Standing = "current" | "earlier cut" | "brief changed" | "no video reviewed" | "superseded";
@@ -75,7 +80,7 @@ export function addReview(slug: string, n: number, r: Omit<ReviewRecord, "id" | 
  * The records that can be read, oldest first, and the ids of those that cannot. `latest` is the
  * newest review, undefined when it is one of the damaged ones: an older one does not stand in.
  */
-export function readReviews(slug: string, n: number): { records: ReviewRecord[]; damaged: string[]; latest?: ReviewRecord } {
+export function readReviews(slug: string, n: number, hash = readState(slug).iterations.find((it) => it.n === n)?.hash): { records: ReviewRecord[]; damaged: string[]; latest?: ReviewRecord } {
   const dir = reviewsDir(slug, n);
   const records: ReviewRecord[] = [];
   const damaged: string[] = [];
@@ -83,13 +88,15 @@ export function readReviews(slug: string, n: number): { records: ReviewRecord[];
   for (const f of files(dir).filter((f) => /^\d+\.json$/.test(f)).sort((a, b) => parseInt(a, 10) - parseInt(b, 10))) {
     let r: unknown;
     try {
-      r = JSON.parse(readFileSync(join(dir, f), "utf8"));
+      const path = join(dir, f);
+      if (lstatSync(path).isFile()) r = JSON.parse(readFileSync(path, "utf8"));
     } catch {
       /* unreadable, or not JSON */
     }
-    latest = isRecord(r) ? r : undefined;
+    const id = f.slice(0, -".json".length);
+    latest = isRecord(r, id, n, hash) ? r : undefined;
     if (latest) records.push(latest);
-    else damaged.push(f.slice(0, -".json".length));
+    else damaged.push(id);
   }
   return { records, damaged, latest };
 }
@@ -101,14 +108,26 @@ export function latestCritique(slug: string, n: number): string | undefined {
   const { records, damaged, latest } = readReviews(slug, n);
   const legacy = !records.length && !damaged.length;
   const file = legacy ? join(iterationDir(slug, n), "critique.md") : latest?.critique && join(reviewsDir(slug, n), latest.critique);
-  return file && existsSync(file) ? readFileSync(file, "utf8") : undefined;
+  return file && lstatSync(file, { throwIfNoEntry: false })?.isFile() ? readFileSync(file, "utf8") : undefined;
 }
 
 /** Whether a review still speaks for what is there now. `newest`: no later review of this iteration. */
-export function standing(slug: string, r: ReviewRecord, it: IterationRecord, newest: boolean): Standing {
+export function standing(slug: string, r: ReviewRecord, it: IterationRecord, newest: boolean, currentHash?: string): Standing {
   if (!newest) return "superseded";
   if (!r.cut) return "no video reviewed";
   if (r.cut.editorial !== editorialHash(slug)) return "brief changed";
-  if (r.cut.digest !== it.render?.digest || it.hash !== sourceHash(slug).combined) return "earlier cut";
-  return "current";
+  if (r.iteration !== it.n || r.hash !== it.hash || r.cut.digest !== it.render?.digest || r.cut.draft !== it.render.draft) return "earlier cut";
+  if (it.hash !== (currentHash ?? sourceHash(slug).combined)) return "earlier cut";
+  // A state digest alone cannot detect a replaced review copy or delivery file.
+  try {
+    const dir = iterationDir(slug, it.n);
+    const evidence = validReview(slug, dir, it.hash);
+    if (!evidence || evidence.digest !== r.cut.digest || (evidence.video === "render-draft.mp4") !== r.cut.draft) return "earlier cut";
+    const output = resolve(WORK_ROOT, it.render.file);
+    if (output !== join(dir, evidence.video) && digest(output) !== r.cut.digest) return "earlier cut";
+    return "current";
+  } catch {
+    // Missing or unreadable evidence must not hide the rest of the history.
+    return "earlier cut";
+  }
 }

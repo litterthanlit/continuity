@@ -206,6 +206,58 @@ describe("ct score", () => {
     expect(reviewNames("brief")).toEqual(["001.json"]);
   }, 60_000);
 
+  it("a numbered record must match its own file, iteration and source hash", async () => {
+    const slug = "identity";
+    project(slug);
+    const { addReview, readReviews, latestCritique } = await reviews();
+    const [it] = store.readState(slug).iterations;
+    const record = { at: it.createdAt, iteration: it.n, hash: it.hash, scores: { mean: 4 } };
+    addReview(slug, 1, record, "older");
+    const newest = addReview(slug, 1, record, "newest");
+    const dir = join(store.iterationDir(slug, 1), "reviews");
+    writeFileSync(join(dir, "..", "critique.md"), "legacy");
+    expect(latestCritique(slug, 1)).toBe("newest");
+    for (const change of [{ id: "001" }, { iteration: 2 }, { hash: "other" }, { critique: "001.md" }, { critique: "../critique.md" }]) {
+      writeFileSync(join(dir, "002.json"), JSON.stringify({ ...newest, ...change }));
+      expect(readReviews(slug, 1)).toMatchObject({ damaged: ["002"], latest: undefined });
+      expect(latestCritique(slug, 1)).toBeUndefined();
+    }
+    writeFileSync(join(dir, "002.json"), JSON.stringify(newest));
+    rmSync(join(dir, "002.md"));
+    symlinkSync("001.md", join(dir, "002.md"));
+    expect(latestCritique(slug, 1)).toBeUndefined();
+  });
+
+  it("standing verifies both the reviewed media and a separate delivery copy", async () => {
+    const slug = "bytes";
+    project(slug);
+    const digest = rendered(slug, false);
+    const { addReview, standing } = await reviews();
+    const [it] = store.readState(slug).iterations;
+    const video = join(store.iterationDir(slug, 1), "render.mp4");
+    const bytes = readFileSync(video);
+    const cut = { digest, editorial: review.editorialHash(slug), draft: false };
+    const r = addReview(slug, 1, { at: it.createdAt, iteration: it.n, hash: it.hash, scores: { mean: 4 }, cut });
+    const check = () => standing(slug, r, it, true);
+    expect(check()).toBe("current");
+    writeFileSync(video, "other video");
+    expect(check()).toBe("earlier cut");
+    rmSync(video);
+    expect(check()).toBe("earlier cut");
+    writeFileSync(video, bytes);
+    const delivery = join(root, "delivered.mp4");
+    it.render!.file = relative(root, delivery);
+    writeFileSync(delivery, bytes);
+    expect(check()).toBe("current");
+    writeFileSync(delivery, "edited");
+    expect(check()).toBe("earlier cut");
+    rmSync(delivery);
+    expect(check()).toBe("earlier cut");
+    it.render!.file = relative(root, video);
+    writeFileSync(join(store.iterationDir(slug, 1), "review.json"), "{");
+    expect(check()).toBe("earlier cut");
+  });
+
   it("an old iteration's critique.md is still read", async () => {
     project("legacy");
     writeFileSync(join(store.iterationDir("legacy", 1), "critique.md"), "from before\n");

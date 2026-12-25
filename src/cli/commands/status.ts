@@ -20,8 +20,8 @@ export const status: Command = {
     const s = readState(slug);
     const { combined } = sourceHash(slug);
     const iterations = s.iterations.map((it) => {
-      const { records, damaged, latest } = readReviews(slug, it.n);
-      const reviews = records.map((r) => ({ ...r, standing: standing(slug, r, it, r === latest), file: r.critique && join(reviewsDir(slug, it.n), r.critique) }));
+      const { records, damaged, latest } = readReviews(slug, it.n, it.hash);
+      const reviews = records.map((r) => ({ ...r, standing: standing(slug, r, it, r === latest, combined), file: r.critique && join(reviewsDir(slug, it.n), r.critique) }));
       return { ...it, dir: iterationDir(slug, it.n), reviews, damagedReviews: damaged };
     });
     emitResult({
