@@ -29,7 +29,17 @@ Procedure:
    checklist for energetic scenes (the critique skill); list ≤ 5 fixes in priority order, each with
    element id, time, observed problem, and a concrete code/token change; list
    what must be kept.
-7. Record scores: `npx ct score <slug> --intent N --composition N --typography N --temporal N --craft N --playback <sampled|muted|full> --note "<one-line summary>"`.
+7. Record the scores and the whole critique. You write no files, so pipe it in; the quoted
+   heredoc keeps backticks, quotes and `$` as typed:
+
+```
+npx ct score <slug> --intent N --composition N --typography N --temporal N --craft N --playback <sampled|muted|full> --note "<one line>" --file - <<'CRITIQUE'
+<the whole critique, in the critique skill's format>
+CRITIQUE
+```
+
+   If the result lists `critiqueGaps` (it warns `critique is incomplete`), complete the critique and
+   score again.
 8. For comparisons: `npx ct compare <slug> <a> <b>`, read the pack images in both
    orders, then `npx ct verdict <slug> <a> <b> --winner <n> --reason "…"`.
 

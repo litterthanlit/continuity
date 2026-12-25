@@ -362,3 +362,11 @@ Keep (don't touch): the carry into the end card
     expect(privateReview(words)).not.toContain(missing);
   });
 });
+
+describe("the critic's instructions", () => {
+  it("the critic is told to save the whole critique", () => {
+    const critic = readFileSync(join(pkg, "plugin", "agents", "critic.md"), "utf8");
+    expect(critic).toContain("--file -");
+    expect(critic).toMatch(/--file - <<'CRITIQUE'\n[\s\S]*?\nCRITIQUE\n/);
+  });
+});

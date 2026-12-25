@@ -35,7 +35,9 @@ a plugin they are namespaced (`continuity:director`, `continuity:scene-builder`,
 4. **Gate.** `npx ct check <slug>` on the whole video. Fix cross-scene issues
    (transitions, continuity, overlaps) yourself or re-dispatch a builder.
 5. **Critique.** Require encoded draft review before scoring. Spawn the `critic` subagent. It scores 5 axes plus litt's signature
-   checklist and returns ≤ 5 fixes.
+   checklist and returns ≤ 5 fixes. After it returns, here and at every re-critique,
+   `npx ct status <slug>` must show the review with its critique; if it is missing
+   (no review, or `critique missing`), ask the critic to save it before fixing anything.
 6. **Iterate (max 3 rounds).** Apply the fixes (dispatch builders for scene-local
    fixes), gate, re-critique. If a round scores lower, `npx ct compare` the two
    iterations, record a `verdict`, and `npx ct restore <slug> best` if needed.
