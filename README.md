@@ -355,7 +355,7 @@ resources, and `make-video` / `review` are prompts.
 | Eyes (images) | `direction` · `product_proof` · `video_review` · `av_critic` · `stills` · `contact_sheet` · `motion_strip` · `motion_analysis` |
 | Campaigns | `campaign` |
 | Ship | `mix` · `render` · `release` · `report` |
-| Bookkeeping | `status` · `score` · `compare` · `verdict` · `restore` |
+| Bookkeeping | `status` · `score` · `compare` · `verdict` · `feedback` · `restore` |
 | Reference | `catalog` |
 
 Every operation runs in a fresh `ct` child process, so scene edits are always
@@ -367,7 +367,7 @@ Claude Code users don't need this: the plugin drives `npx ct` directly.
 ## CLI
 
 `npx ct <command>` — `init · new · build · lint · check · timeline · stills · sheet ·
-strip · campaign · direction · proof · mix · review · critic · release · render · motion · status · score · compare · verdict · restore · report ·
+strip · campaign · direction · proof · mix · review · critic · release · render · motion · status · score · compare · verdict · feedback · restore · report ·
 docs · licenses · gate-status · doctor · mcp`. `npx ct <command> --help` for options.
 
 ## Design system: litt

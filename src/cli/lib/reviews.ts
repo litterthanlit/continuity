@@ -110,15 +110,28 @@ export function readReviews(slug: string, n: number, hash = readState(slug).iter
   return { records, damaged, latest };
 }
 
-const TIMECODE = /\b\d{1,2}:\d{2}(\.\d+)?\b|@\s*\d+(\.\d+)?s\b/;
+const SECONDS = String.raw`\d+(\.\d+)?(\s*[-–—]\s*\d+(\.\d+)?)?`;
+/** 00:01.20, @1.2, @2–3s, at 1.2s or (1.20s): a bare "1.2s" is as likely a duration. */
+const TIMECODE = new RegExp(
+  [
+    String.raw`\b\d{1,2}:\d{2}(\.\d+)?\b`,
+    String.raw`@\s*${SECONDS}s?(?![a-z0-9]|\.\d)`,
+    String.raw`\bat\s+${SECONDS}s\b`,
+    String.raw`\(\s*${SECONDS}s\)`,
+  ].join("|"),
+  "i",
+);
+
+/** A line, or a table row's first cell, that opens with `word` behind any markdown or marks. */
+const opens = (word: string) => new RegExp(String.raw`^(?:[^\S\r\n\u2028\u2029]|[>#*_|•·+-]|\d+[.)]|\[[ x]\]|\p{Extended_Pictographic}|\uFE0F)*${word}(?![a-z])`, "imu");
 
 /** What a critique lacks to be worth keeping. A warning, never a refusal. */
 export function critiqueGaps(markdown: string | undefined): string[] {
   if (!markdown?.trim()) return ["no critique"];
   const gaps: string[] = [];
   if (!TIMECODE.test(markdown)) gaps.push("no timecodes");
-  if (!/^[ \t#*-]*strongest/im.test(markdown)) gaps.push("no strongest moment");
-  if (!/^[ \t#*-]*keep/im.test(markdown)) gaps.push("nothing to keep");
+  if (!opens("strongest").test(markdown)) gaps.push("no strongest moment");
+  if (!opens("keep").test(markdown)) gaps.push("nothing to keep");
   return gaps;
 }
 

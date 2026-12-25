@@ -52,10 +52,18 @@ describe("MCP server (stdio)", () => {
   it("lists the studio's tools with input schemas", async () => {
     const { tools } = await client.listTools();
     const names = tools.map((t) => t.name);
-    for (const n of ["doctor", "init_repo", "new_project", "write_project_file", "lint", "check", "stills", "contact_sheet", "render", "direction", "mix", "video_review", "av_critic", "campaign", "product_proof", "release", "score", "compare", "verdict", "restore", "similar", "catalog"]) {
+    for (const n of ["doctor", "init_repo", "new_project", "write_project_file", "lint", "check", "stills", "contact_sheet", "render", "direction", "mix", "video_review", "av_critic", "campaign", "product_proof", "release", "score", "compare", "verdict", "feedback", "restore", "similar", "catalog"]) {
       expect(names).toContain(n);
     }
     expect(tools.find((t) => t.name === "check")?.inputSchema.properties).toHaveProperty("deep");
+  });
+
+  it("similar refuses an empty list before running any projects", async () => {
+    const tool = (await client.listTools()).tools.find((t) => t.name === "similar");
+    expect(tool?.annotations?.readOnlyHint).toBe(false);
+    const r = await call("similar", { slug: "demo", against: [] });
+    expect(r.isError).toBe(true);
+    expect(r.content[0].text).toContain("against");
   });
 
   it("sets up a repo and scaffolds a project that lints clean", async () => {
@@ -112,6 +120,13 @@ describe("MCP server (stdio)", () => {
     expect((await call("verdict", { ...two, winner: 2, by: "owner", no_reason: true })).structuredContent).toMatchObject({ outcome: "b", winner: 2, by: "owner", verdicts: 2 });
     expect((await call("verdict", { ...two, winner: "later" })).isError).toBe(true);
     expect((await call("status", { slug: "pair" })).structuredContent?.verdicts).toMatchObject([{ reason: "the passes disagree" }, { reason: null }]);
+  }, 120_000);
+
+  it("keeps the user's words as they were typed", async () => {
+    const words = '--keep "the opening", `$HOME` 👍\n\n  and slow the rest  ';
+    expect((await call("feedback", { slug: "demo", words, scene: "hook", at: 1.5 })).structuredContent).toMatchObject({ id: "d1", words, scene: "hook", time: 1.5, iteration: null, total: 1 });
+    expect((await call("feedback", { slug: "demo" })).structuredContent?.feedback).toMatchObject([{ id: "d1", words }]);
+    expect((await call("feedback", { slug: "demo", words: "" })).isError).toBe(true);
   }, 120_000);
 
   it("serves the guides as resources and the workflows as prompts", async () => {

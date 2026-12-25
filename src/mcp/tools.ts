@@ -447,6 +447,22 @@ export function registerTools(server: McpServer, ws: Workspace) {
   );
 
   server.registerTool(
+    "feedback",
+    {
+      title: "Keep the user's feedback",
+      description:
+        "Save what the user said about the film, word for word, before changing anything: copy their words, never paraphrase, merge or correct them, and nothing else from the chat. Your own notes are not feedback. Only the agent talking with the user saves feedback; a subagent never does, even for notes passed on from the user. scene and at (seconds in the film) only when they named them. Without words it lists what is saved.",
+      inputSchema: z.object({ slug, words: z.string().min(1).max(20_000).optional(), scene: sceneId.optional(), at: z.number().min(0).optional() }),
+    },
+    async ({ slug, words, scene, at }, ctx) =>
+      // Joined with "=": words that begin with "--" are still words.
+      ct(ws, ctx, ["feedback", slug, ...(words === undefined ? [] : [`--words=${words}`]), ...flag("scene", scene), ...flag("at", at)], {
+        key: slug,
+        headline: (r) => (r.id ? `feedback saved (${String(r.id)}) · ${r.iteration ? `about iteration #${String(r.iteration)}` : "no current iteration"}` : "saved feedback"),
+      }),
+  );
+
+  server.registerTool(
     "restore",
     {
       title: "Restore iteration",
@@ -461,12 +477,12 @@ export function registerTools(server: McpServer, ws: Workspace) {
     "similar",
     {
       title: "Compare structure with the other films",
-      description: "How alike a film's structure is to the other films: opening, pacing, joins, moves and framing (copy, colour and sound take no part). Advice only, not a quality score: high likeness is not a fault. against= names the films to compare with; default every other film.",
-      inputSchema: z.object({ slug, against: z.array(slug).max(40).optional(), top: z.number().int().min(1).optional().describe("how many matches to return (default 3)") }),
-      annotations: { readOnlyHint: true },
+      description: "How alike a film's structure is to the other films: opening, pacing, joins, moves and framing (copy, colour and sound take no part). Advice only, not a quality score: high likeness is not a fault. Builds the named projects and runs their theme and scene modules. Pass a nonempty against list to limit the comparison. Omitting against builds every other eligible film.",
+      inputSchema: z.object({ slug, against: z.array(slug).min(1).max(40).optional(), top: z.number().int().min(1).optional().describe("how many matches to return (default 3)") }),
+      annotations: { readOnlyHint: false },
     },
     async ({ slug, against, top }, ctx) =>
-      ct(ws, ctx, ["similar", slug, ...flag("against", against?.length ? against.join(",") : undefined), ...flag("top", top)], { key: slug, headline: (r) => (Array.isArray(r.matches) ? `similar — compared with ${strs(r, "compared").length} film(s)` : `similar ${counts(r)}`) }),
+      ct(ws, ctx, ["similar", slug, ...flag("against", against?.join(",")), ...flag("top", top)], { key: slug, headline: (r) => (Array.isArray(r.matches) ? `similar — compared with ${strs(r, "compared").length} film(s)` : `similar ${counts(r)}`) }),
   );
 
   // ── reference ────────────────────────────────────────────────────────

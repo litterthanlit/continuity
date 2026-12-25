@@ -8,9 +8,10 @@ import { directionSchema } from "../../themes/direction.js";
 import { countBySeverity } from "../../spec/findings.js";
 import { requireSlug } from "../lib/args.js";
 import type { Command } from "../lib/command.js";
-import { readDecisions, winnerOf } from "../lib/decisions.js";
-import { log, ok } from "../lib/log.js";
+import { feedbackOf, picksOf, readDecisions, winnerOf } from "../lib/decisions.js";
+import { log, ok, warn } from "../lib/log.js";
 import { iterationDir, readFindings, readState } from "../lib/store.js";
+import { fmtTime } from "../lib/times.js";
 import { emitResult } from "../lib/result.js";
 import { productProof } from "../lib/proof.js";
 import { pickLabel, privateReview, sharedReport, type PrivateWords, type SharedFacts } from "../lib/report.js";
@@ -103,7 +104,10 @@ export const reportCmd: Command = {
 
     const { damaged, latest } = readReviews(slug, it.n);
     // Who chose is left off a verdict from before the log: nobody recorded it.
-    const picks = readDecisions(slug).decisions.map((d) => ({
+    const { decisions, damaged: damagedDecisions } = readDecisions(slug);
+    // Said here, not in report.md.
+    for (const line of damagedDecisions) warn(`decisions.jsonl: line ${line} is unreadable and was left out`);
+    const picks = picksOf(decisions).map((d) => ({
       a: d.options[0].iteration,
       b: d.options[1].iteration,
       winner: winnerOf(d) ?? (d.outcome as "tie" | "neither" | "later"),
@@ -123,6 +127,11 @@ export const reportCmd: Command = {
       directionReason: d?.reason,
       // A verdict without a reason has no words to keep; the shared history already lists it.
       verdicts: picks.filter((v) => v.words?.trim()).map((v) => ({ label: pickLabel(v), reason: v.words! })),
+      // All of it, not only this iteration's: what was said about an earlier cut still holds.
+      feedback: feedbackOf(decisions).map((f) => ({
+        label: [f.id, f.at, f.cut && `iteration #${f.cut.iteration}`, f.scene, f.time !== undefined && fmtTime(f.time)].filter(Boolean).join(" · "),
+        words: f.words,
+      })),
     };
     const facts: SharedFacts = {
       title: sb?.title ?? slug,
@@ -173,7 +182,9 @@ export const reportCmd: Command = {
     };
 
     const privateFile = join(stateDir(slug), "review.md");
-    writePrivateReview(privateFile, privateReview(words), facts.privateNotes);
+    // Even the presence of feedback is private, so it must never change the shared report's flag.
+    const containsPrivateWords = facts.privateNotes || Boolean(words.feedback?.length);
+    writePrivateReview(privateFile, privateReview(words), containsPrivateWords);
     // Images go after the private write, so a refusal leaves the old report and its images together.
     const stills = join(dir, "stills");
     if (existsSync(stills)) {

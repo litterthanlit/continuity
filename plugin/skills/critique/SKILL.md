@@ -118,5 +118,14 @@ your verdicts disagree, call it a tie and keep the incumbent. Record with
 `npx ct verdict <slug> <a> <b> --winner <n|tie|neither|later> --reason "…"` (or `--no-reason`):
 a disagreement between the two packs is `--winner tie`, `neither` rejects both, `later` defers.
 The record says an agent chose. Pass `--by owner` only when the user stated the choice, with their
-words as the reason. A new iteration replaces the best only if it wins overall, meets the creative
+words as the reason, in this form so the shell leaves them as typed (keep `OWNER_WORDS` alone on
+its line, or pick another closing word if their words have that line):
+
+```
+npx ct verdict <slug> <a> <b> --winner <n|tie|neither|later> --by owner --reason-file - <<'OWNER_WORDS'
+<their words>
+OWNER_WORDS
+```
+
+A new iteration replaces the best only if it wins overall, meets the creative
 bar AND has no more gate errors than the best.

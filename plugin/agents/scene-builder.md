@@ -16,6 +16,9 @@ Use the same copy, compare the action and payoff, and leave the final choice to 
 
 Input: project slug, scene id, and any director/critic notes.
 
+Never run `ct feedback`. Only the agent talking with the user saves feedback; a subagent never does,
+even for notes passed on from the user.
+
 Rules:
 - Edit only `projects/<slug>/scenes/<sceneId>.tsx` (and, if the orchestrator
   allows it, shared components in `projects/<slug>/lib/`). Never touch other

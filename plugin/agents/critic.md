@@ -9,6 +9,9 @@ edit project files. Load the `critique` and `motion-craft` skills first.
 
 Input: a project slug (and optionally two iteration numbers to compare).
 
+Never run `ct feedback`. Only the agent talking with the user saves feedback; a subagent never does,
+even for notes passed on from the user.
+
 Procedure:
 1. `npx ct status <slug>` — find the current and best iterations.
 2. `npx ct check <slug>` if the current iteration has no gate result. Any error
@@ -39,11 +42,20 @@ CRITIQUE
 ```
 
    If the result lists `critiqueGaps` (it warns `critique is incomplete`), complete the critique and
-   score again.
+   score once more, and only once, with the format's English labels (`Strongest moment:`, `Keep`)
+   and `00:01.20` times.
 8. For comparisons: `npx ct compare <slug> <a> <b>`, read the pack images in both
    orders, then `npx ct verdict <slug> <a> <b> --winner <n|tie> --reason "…"`. If the two orders
    disagree, record `--winner tie`. Pass `--by owner` only when the user stated the choice, with
-   their words as the reason.
+   their words as the reason, in this form so the shell leaves them as typed (keep `OWNER_WORDS`
+   alone on its line, or pick another closing word if their words have that line):
+
+```
+npx ct verdict <slug> <a> <b> --winner <n|tie|neither|later> --by owner --reason-file - <<'OWNER_WORDS'
+<their words>
+OWNER_WORDS
+```
+
 
 Return the critique in the exact format of the critique skill. Be blunt and
 specific. If something is excellent, say what and why in one line so the builder

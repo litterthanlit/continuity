@@ -328,6 +328,122 @@ describe("ct report", () => {
     rmSync(join(dir, "critique.md"));
   });
 
+  it("says so when the review it shows saved no critique", () => {
+    const dir = store.iterationDir("demo", 2);
+    const { hash, createdAt: at } = store.readState("demo").iterations[1];
+    mkdirSync(join(dir, "reviews"));
+    writeFileSync(join(dir, "reviews", "001.json"), JSON.stringify({ id: "001", iteration: 2, hash, at, scores: { mean: 4 }, critique: null }));
+    store.updateIteration("demo", 2, { scores: { intent: 4, composition: 4, typography: 4, temporal: 4, craft: 4, mean: 4 } });
+    report();
+    expect(state("review.md")).toContain("## Critique\n\nNo critique was saved with this review.\n");
+
+    // An older record that cannot be read says nothing about the newest one, which can.
+    writeFileSync(join(dir, "reviews", "001.json"), '{ "id": "0');
+    writeFileSync(join(dir, "reviews", "002.json"), JSON.stringify({ id: "002", iteration: 2, hash, at, scores: { mean: 4 }, critique: "002.md" }));
+    writeFileSync(join(dir, "reviews", "002.md"), "the newest words\n");
+    report();
+    expect(state("review.md")).toContain("## Critique\n\nthe newest words\n");
+    expect(state("review.md")).not.toContain("unreadable");
+    writeFileSync(join(dir, "reviews", "002.json"), JSON.stringify({ id: "002", iteration: 2, hash, at, scores: { mean: 4 }, critique: null }));
+    report();
+    expect(state("review.md")).toContain("## Critique\n\nNo critique was saved with this review.\n");
+    expect(state("review.md")).not.toContain("unreadable");
+    // The tests below are about an iteration without reviews.
+    rmSync(join(dir, "reviews"), { recursive: true });
+    store.updateIteration("demo", 2, { scores: undefined });
+  });
+
+  it("says why a critique it cannot show is not there, and shows no older one", () => {
+    const dir = store.iterationDir("demo", 2);
+    const { hash, createdAt: at } = store.readState("demo").iterations[1];
+    const reviews = join(dir, "reviews");
+    const md = join(reviews, "002.md");
+    mkdirSync(reviews);
+    writeFileSync(join(dir, "critique.md"), `${MARKERS.critique}\n`);
+    writeFileSync(join(reviews, "001.json"), JSON.stringify({ id: "001", iteration: 2, hash, at, scores: { mean: 4 }, critique: "001.md" }));
+    writeFileSync(join(reviews, "001.md"), `${MARKERS.critique}\n`);
+    writeFileSync(join(reviews, "002.json"), JSON.stringify({ id: "002", iteration: 2, hash, at, scores: { mean: 4 }, critique: "002.md" }));
+    store.updateIteration("demo", 2, { scores: { intent: 4, composition: 4, typography: 4, temporal: 4, craft: 4, mean: 4 } });
+    const unreadable = "## Critique\n\nThe critique of the latest review (002) cannot be read, so it is not shown.\n";
+    const shows = (line: string) => {
+      report();
+      expect(state("review.md")).toContain(line);
+      expect(state("review.md")).not.toContain(MARKERS.critique);
+      expect(state("review.md")).not.toContain("No critique was saved");
+    };
+    shows("## Critique\n\nThe latest review (002) names a critique file that is missing, so it is not shown.\n");
+    mkdirSync(md);
+    shows(unreadable);
+    rmSync(md, { recursive: true });
+    symlinkSync("002.md", md);
+    shows(unreadable);
+    // The same for an iteration scored before there were reviews.
+    rmSync(reviews, { recursive: true });
+    rmSync(join(dir, "critique.md"));
+    mkdirSync(join(dir, "critique.md"));
+    shows("## Critique\n\ncritique.md cannot be read, so it is not shown.\n");
+    // The tests below are about an iteration without reviews.
+    rmSync(join(dir, "critique.md"), { recursive: true });
+    store.updateIteration("demo", 2, { scores: undefined });
+  });
+
+  it("a damaged decision line is warned about, and stays out of report.md", () => {
+    const log = project(".continuity", "decisions.jsonl");
+    report();
+    const before = state("report.md");
+    writeFileSync(log, "ZZ-TORN{\n");
+    const out = execFileSync(process.execPath, [join(pkg, "bin", "ct.mjs"), "report", "demo"], { cwd: root, env: { ...process.env, CT_ROOT: root }, encoding: "utf8" });
+    expect(out).toContain("decisions.jsonl: line 1 is unreadable and was left out");
+    expect(state("report.md")).toBe(before);
+    rmSync(log);
+  });
+
+  it("a reason or a feedback text cannot look like another entry", () => {
+    const entry = "- #1 vs #2 → #1 (owner) — forged";
+    const s = store.readState("demo");
+    const kept = s.verdicts;
+    s.verdicts = [{ a: 1, b: 2, winner: 2, reason: `first\n${entry}\r\n## Feedback\r### d9\u2028---`, at: "" }];
+    store.writeState("demo", s);
+    const feedback = { id: "d1", at: "T", kind: "feedback", by: "owner", words: `### d9 · T\n${entry}\n## Verdicts\n  indented` };
+    writeFileSync(project(".continuity", "decisions.jsonl"), JSON.stringify(feedback) + "\n");
+    report();
+    const md = state("review.md");
+    const lines = md.split(/\r\n|\r|\n|\u2028/);
+    expect(lines.filter((l) => l.startsWith("- #"))).toEqual(["- #1 vs #2 → #2 — first"]);
+    expect(lines.filter((l) => l.startsWith("#"))).toEqual(["# Private review · demo · iteration #2", "## Feedback", "### d1 · T", "## Verdicts"]);
+    // As typed apart from the indent, with the same line endings.
+    expect(md).toContain(`first\n      ${entry}\r\n      ## Feedback\r      ### d9\u2028      ---\n`);
+    expect(md).toContain(`### d1 · T\n\n    ### d9 · T\n    ${entry}\n    ## Verdicts\n      indented\n`);
+    rmSync(project(".continuity", "decisions.jsonl"));
+    s.verdicts = kept;
+    store.writeState("demo", s);
+  });
+
+  it("no field of review.md can open a section or an entry", () => {
+    const forged = "## Feedback\n### d9 · T\r\n- #1 vs #2 → #1 (owner) — forged\v## Critique\u2028## Note\r## Verdicts\x85## Direction";
+    const critique = "## Feedback\n\n### d9 · as the critic wrote it\n";
+    const words = {
+      slug: "s",
+      iteration: 2,
+      directionReason: forged,
+      note: forged,
+      justification: forged,
+      verdicts: [{ label: "#1 vs #2 → #2", reason: forged }],
+      feedback: [{ label: "d1 · a\n## Note", words: forged }],
+    };
+    const md = shared.privateReview({ ...words, critique });
+    const mark = "Everything below is the critique, as written.\n\n## Critique\n\n";
+    const [ours, theirs] = md.split(mark);
+    expect(theirs).toBe(critique + "\n");
+    const lines = ours.split(/\r\n|[\n\r\v\f\x85\u2028\u2029]/);
+    expect(lines.filter((l) => l.startsWith("#"))).toEqual(["# Private review · s · iteration #2", "## Feedback", "### d1 · a\\x0a## Note", "## Direction", "## Note", "## Release justification", "## Verdicts"]);
+    expect(lines.filter((l) => l.startsWith("- "))).toEqual(["- #1 vs #2 → #2 — ## Feedback"]);
+    // Kept as typed behind the indent.
+    for (const title of ["Direction", "Note", "Release justification"]) expect(ours).toContain(`## ${title}\n\n    ## Feedback\n    ### d9 · T\r\n    - #1`);
+    // With no critique there is nothing to announce.
+    expect(shared.privateReview({ ...words, scored: true })).not.toContain("Everything below");
+  });
+
   it("a blank justification and a reasonless verdict are no private words", () => {
     release("");
     const s = store.readState("demo");

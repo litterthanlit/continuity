@@ -8,7 +8,7 @@ import { BUILD_DIR, rel } from "../../paths.js";
 import { flagBool, flagNum, flagStr, requireSlug, UsageError } from "../lib/args.js";
 import { screenshotHtml, withBrowser } from "../lib/browser.js";
 import type { Command } from "../lib/command.js";
-import { appendDecision, readDecisions, winnerOf } from "../lib/decisions.js";
+import { appendDecision, picksOf, readDecisions, winnerOf } from "../lib/decisions.js";
 import { captureFrames } from "../lib/frames.js";
 import { fail, log, ok, step, warn } from "../lib/log.js";
 import { report } from "../lib/project.js";
@@ -16,6 +16,7 @@ import { emitResult } from "../lib/result.js";
 import { addReview, critiqueGaps, reviewsDir } from "../lib/reviews.js";
 import { defaultCols, sheetHtml, type SheetCell } from "../lib/sheet.js";
 import { iterationDir, iterationForHash, readState, restoreIteration, updateState } from "../lib/store.js";
+import { readWords } from "../lib/words.js";
 
 export const AXES = ["intent", "composition", "typography", "temporal", "craft"] as const;
 
@@ -104,8 +105,8 @@ function reviewedIteration(slug: string, n: number | undefined) {
 export const verdict: Command = {
   name: "verdict",
   summary: "Record a pairwise decision between two iterations (a winner, a tie, neither or later) and who made it; promotes a winner to best when it earns it.",
-  usage: "ct verdict <project> <a> <b> --winner <n|tie|neither|later> [--by owner|agent] (--reason \"…\" | --no-reason)",
-  flags: { winner: "string", by: "string", reason: "string", "no-reason": "boolean" },
+  usage: "ct verdict <project> <a> <b> --winner <n|tie|neither|later> [--by owner|agent] (--reason \"…\" | --reason-file <path|-> | --no-reason)",
+  flags: { winner: "string", by: "string", reason: "string", "reason-file": "string", "no-reason": "boolean" },
   positionals: 3,
   async run(a) {
     const slug = requireSlug(a);
@@ -117,9 +118,12 @@ export const verdict: Command = {
     // An agent unless it says otherwise: its pick must never read as the owner's.
     const by = flagStr(a, "by") ?? "agent";
     if (by !== "owner" && by !== "agent") throw new UsageError(`--by is owner or agent, got "${by}"`);
-    const reason = flagStr(a, "reason");
+    const typed = flagStr(a, "reason");
+    const file = flagStr(a, "reason-file");
     const noReason = flagBool(a, "no-reason");
-    if (noReason && reason !== undefined) throw new UsageError("give --reason or --no-reason, not both");
+    if ([typed !== undefined, file !== undefined, noReason].filter(Boolean).length > 1) throw new UsageError("give only one of --reason, --reason-file and --no-reason");
+    const reason = file === undefined ? typed : await readWords("reason-file", file);
+    if (file !== undefined && !reason?.trim()) throw new UsageError(`--reason-file ${file} is blank`);
     if (!noReason && !reason?.trim()) throw new UsageError("say why with --reason, or --no-reason if none was given");
     const known = readState(slug).iterations;
     if (![na, nb].every((n) => known.some((i) => i.n === n))) throw new UsageError("unknown iteration");
@@ -129,8 +133,8 @@ export const verdict: Command = {
       const cutOf = (n: number) => ({ iteration: n, hash: get(n).hash, digest: get(n).render?.digest });
       const record = appendDecision(slug, { kind: "pick", by, options: [cutOf(na), cutOf(nb)], outcome, words: reason ?? null });
       const winner = winnerOf(record);
-      if (winner === null) log(`recorded: #${na} vs #${nb} → ${outcome} (${by})`);
-      else {
+      log(`recorded: #${na} vs #${nb} → ${winner === null ? outcome : "#" + winner} (${by})`);
+      if (winner !== null) {
         const w = get(winner);
         const best = s.best ? get(s.best) : undefined;
         if (!w.gate?.ok) warn(`#${winner} has no passing gate — not promoting to best`);
@@ -140,7 +144,7 @@ export const verdict: Command = {
           ok(`#${winner} is now the best iteration`);
         } else log(`best stays #${s.best}`);
       }
-      return { id: record.id, outcome, winner, by, best: s.best ?? null, verdicts: readDecisions(slug).decisions.length };
+      return { id: record.id, outcome, winner, by, best: s.best ?? null, verdicts: picksOf(readDecisions(slug).decisions).length };
     });
     emitResult(saved);
     return 0;
@@ -233,7 +237,7 @@ export const compare: Command = {
     );
     emitResult({ a: na, b: nb, packs: outs, readme: join(packDir, "README.md"), scores: { [na]: scoresOf(na) ?? null, [nb]: scoresOf(nb) ?? null } });
     for (const o of outs) log(`  ${rel(o)}`);
-    ok("read both packs, then: npx ct verdict " + `${slug} ${na} ${nb} --winner <n|tie|neither|later> (--reason "…" | --no-reason)`);
+    ok("read both packs, then: npx ct verdict " + `${slug} ${na} ${nb} --winner <n|tie|neither|later> (--reason "…" | --reason-file <path|-> | --no-reason)`);
     return 0;
   },
 };

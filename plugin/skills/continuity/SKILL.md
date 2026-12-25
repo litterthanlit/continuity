@@ -180,6 +180,25 @@ zones/jolts. Load the `critique` skill and score the 5 axes with evidence
   (`npx ct restore <slug> <n>`) instead of polishing.
 - Change one thing per finding; don't refactor a working scene to fix a nit.
 
+## The user's feedback
+Only the agent talking with the user saves feedback; a subagent never does, even for notes passed
+on from the user. If you were spawned, the "user" you hear is the orchestrator: skip this section.
+
+When the user says something about the film, in conversation or with a command, save it before you
+change anything, in their words:
+
+```
+npx ct feedback <slug> --file - <<'OWNER_WORDS'
+<their words>
+OWNER_WORDS
+```
+
+Copy their words; never paraphrase, merge or correct. One call, unless they separated the points.
+Keep the closing `OWNER_WORDS` at the start of its line; if their words have that line in them,
+pick another closing word. Store only what they said about the film, nothing else from the chat.
+`--scene <id>` and `--at <seconds>` only when they named it. What you or another agent observed is
+not feedback: it belongs in a critique. `npx ct feedback <slug>` lists what is saved.
+
 ## 7 · Deliver
 `npx ct check <slug> --deep`, then `npx ct render <slug>` (final), check QC output, repeat review and score on the final MP4.
 Run `npx ct release <slug>` (local status only, add --justify for reviewed warnings).
