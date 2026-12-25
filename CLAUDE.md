@@ -10,7 +10,7 @@ Your job is not "make it render". It is **make it excellent, and prove it**.
 ## The loop (always)
 
 ```
-brief.md → storyboard.json → style frames → scenes → GATE → LOOK → fix → … → render
+brief.md → storyboard.json → ct board → style frames → scenes → GATE → LOOK → fix → … → render
 ```
 
 1. **Plan before pixels.** Fill `brief.md`, then write `storyboard.json` (scenes,

@@ -72,6 +72,10 @@ Then `storyboard.json` (schema: `reference/api.md` → Storyboard; `npx ct lint 
   incoming element must have no entrance of its own during it.
 - `npx ct lint <slug>` validates the storyboard immediately.
 
+## Draw the shots
+
+Write `board/board.json` using the Visual storyboard section of `reference/api.md`. Plan the start, change and landing with boxes or sketches. Run `npx ct lint <slug> --storyboard`, then `npx ct board <slug>` (MCP `board`). Review the offline page in notes and phone views. Repeat with `--cut 15 --aspect 9:16` for each requested cut and shape. Supply missing layouts before production. Rough positions come from anchors. Built stills are labelled separately. A board never counts as a check or an approval.
+
 ## Choose a direction before building the full cut
 
 Write a provisional `direction.json` next to storyboard.json. This is optional for existing projects.

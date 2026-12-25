@@ -277,6 +277,7 @@ npx ct new my-video --aspect 9:16 --theme litt-dark
 # write projects/my-video/brief.md + storyboard.json + scenes/*.tsx — or let an agent:
 #   claude  →  /continuity:make-video "A 15s reel announcing …"
 npx ct check my-video   # the gate
+npx ct board my-video   # offline storyboard, even before scene code exists
 npx ct sheet my-video   # look
 npx ct render my-video  # MP4 + QC
 ```
@@ -352,7 +353,7 @@ resources, and `make-video` / `review` are prompts.
 | Setup | `doctor` · `init_repo` · `list_projects` · `new_project` |
 | Project files (sandboxed to a project's sources; writes return lint findings) | `list_project_files` · `read_project_file` · `write_project_file` |
 | Gate | `lint` · `check` · `timeline` |
-| Eyes (images) | `direction` · `product_proof` · `video_review` · `av_critic` · `stills` · `contact_sheet` · `motion_strip` · `motion_analysis` |
+| Eyes (images) | `board` · `direction` · `product_proof` · `video_review` · `av_critic` · `stills` · `contact_sheet` · `motion_strip` · `motion_analysis` |
 | Campaigns | `campaign` |
 | Ship | `mix` · `render` · `release` · `report` |
 | Bookkeeping | `status` · `score` · `compare` · `verdict` · `feedback` · `restore` |
@@ -366,7 +367,7 @@ Claude Code users don't need this: the plugin drives `npx ct` directly.
 
 ## CLI
 
-`npx ct <command>` — `init · new · build · lint · check · timeline · stills · sheet ·
+`npx ct <command>` — `init · new · board · build · lint · check · timeline · stills · sheet ·
 strip · campaign · direction · proof · mix · review · critic · release · render · motion · status · score · compare · verdict · feedback · restore · report ·
 docs · licenses · gate-status · doctor · mcp`. `npx ct <command> --help` for options.
 

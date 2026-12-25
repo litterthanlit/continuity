@@ -253,6 +253,20 @@ export function registerTools(server: McpServer, ws: Workspace) {
   );
 
   server.registerTool(
+    "board",
+    {
+      title: "Visual storyboard",
+      description: "Preview framing and compare shot poses before production. No finished scenes needed. A board is not a check.",
+      inputSchema: z.object({ slug, cut:z.number().int().positive().optional(), aspect:z.enum(["16:9","9:16","1:1","4:5"]).optional() }),
+    },
+    async ({ slug, cut, aspect }, ctx) =>
+      ct(ws, ctx, ["board", slug, ...flag("cut", cut), ...flag("aspect", aspect)], {
+        key:slug,
+        images:r=>typeof r.image==="string"?[r.image,...(Array.isArray(r.panels)?r.panels.flatMap(p=>strs(p,"images")):[])]:[],
+      }),
+  );
+
+  server.registerTool(
     "contact_sheet",
     {
       title: "Contact sheet",

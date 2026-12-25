@@ -52,7 +52,7 @@ describe("MCP server (stdio)", () => {
   it("lists the studio's tools with input schemas", async () => {
     const { tools } = await client.listTools();
     const names = tools.map((t) => t.name);
-    for (const n of ["doctor", "init_repo", "new_project", "write_project_file", "lint", "check", "stills", "contact_sheet", "render", "direction", "mix", "video_review", "av_critic", "campaign", "product_proof", "release", "score", "compare", "verdict", "feedback", "restore", "similar", "catalog"]) {
+    for (const n of ["doctor", "init_repo", "new_project", "write_project_file", "lint", "check", "stills", "board", "contact_sheet", "render", "direction", "mix", "video_review", "av_critic", "campaign", "product_proof", "release", "score", "compare", "verdict", "feedback", "restore", "similar", "catalog"]) {
       expect(names).toContain(n);
     }
     expect(tools.find((t) => t.name === "check")?.inputSchema.properties).toHaveProperty("deep");
@@ -178,6 +178,18 @@ describe("MCP server (stdio)", () => {
       }
     }
   }, 300_000);
+
+  it("returns the storyboard sheet followed by the built frame", async () => {
+    const r = await call("board", { slug: "demo" });
+    expect(r.structuredContent).toMatchObject({ok:true, panels:[{picture:"Built frame"}]});
+    const images = r.content.filter(c => c.type === "image");
+    expect(images).toHaveLength(2);
+    for (const img of images) {
+      expect(img.mimeType).toBe("image/png");
+      const meta = await sharp(Buffer.from(img.data!, "base64")).metadata();
+      expect(Math.max(meta.width!, meta.height!)).toBeLessThanOrEqual(1568);
+    }
+  }, 180_000);
 
   it("renders a draft with clean QC", async () => {
     const r = await call("render", { slug: "demo", draft: true });

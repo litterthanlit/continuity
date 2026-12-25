@@ -20,7 +20,7 @@ export const GUIDE_DIR = join(PKG_ROOT, "plugin", "skills");
 export const CLI_TO_TOOLS = `> **Using this guide over MCP:** where it says \`npx ct <command>\`, call the matching tool —
 > new → \`new_project\` · lint → \`lint\` · check → \`check\` · timeline → \`timeline\` · stills → \`stills\` ·
 > campaign → \`campaign\` · proof → \`product_proof\` · direction → \`direction\` · review → \`video_review\` · mix → \`mix\` · release → \`release\` ·
-> sheet → \`contact_sheet\` · strip → \`motion_strip\` · motion → \`motion_analysis\` · render → \`render\` ·
+> board → \`board\` · sheet → \`contact_sheet\` · strip → \`motion_strip\` · motion → \`motion_analysis\` · render → \`render\` ·
 > status → \`status\` · score → \`score\` · compare → \`compare\` · verdict → \`verdict\` · restore → \`restore\` ·
 > report → \`report\` · docs → \`catalog\` · doctor → \`doctor\` · init → \`init_repo\`.
 > Read and write project files with \`read_project_file\` / \`write_project_file\` if your client has no file tools.

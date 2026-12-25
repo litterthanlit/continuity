@@ -6,7 +6,9 @@
  *   change; a missing golden is written on first run)
  * - the type kit cascade contract
  */
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import sharp from "sharp";
@@ -568,4 +570,140 @@ d("gradient fields (projects/_backgrounds)", () => {
     console.log(`gradient field: ${ms(got.gradient)} ms/frame, ${got.solid.toFixed(1)} ms without it; reference ${ms(got.reference)} ms; ${ratios[1].toFixed(2)}x the reference (budget ${(FRAME_BUDGET_MS / REFERENCE_MS).toFixed(2)}x)`);
     expect(ratios[1]).toBeLessThanOrEqual(FRAME_BUDGET_MS / REFERENCE_MS);
   });
+});
+
+d("visual boards",()=>{
+  const root=mkdtempSync(join(tmpdir(),"ct-planning-"));
+  const project=join(root,"projects/ledgerly");
+  const file=join(project,"board/board.json");
+  const setup=()=>{
+    writeFileSync(join(root,"continuity.json"),"{}");
+    cpSync(join(ROOT,"tests/fixtures/ledgerly"),project,{recursive:true});
+  };
+  afterAll(()=>rmSync(root,{recursive:true,force:true}));
+  async function run(...args:string[]){
+    const result=join(root,"result.json");
+    rmSync(result,{force:true});
+    const env={...process.env,CT_ROOT:root,CT_RESULT_FILE:result};
+    const code=await promisify(execFile)(process.execPath,[join(ROOT,"bin/ct.mjs"),...args],{env}).then(()=>0,e=>{
+      if(!existsSync(result)) throw e;
+      return e.code;
+    });
+    return {code,...JSON.parse(readFileSync(result,"utf8"))};
+  }
+  it("a film with no scenes can be seen, without passing a check",async()=>{
+    setup();
+    const r=await run("board","ledgerly");
+    expect(r.code).toBe(0);
+    expect(existsSync(r.page)&&existsSync(r.image)).toBe(true);
+    expect(existsSync(join(project,".continuity/state.json"))).toBe(false);
+    const images:string[]=r.panels.flatMap((p:{images:string[]})=>p.images);
+    expect(images).toHaveLength(5);
+    for(const f of images) {
+      expect(await sharp(f).metadata()).toMatchObject({width:1920,height:1080});
+      const a=await signature(f);
+      expect(Math.max(...a)-Math.min(...a)).toBeGreaterThan(10);
+    }
+    const check=await run("check","ledgerly");
+    expect(check.code).toBe(1);
+    expect(check.findings).toContainEqual(expect.objectContaining({rule:"scene-missing"}));
+  },240000);
+  it("each shape uses its own layout and errors block only that view",async()=>{
+    setup();
+    const r=await run("board","ledgerly","--aspect","9:16");
+    expect(r.panels.map((p:{status:string})=>p.status)).toEqual(["drawn","needs framing","needs framing"]);
+    for(const image of r.panels[0].images) expect(await sharp(image).metadata()).toMatchObject({width:1080,height:1920});
+    const b=JSON.parse(readFileSync(file,"utf8"));
+    b.panels[0].layouts["9:16"][1].at="settlee";
+    writeFileSync(file,JSON.stringify(b));
+    const wide=await run("board","ledgerly");
+    expect(wide.code).toBe(0);
+    expect(wide.findings).toContainEqual(expect.objectContaining({data:expect.objectContaining({views:[{seconds:null,aspect:"9:16"}]})}));
+    expect((await run("board","ledgerly","--aspect","9:16")).code).toBe(1);
+  },240000);
+  it("one changed panel redraws one picture and private feedback stays out",async()=>{
+    setup();
+    const original=await run("board","ledgerly");
+    const b=JSON.parse(readFileSync(file,"utf8"));
+    b.panels[1].camera.move="pull";
+    b.panels[1].frames[0].place.title[1]+=5;
+    writeFileSync(file,JSON.stringify(b));
+    await run("feedback","ledgerly","--words","PRIVATE FEEDBACK SENTINEL");
+    const revised=await run("board","ledgerly");
+    for(const f of [revised.page,join(revised.dir,"view.json")]) expect(readFileSync(f,"utf8")).not.toContain("PRIVATE FEEDBACK SENTINEL");
+    for(const i of [0,1,2]) {
+      const a=original.panels[i],z=revised.panels[i];
+      expect(a.rev===z.rev).toBe(i!==1);
+      expect(readFileSync(a.images[0]).equals(readFileSync(z.images[0]))).toBe(i!==1);
+    }
+    const server=await serveDir(revised.dir);
+    try {
+      await withBrowser(async browser=>{
+        const page=await browser.newPage();
+        const errors:string[]=[];
+        page.on("pageerror",e=>errors.push(String(e)));
+        await page.setViewport({width:390,height:844});
+        await page.setRequestInterception(true);
+        page.on("request",r=>{
+          if(r.url().startsWith(server.url)||r.url().startsWith("data:")) r.continue();
+          else {errors.push(r.url());r.abort();}
+        });
+        await page.goto(server.url+"index.html");
+        await page.evaluate(()=>document.fonts.ready);
+        expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBe(390);
+        expect(await page.evaluate(()=>Array.from(document.images).every(i=>i.naturalWidth))).toBe(true);
+        await page.click("#clean");
+        expect(await page.$eval(".notes",e=>getComputedStyle(e).display)).toBe("none");
+        expect(errors).toEqual([]);
+      });
+    } finally {await server.close();}
+  },360000);
+  it("a split scene chooses a built frame inside each panel",async()=>{
+    const dir=join(root,"projects/split");
+    mkdirSync(join(dir,"scenes"),{recursive:true});
+    mkdirSync(join(dir,"board"),{recursive:true});
+    writeFileSync(join(dir,"storyboard.json"),JSON.stringify({title:"Split",format:{aspect:"16:9",fps:30},scenes:[{id:"change",duration:5,intent:"Change colour"}]}));
+    writeFileSync(join(dir,"board/board.json"),JSON.stringify({version:1,panels:["red","blue"].map((id,i)=>({id,scene:"change",frames:[{at:i*3.2,place:{}}]}))}));
+    writeFileSync(join(dir,"scenes/change.tsx"),`
+      import {scene,Stage,El} from "continuity";
+      export default scene({
+        view:()=> <Stage><div style={{position:"absolute",inset:0,background:"red"}}/><El ct="blue" style={{position:"absolute",inset:0,background:"blue"}}/></Stage>,
+        motion(m){m.tween("blue",{opacity:[0,1]},{at:3.19,duration:0.01,ease:"linear"})}
+      });
+    `);
+    const result=await run("board","split","--aspect","9:16");
+    expect(result.code).toBe(0);
+    for(const [i,p] of result.panels.entries()) {
+      expect(p.status).toBe("needs framing");
+      expect(p.builtFrame).toBeGreaterThanOrEqual(i*96);
+      expect(p.builtFrame).toBeLessThan(i?150:96);
+      const pixel=await sharp(p.images[0]).resize(1,1).raw().toBuffer();
+      expect(pixel[i*2]).toBeGreaterThan(220);
+      expect(readFileSync(result.page,"utf8")).toContain("f"+p.builtFrame+"<");
+      expect(JSON.parse(readFileSync(join(result.dir,"view.json"),"utf8")).panels[i].builtFrame).toBe(p.builtFrame);
+    }
+  },180000);
+  it("the revision follows the visible stack and sketch",async()=>{
+    setup();
+    const b=JSON.parse(readFileSync(file,"utf8"));
+    const art=(name:string,fill:string)=>writeFileSync(join(project,"board/art",name+".svg"),
+      '<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100"><rect width="100%" height="100%" fill="'+fill+'"/></svg>');
+    art("track","red"); art("handle","blue"); art("sketch","red");
+    const box=[10,10,80,80];
+    b.panels[0].frames=[{at:"start",place:{track:box,handle:box}}];
+    b.panels[1].frames=[{at:"start",sketch:"sketch.svg"}];
+    writeFileSync(file,JSON.stringify(b));
+    const a=await run("board","ledgerly");
+    b.panels[0].frames[0].place={handle:box,track:box};
+    art("sketch","blue");
+    writeFileSync(file,JSON.stringify(b));
+    const z=await run("board","ledgerly");
+    for(const i of [0,1]){
+      expect(a.panels[i].rev).not.toBe(z.panels[i].rev);
+      const pixel=async (path:string)=>sharp(path).extract({left:960,top:540,width:1,height:1}).raw().toBuffer();
+      expect((await pixel(a.panels[i].images[0]))[i?0:2]).toBeGreaterThan(220);
+      expect((await pixel(z.panels[i].images[0]))[i?2:0]).toBeGreaterThan(220);
+    }
+    expect(a.panels[2].rev).toBe(z.panels[2].rev);
+  },300000);
 });
