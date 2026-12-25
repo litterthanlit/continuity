@@ -3,7 +3,7 @@
  * `node bin/ct.mjs mcp` with CT_ROOT pointing at a throwaway repo.
  * Browser-backed tools (images, check, render) run with CT_SLOW=1.
  */
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Client } from "@modelcontextprotocol/client";
@@ -91,6 +91,19 @@ describe("MCP server (stdio)", () => {
     }
     expect((await call("new_project", { slug: "../evil" })).isError).toBe(true);
   });
+
+  it("records a tie, and an agent's pick as an agent's", async () => {
+    expect((await call("new_project", { slug: "pair", aspect: "16:9" })).isError).toBeFalsy();
+    const state = join(repo, "projects", "pair", ".continuity");
+    mkdirSync(state, { recursive: true });
+    const iterations = [1, 2].map((n) => ({ n, hash: `h${n}`, createdAt: "" }));
+    writeFileSync(join(state, "state.json"), JSON.stringify({ iterations, verdicts: [] }));
+    const two = { slug: "pair", a: 1, b: 2 };
+    expect((await call("verdict", { ...two, winner: "tie", reason: "the passes disagree" })).structuredContent).toMatchObject({ outcome: "tie", winner: null, by: "agent", verdicts: 1 });
+    expect((await call("verdict", { ...two, winner: 2, by: "owner", no_reason: true })).structuredContent).toMatchObject({ outcome: "b", winner: 2, by: "owner", verdicts: 2 });
+    expect((await call("verdict", { ...two, winner: "later" })).isError).toBe(true);
+    expect((await call("status", { slug: "pair" })).structuredContent?.verdicts).toMatchObject([{ reason: "the passes disagree" }, { reason: null }]);
+  }, 120_000);
 
   it("serves the guides as resources and the workflows as prompts", async () => {
     const { resources } = await client.listResources();
