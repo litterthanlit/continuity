@@ -85,6 +85,16 @@ function withStateLock<T>(slug: string, fn: () => T): T {
   }
 }
 
+/** Read, change and write state.json under the lock. If `fn` throws, nothing is written. */
+export function updateState<T>(slug: string, fn: (state: ProjectState) => T): T {
+  return withStateLock(slug, () => {
+    const state = readState(slug);
+    const out = fn(state);
+    writeState(slug, state);
+    return out;
+  });
+}
+
 export function iterationDir(slug: string, n: number) {
   return join(stateDir(slug), "iterations", pad(n));
 }

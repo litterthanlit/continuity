@@ -1,0 +1,215 @@
+/**
+ * `ct score` review records against a throwaway repo. The work root is fixed when src/paths.ts is
+ * first imported, so CT_ROOT is set before the store is imported: do not add a static import of
+ * anything under src/.
+ */
+import { spawn } from "node:child_process";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join, relative } from "node:path";
+import { fileURLToPath } from "node:url";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+
+const pkg = join(dirname(fileURLToPath(import.meta.url)), "..");
+let root: string;
+let store: typeof import("../src/cli/lib/store.js");
+let review: typeof import("../src/cli/lib/review.js");
+let sourceHash: typeof import("../src/build/hash.js").sourceHash;
+const previousRoot = process.env.CT_ROOT;
+const reviews = () => import("../src/cli/lib/reviews.js");
+
+const file = (slug: string, ...p: string[]) => join(root, "projects", slug, ...p);
+const stateText = (slug: string) => readFileSync(file(slug, ".continuity", "state.json"), "utf8");
+const reviewNames = (slug: string, n = 1) => {
+  const dir = join(store.iterationDir(slug, n), "reviews");
+  return existsSync(dir) ? readdirSync(dir).sort() : [];
+};
+const readReview = (slug: string, id: string, n = 1) => JSON.parse(readFileSync(join(store.iterationDir(slug, n), "reviews", id + ".json"), "utf8"));
+
+/** A project with one checked iteration. */
+function project(slug: string) {
+  mkdirSync(file(slug, "scenes"), { recursive: true });
+  writeFileSync(file(slug, "storyboard.json"), "{}");
+  writeFileSync(file(slug, "scenes", "a.tsx"), "export default 1;\n");
+  writeFileSync(file(slug, "brief.md"), "one");
+  store.recordCheck(slug, sourceHash(slug).combined, []);
+}
+
+/** The fields of a command's result these tests read. */
+interface Result {
+  iteration: number;
+  review: string;
+  critique: string | null;
+  iterations: { reviews: { standing: string; file: string | null }[] }[];
+}
+
+let runs = 0;
+function ct(args: string[]): Promise<{ code: number | null; out: string; result: Result }> {
+  const resultFile = join(root, `result-${++runs}.json`);
+  return new Promise((resolve, reject) => {
+    const child = spawn(process.execPath, [join(pkg, "bin", "ct.mjs"), ...args], { cwd: root, env: { ...process.env, CT_ROOT: root, CT_RESULT_FILE: resultFile } });
+    let out = "";
+    child.stdout.on("data", (d: Buffer) => (out += d.toString("utf8")));
+    child.stderr.on("data", (d: Buffer) => (out += d.toString("utf8")));
+    child.on("error", reject);
+    child.on("close", (code) => resolve({ code, out, result: existsSync(resultFile) ? JSON.parse(readFileSync(resultFile, "utf8")) : undefined }));
+  });
+}
+const score = (slug: string, n: number, ...more: string[]) =>
+  ct(["score", slug, ...["intent", "composition", "typography", "temporal", "craft"].map((a) => `--${a}=${n}`), ...more]);
+
+/** A render with the evidence `ct review` leaves for it. */
+function rendered(slug: string, draft: boolean) {
+  const dir = store.iterationDir(slug, 1);
+  const name = draft ? "render-draft.mp4" : "render.mp4";
+  const video = join(dir, name);
+  writeFileSync(video, `bytes of ${name}`);
+  const digest = review.digest(video);
+  const hash = store.readState(slug).iterations[0].hash;
+  writeFileSync(join(dir, "review.json"), JSON.stringify({ hash, editorial: review.editorialHash(slug), video: name, digest, audio: { present: false } }));
+  store.updateIteration(slug, 1, { render: { file: relative(root, video), draft, at: "", digest } });
+  return digest;
+}
+
+const standings = async (slug: string) => (await ct(["status", slug])).result.iterations[0].reviews.map((r) => r.standing);
+
+beforeAll(async () => {
+  root = mkdtempSync(join(tmpdir(), "ct-reviews-"));
+  writeFileSync(join(root, "continuity.json"), "{}");
+  process.env.CT_ROOT = root;
+  const paths = await import("../src/paths.js");
+  expect(paths.PROJECTS_DIR).toBe(join(root, "projects"));
+  store = await import("../src/cli/lib/store.js");
+  review = await import("../src/cli/lib/review.js");
+  ({ sourceHash } = await import("../src/build/hash.js"));
+});
+
+afterAll(() => {
+  if (previousRoot === undefined) delete process.env.CT_ROOT;
+  else process.env.CT_ROOT = previousRoot;
+  rmSync(root, { recursive: true, force: true });
+});
+
+describe("ct score", () => {
+  it("a missing critique file changes nothing", async () => {
+    project("missing");
+    expect((await score("missing", 4)).code).toBe(0);
+    const before = stateText("missing");
+    const blank = join(root, "blank.md");
+    writeFileSync(blank, " \n");
+    for (const more of [["--file", "nope.md"], ["--file", blank], ["--file", blank, "--critique", "x"]]) {
+      const r = await score("missing", 1, ...more);
+      expect(stateText("missing"), more.join(" ")).toBe(before);
+      expect(r.code, r.out).toBe(2);
+    }
+    expect(reviewNames("missing")).toEqual(["001.json"]);
+  }, 60_000);
+
+  it("a second review leaves the first readable", async () => {
+    project("two");
+    const first = join(root, "first.md");
+    writeFileSync(first, "first critique\n");
+    expect((await score("two", 3, "--file", first)).code).toBe(0);
+    const second = await score("two", 4, "--critique", "second critique");
+    expect(second.result).toMatchObject({ review: "002", critique: join(store.iterationDir("two", 1), "reviews", "002.md"), best: 1 });
+    expect(reviewNames("two")).toEqual(["001.json", "001.md", "002.json", "002.md"]);
+    expect(readFileSync(join(store.iterationDir("two", 1), "reviews", "001.md"), "utf8")).toBe("first critique\n");
+    expect((await reviews()).latestCritique("two", 1)).toBe("second critique\n");
+    expect(readReview("two", "001").scores.mean).toBe(3);
+    expect(store.readState("two").iterations[0].scores!.mean).toBe(4);
+  }, 60_000);
+
+  it("a review without a critique does not borrow the last one's", async () => {
+    project("borrow");
+    await score("borrow", 4, "--critique", "about the first", "--note", "kept");
+    const r = await score("borrow", 3);
+    expect(r.result.critique).toBeNull();
+    expect((await reviews()).latestCritique("borrow", 1)).toBeUndefined();
+    expect(readReview("borrow", "002")).not.toHaveProperty("note");
+    const s = store.readState("borrow");
+    expect(s.iterations[0].note).toBe("kept");
+    expect(s.best).toBeUndefined();
+  }, 60_000);
+
+  it("a score never lands on sources nobody checked", async () => {
+    project("edited");
+    writeFileSync(file("edited", "scenes", "a.tsx"), "export default 2;\n");
+    const before = stateText("edited");
+    const r = await score("edited", 4);
+    expect(store.readState("edited").iterations).toHaveLength(1);
+    expect(stateText("edited")).toBe(before);
+    expect(r.code).toBe(2);
+    expect(r.out).toContain("the sources changed since iteration 1 was recorded");
+    expect((await score("edited", 4, "--iteration", "2")).code).toBe(2);
+    const named = await score("edited", 4, "--iteration", "1");
+    expect(named.code, named.out).toBe(0);
+    expect(named.result.iteration).toBe(1);
+    expect(readReview("edited", "001")).toMatchObject({ iteration: 1, hash: store.readState("edited").iterations[0].hash });
+
+    mkdirSync(file("unchecked", "scenes"), { recursive: true });
+    const none = await score("unchecked", 4);
+    expect(none.code).toBe(2);
+    expect(none.out).toContain("nothing has been checked yet. Run ct check first");
+    expect(store.readState("unchecked").iterations).toHaveLength(0);
+  }, 60_000);
+
+  it("draft and final reviews of one version are both kept", async () => {
+    project("cuts");
+    await score("cuts", 3);
+    expect(await standings("cuts")).toEqual(["no video reviewed"]);
+    const draft = rendered("cuts", true);
+    await score("cuts", 4);
+    expect(await standings("cuts")).toEqual(["superseded", "current"]);
+    const final = rendered("cuts", false);
+    expect(await standings("cuts")).toEqual(["superseded", "earlier cut"]);
+    await score("cuts", 5, "--playback", "full");
+    expect(readReview("cuts", "002").cut).toMatchObject({ draft: true, digest: draft });
+    expect(readReview("cuts", "002")).not.toHaveProperty("playback");
+    expect(readReview("cuts", "003")).toMatchObject({ playback: "full", cut: { draft: false, digest: final } });
+    expect(await standings("cuts")).toEqual(["superseded", "superseded", "current"]);
+    const status = await ct(["status", "cuts"]);
+    expect(status.out).toContain("review 003 · mean 5 · final · current");
+    expect(status.result.iterations[0].reviews[2].file).toBeNull();
+    writeFileSync(file("cuts", "scenes", "a.tsx"), "export default 2;\n");
+    expect(await standings("cuts")).toEqual(["superseded", "superseded", "earlier cut"]);
+  }, 60_000);
+
+  it("changing the brief makes a review say so", async () => {
+    project("brief");
+    rendered("brief", false);
+    await score("brief", 4);
+    expect(await standings("brief")).toEqual(["current"]);
+    writeFileSync(file("brief", "brief.md"), "two");
+    expect(await standings("brief")).toEqual(["brief changed"]);
+    expect((await score("brief", 4, "--playback", "full")).code).toBe(2);
+    expect(reviewNames("brief")).toEqual(["001.json"]);
+  }, 60_000);
+
+  it("an old iteration's critique.md is still read", async () => {
+    project("legacy");
+    writeFileSync(join(store.iterationDir("legacy", 1), "critique.md"), "from before\n");
+    const { latestCritique, listReviews } = await reviews();
+    expect(listReviews("legacy", 1)).toEqual([]);
+    expect(latestCritique("legacy", 1)).toBe("from before\n");
+  });
+
+  it("an orphaned critique does not block the next id", async () => {
+    project("orphan");
+    mkdirSync(join(store.iterationDir("orphan", 1), "reviews"));
+    writeFileSync(join(store.iterationDir("orphan", 1), "reviews", "001.md"), "crashed before its record\n");
+    const r = await score("orphan", 4, "--critique", "next");
+    expect(r.result?.review, r.out).toBe("002");
+    expect((await reviews()).listReviews("orphan", 1).map((x) => x.id)).toEqual(["002"]);
+  }, 60_000);
+
+  it("reviews saved at once are all kept", async () => {
+    project("parallel");
+    const all = await Promise.all(Array.from({ length: 8 }, (_, i) => score("parallel", 4, "--critique", `critique ${i}`)));
+    for (const r of all) expect(r.code, r.out).toBe(0);
+    const { listReviews } = await reviews();
+    const ids = ["001", "002", "003", "004", "005", "006", "007", "008"];
+    expect(listReviews("parallel", 1).map((x) => x.id)).toEqual(ids);
+    expect(all.map((r) => r.result.review).sort()).toEqual(ids);
+    expect(() => JSON.parse(stateText("parallel"))).not.toThrow();
+  }, 90_000);
+});
