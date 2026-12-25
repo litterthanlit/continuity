@@ -48,10 +48,9 @@ a plugin they are namespaced (`continuity:director`, `continuity:scene-builder`,
    line, or pick another closing word if their words have that line):
 
 ```
-npx ct verdict <slug> <a> <b> --winner <n|tie|neither|later> --by owner --reason="$(cat <<'OWNER_WORDS'
+npx ct verdict <slug> <a> <b> --winner <n|tie|neither|later> --by owner --reason-file - <<'OWNER_WORDS'
 <their words>
 OWNER_WORDS
-)"
 ```
 7. **Deliver.** Run `npx ct check <slug> --deep` and `npx ct render <slug>`.
    Ask the critic to review and score this final encode, preserving the deep gate.

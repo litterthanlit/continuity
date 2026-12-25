@@ -1,8 +1,6 @@
 /** `ct feedback`: what the owner said about a film, kept byte for byte (docs/decisions/0013). */
-import { isUtf8 } from "node:buffer";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { buffer } from "node:stream/consumers";
 import { sourceHash } from "../../build/hash.js";
 import { projectDir, rel } from "../../paths.js";
 import { nearest } from "../../spec/nearest.js";
@@ -12,6 +10,7 @@ import { appendDecision, feedbackOf, readDecisions, type Feedback } from "../lib
 import { log, ok, warn } from "../lib/log.js";
 import { emitResult } from "../lib/result.js";
 import { iterationForHash, updateState } from "../lib/store.js";
+import { readWords } from "../lib/words.js";
 
 export const feedback: Command = {
   name: "feedback",
@@ -33,7 +32,7 @@ export const feedback: Command = {
     }
     if (time !== undefined && time < 0) throw new UsageError(`--at is a time in the film, 0 or later, got "${a.flags.at}"`);
     if (scene !== undefined) requireScene(slug, scene);
-    const words = typed ?? (await readWords(file!));
+    const words = typed ?? (await readWords("file", file!));
     if (!words.trim()) throw new UsageError("the feedback is blank");
     // Under the state lock, which keeps ids unique. The state itself is left as it is.
     const saved = updateState(slug, (state) => {
@@ -48,22 +47,6 @@ export const feedback: Command = {
     return 0;
   },
 };
-
-/** The text of `--file` (`-` is stdin), without the one newline a heredoc adds. */
-async function readWords(file: string): Promise<string> {
-  if (file === "-" && process.stdin.isTTY) throw new UsageError("--file - reads the words from a pipe or heredoc, and stdin is a terminal");
-  let bytes: Buffer;
-  try {
-    // The stream, not readFileSync(0), which can fail with EAGAIN on a pipe (see `score`).
-    bytes = file === "-" ? await buffer(process.stdin) : readFileSync(file);
-  } catch (e) {
-    throw new UsageError(`cannot read --file ${file}: ${(e as Error).message}`);
-  }
-  // Decoding would put a replacement character where the bytes were.
-  if (!isUtf8(bytes)) throw new UsageError(`--file ${file} is not valid UTF-8: save it as UTF-8, so the words are kept as typed`);
-  const text = bytes.toString("utf8");
-  return text.endsWith("\n") ? text.slice(0, -1) : text;
-}
 
 /** Read from the raw JSON: a storyboard that does not yet validate still names its scenes. */
 function requireScene(slug: string, scene: string) {

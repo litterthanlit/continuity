@@ -4,7 +4,7 @@
  * static import of anything under src/ that reaches paths.ts.
  */
 import { execFileSync, spawn } from "node:child_process";
-import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -45,14 +45,16 @@ interface Result {
 }
 
 let runs = 0;
-function ct(args: string[], cwd = root): Promise<{ code: number | null; out: string; result: Result }> {
+function ct(args: string[], cwd = root, io: { stdin?: string | Buffer; env?: Record<string, string> } = {}): Promise<{ code: number | null; out: string; result: Result }> {
   const resultFile = join(cwd, `result-${++runs}.json`);
   return new Promise((resolve, reject) => {
-    const child = spawn(process.execPath, [join(pkg, "bin", "ct.mjs"), ...args], { cwd, env: { ...process.env, CT_ROOT: cwd, CT_RESULT_FILE: resultFile }, stdio: ["ignore", "pipe", "pipe"] });
+    const child = spawn(process.execPath, [join(pkg, "bin", "ct.mjs"), ...args], { cwd, env: { ...process.env, CT_ROOT: cwd, CT_RESULT_FILE: resultFile, ...io.env } });
     let out = "";
     child.stdout.on("data", (d: Buffer) => (out += d.toString("utf8")));
     child.stderr.on("data", (d: Buffer) => (out += d.toString("utf8")));
     child.on("error", reject);
+    child.stdin.on("error", () => {});
+    child.stdin.end(io.stdin ?? "");
     child.on("close", (code) => resolve({ code, out, result: existsSync(resultFile) ? JSON.parse(readFileSync(resultFile, "utf8")) : undefined }));
   });
 }
@@ -152,13 +154,13 @@ describe("ct verdict", () => {
   });
 
   it("the documented form keeps the owner's words through the shell", async () => {
-    // What "--reason \"…\"" would have changed, and words that look like a flag.
-    const words = "--keep #2: I'd pay $50 for it, not $HOME or $(date).\n\n  The `calm` one says \"go\" \\o/ \\n";
+    // What "--reason \"…\"" would have changed, an apostrophe, and a first line that looks like a flag.
+    const words = "--keep #2: I'd pay $50 for it, not $HOME or $(date).\n\n  The `calm` one says \"go\" or 'stay' \\o/ \\n";
     for (const [i, path] of ["commands/iterate.md", "commands/make-video.md", "agents/critic.md", "skills/critique/SKILL.md"].entries()) {
       const slug = `shell${i}`;
       project(slug);
       const doc = readFileSync(join(pkg, "plugin", path), "utf8");
-      const form = /^npx ct verdict <slug> .* --by owner --reason="\$\(cat <<'OWNER_WORDS'\n<their words>\nOWNER_WORDS\n\)"$/m.exec(doc)?.[0];
+      const form = /^npx ct verdict <slug> .* --by owner --reason-file - <<'OWNER_WORDS'\n<their words>\nOWNER_WORDS$/m.exec(doc)?.[0];
       expect(form, path).toBeDefined();
       const command = form!
         .replace("npx ct", () => `"${process.execPath}" "${join(pkg, "bin", "ct.mjs")}"`)
@@ -166,11 +168,62 @@ describe("ct verdict", () => {
         .replace(/<(a|best)>/, "1")
         .replace(/<(b|new)>/, "2")
         .replace(/<n\|[^>]*>/, "2")
-        .replace("<their words>", () => words + "\n\n");
+        .replace("<their words>", () => words);
       execFileSync("bash", ["-c", command], { cwd: root, env: { ...process.env, CT_ROOT: root }, stdio: "pipe" });
-      // $( ) drops the newlines at the end, and nothing else.
       expect(read(slug).decisions.map((d) => d.kind === "pick" && [d.by, d.words]), path).toEqual([["owner", words]]);
     }
+  }, 120_000);
+
+  it("no doc puts a heredoc inside $( ), which bash 3.2 mis-reads at an apostrophe", () => {
+    const docs = readdirSync(join(pkg, "plugin"), { recursive: true, encoding: "utf8" }).filter((f) => f.endsWith(".md"));
+    expect(docs.length).toBeGreaterThan(10);
+    for (const f of docs) expect(readFileSync(join(pkg, "plugin", f), "utf8"), f).not.toContain("$(cat <<");
+  });
+
+  it("--reason-file keeps the text exactly, less one final newline", async () => {
+    project("filed");
+    const words = "\uFEFFfirst\r\n\n  I'd keep `it`  ";
+    const source = join(root, "reason.txt");
+    writeFileSync(source, words + "\n");
+    const runs = [
+      await verdict("filed", "tie", "--reason-file", source),
+      await ct(["verdict", "filed", "1", "2", "--winner", "tie", "--reason-file", "-"], root, { stdin: words + "\n" }),
+      await ct(["verdict", "filed", "1", "2", "--winner", "tie", "--reason-file", "-"], root, { stdin: "a\n\n\n" }),
+      await ct(["verdict", "filed", "1", "2", "--winner", "tie", "--reason-file=-"], root, { stdin: "no newline" }),
+    ];
+    for (const r of runs) expect(r.code, r.out).toBe(0);
+    expect(read("filed").decisions.map((d) => d.words)).toEqual([words, words, "a\n\n", "no newline"]);
+  }, 90_000);
+
+  it("a reason that cannot be read as typed refuses the verdict", async () => {
+    project("unfiled");
+    const before = stateText("unfiled");
+    const latin = join(root, "latin1.txt");
+    writeFileSync(latin, Buffer.from([0x6b, 0xe9, 0x0a]));
+    const good = join(root, "good.txt");
+    writeFileSync(good, "good\n");
+    const only = "give only one of --reason, --reason-file and --no-reason";
+    const cases: [string[], { stdin?: string | Buffer; env?: Record<string, string> }, string][] = [
+      [["--reason-file", "-"], { stdin: Buffer.from([0x6b, 0xe9, 0x0a]) }, "not valid UTF-8"],
+      [["--reason-file", latin], {}, "not valid UTF-8"],
+      [["--reason-file", "-"], { stdin: " \n\t\n" }, "--reason-file - is blank"],
+      [["--reason-file", "-"], { stdin: "" }, "--reason-file - is blank"],
+      [["--reason-file", "nope.txt"], {}, "cannot read --reason-file nope.txt"],
+      [["--reason-file", "-"], { env: { NODE_OPTIONS: "--import=data:text/javascript,process.stdin.isTTY=true" } }, "stdin is a terminal"],
+      [["--reason-file"], {}, "--reason-file needs a value"],
+      [["--reason", "x", "--reason-file", good], {}, only],
+      [["--reason-file", good, "--no-reason"], {}, only],
+      [["--reason", "x", "--no-reason"], {}, only],
+      [["--reason", "x", "--reason-file", good, "--no-reason"], {}, only],
+      [["--reason=", "--reason-file", good], {}, only],
+    ];
+    for (const [args, io, message] of cases) {
+      const r = await ct(["verdict", "unfiled", "1", "2", "--winner", "2", ...args], root, io);
+      expect(r.code, `${args.join(" ")}: ${r.out}`).toBe(2);
+      expect(r.out, args.join(" ")).toContain(message);
+    }
+    expect(logText("unfiled")).toBe("");
+    expect(stateText("unfiled")).toBe(before);
   }, 120_000);
 
   it("iterate says what follows neither and later", () => {

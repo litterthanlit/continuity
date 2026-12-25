@@ -42,10 +42,9 @@ OWNER_WORDS
    Pass their words this way, so the shell leaves `$`, backticks and quotes as typed:
 
 ```
-npx ct verdict <slug> <best> <new> --winner <n|tie|neither|later> --by owner --reason="$(cat <<'OWNER_WORDS'
+npx ct verdict <slug> <best> <new> --winner <n|tie|neither|later> --by owner --reason-file - <<'OWNER_WORDS'
 <their words>
 OWNER_WORDS
-)"
 ```
 
    Keep `OWNER_WORDS` alone on its line; if their words have that line, pick another closing word.

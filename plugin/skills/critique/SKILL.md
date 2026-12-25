@@ -122,10 +122,9 @@ words as the reason, in this form so the shell leaves them as typed (keep `OWNER
 its line, or pick another closing word if their words have that line):
 
 ```
-npx ct verdict <slug> <a> <b> --winner <n|tie|neither|later> --by owner --reason="$(cat <<'OWNER_WORDS'
+npx ct verdict <slug> <a> <b> --winner <n|tie|neither|later> --by owner --reason-file - <<'OWNER_WORDS'
 <their words>
 OWNER_WORDS
-)"
 ```
 
 A new iteration replaces the best only if it wins overall, meets the creative

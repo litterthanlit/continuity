@@ -48,10 +48,9 @@ CRITIQUE
    alone on its line, or pick another closing word if their words have that line):
 
 ```
-npx ct verdict <slug> <a> <b> --winner <n|tie|neither|later> --by owner --reason="$(cat <<'OWNER_WORDS'
+npx ct verdict <slug> <a> <b> --winner <n|tie|neither|later> --by owner --reason-file - <<'OWNER_WORDS'
 <their words>
 OWNER_WORDS
-)"
 ```
 
 
