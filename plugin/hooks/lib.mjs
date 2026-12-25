@@ -71,7 +71,7 @@ export function sessionBase(sessionId, root) {
   if (typeof sessionId !== "string" || !sessionId) return null;
   try {
     const [commit, time, ...rest] = readFileSync(sessionFile(sessionId, root), "utf8").trim().split(" ");
-    return isCommit(commit) && /^\d+$/.test(time ?? "") && !rest.length ? { commit, time: Number(time) } : null;
+    return (commit === "unborn" || isCommit(commit)) && /^\d+$/.test(time ?? "") && !rest.length ? { commit, time: Number(time) } : null;
   } catch {
     return null;
   }
@@ -82,8 +82,10 @@ export function recordSessionBase(sessionId, root) {
   if (typeof sessionId !== "string" || !sessionId) return;
   try {
     const now = Math.floor(Date.now() / 1000);
-    const head = spawnSync("git", ["rev-parse", "HEAD"], { cwd: root, encoding: "utf8", timeout: 10_000 }).stdout?.trim() ?? "";
-    if (!isCommit(head)) return; // no git, or no commits yet
+    const result = spawnSync("git", ["rev-parse", "--verify", "--quiet", "HEAD"], { cwd: root, encoding: "utf8", timeout: 10_000 });
+    // Exit 1 means HEAD has no commit yet. A non-repo exits 128 and gets no record.
+    const head = result.status === 1 ? "unborn" : result.stdout?.trim();
+    if (head !== "unborn" && !isCommit(head)) return;
     mkdirSync(sessionDir(), { recursive: true });
     writeFileSync(sessionFile(sessionId, root), `${head} ${now}`, { flag: "wx" });
   } catch {
