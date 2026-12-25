@@ -46,7 +46,9 @@ function committedSince(git: (args: string[]) => string, since: string, after?: 
   const mine = email ? ["--fixed-strings", `--committer=<${email}>`] : [];
   const recent = after ? [`--max-age=${after}`] : []; // committer date, inclusive
   try {
-    const out = git(["log", "--format=", "--name-only", "-z", "--no-merges", ...mine, ...recent, `${since}..HEAD`, "--", PROJECTS_DIR]);
+    // A session that began without a commit includes the root commit itself.
+    const range = since === "unborn" ? "HEAD" : `${since}..HEAD`;
+    const out = git(["log", "--format=", "--name-only", "-z", "--no-merges", "--no-renames", "--root", ...mine, ...recent, range, "--", PROJECTS_DIR]);
     return out.split("\0").map((p) => p.replace(/^\n+/, "")).filter(Boolean);
   } catch {
     return []; // unknown commit (rewritten history, shallow clone): keep the uncommitted result
@@ -81,11 +83,11 @@ export function gateStates(since?: string, after?: string): GateState[] {
   let top = "";
   try {
     top = git(["rev-parse", "--show-toplevel"]).trim();
-    porcelain = git(["status", "--porcelain", "-z", "--untracked-files=all", "--", PROJECTS_DIR]);
+    porcelain = git(["status", "--porcelain", "-z", "--no-renames", "--untracked-files=all", "--", PROJECTS_DIR]);
   } catch {
     return []; // not a git checkout: nothing is "being worked on"
   }
-  // -z entries are "XY path" separated by NUL; a rename adds its source path as an extra entry.
+  // --no-renames in both queries reports both sides of a move, even across projects.
   const uncommitted = porcelain.split("\0").filter((e) => e.length >= 4).map((e) => e.slice(3));
   const committed = since ? committedSince(git, since, after) : [];
   const changed = new Set<string>();
@@ -108,10 +110,10 @@ export function gateStates(since?: string, after?: string): GateState[] {
 export const gateStatus: Command = {
   name: "gate-status",
   summary: "Which changed projects have not passed the gate (used by the Stop hook).",
-  usage: "ct gate-status [--since <commit> [--after <unix seconds>]] [--json]",
+  usage: "ct gate-status [--since <commit|unborn> [--after <unix seconds>]] [--json]",
   async run(a) {
     const since = a.flags.since;
-    if (since !== undefined && (typeof since !== "string" || !COMMIT_ID.test(since))) throw new UsageError("--since needs a commit id (7 to 64 hex digits)");
+    if (since !== undefined && since !== "unborn" && (typeof since !== "string" || !COMMIT_ID.test(since))) throw new UsageError("--since needs a commit id (7 to 64 hex digits) or unborn");
     const after = a.flags.after;
     if (after !== undefined && (typeof after !== "string" || !/^\d+$/.test(after))) throw new UsageError("--after needs a time in unix seconds (digits only)");
     const states = gateStates(since, after);
