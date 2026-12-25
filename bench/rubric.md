@@ -14,12 +14,42 @@ The bench measures **the harness**, not one video: run every brief through
 | Iterations | `ct status` | ≤ 4 to ship |
 | Wall time / cost | headless run JSON | trending down |
 
-## Across harness versions (pairwise)
-For each brief, `bench/run.ts compare <runA> <runB>` builds side-by-side packs of
-the two finished videos (both orders). A judge (human or the `critic` agent)
-picks a winner per axis and overall; ties keep the older run. The harness change
-is an improvement when it wins more briefs than it loses and no brief regresses
-on the gate.
+## Across harness versions (blind pairs)
+
+A person decides. `pnpm bench compare <runA> <runB>` pairs the two runs' videos by brief and
+trial and packs each pair twice, `out/judge/<cmp>/<pair>/pass-1|2/{A,B}.mp4`, the second pass
+reversed. Metadata is stripped, so nothing in a pack names a run. Show the judge one pass and
+the brief; keep `out/judge-keys/` to yourself. Record each pick before anything is revealed:
+
+```
+pnpm bench judge <cmp> <pair> --pass 1 --pick A|B|tie|neither [--note "…"]
+pnpm bench tally <cmp>
+```
+
+A pick is final. Two passes that disagree make the pair a tie. Picks are committed with the
+comparison (`bench/results/<cmp>.picks.jsonl`); notes stay in `out/judge/<cmp>/notes.jsonl`,
+because the repository is public. Keep that file out of what you hand to a second judge.
+
+### Four steps
+1. **Same against same.** `pnpm bench run --repeat 2`, then `compare <run> --self` pairs trial 1
+   with 2 and 3 with 4 of each brief. It shows how much two videos of one harness differ, and how
+   often the judge prefers one anyway. It never decides anything.
+2. **Four briefs, as a process check.** Run and judge four pairs to find broken runs and unclear
+   questions. It proves nothing: two identical systems win three of four 31% of the time.
+3. **Ten pairs, to decide.** A side is better only with at least 10 judged pairs of which it wins
+   at least 8 (and more than the other side). Anything else is `not proven`, and the older
+   harness stays.
+4. **Read the numbers.** `briefs` counts every pair, failed runs included. `judged` is the pairs
+   with a pick. A missing video is listed on its own line and is never a win for the other side.
+   `tie` and `neither` are judged and nobody's win. `luck` is the one-sided sign test on the
+   leading side's wins and losses: how often identical systems would give a side named in
+   advance that lead (either side leading is about twice as likely). Which run is which appears
+   once every pair with both videos has a pick.
+
+### Reported apart
+Quality (critique scores and picks), technical results (gate, render QC, motion, time, cost)
+and originality are separate findings. None stands in for another: a change that wins the picks
+but regresses the gate is not an improvement.
 
 ## Axis anchors (from the critique skill)
 - **Intent** — the brief's one message lands in the first 2s; CTA unmistakable.
@@ -36,6 +66,6 @@ actual release approval. A sampled review can pass the creative rubric while pla
 approval remains pending. Earlier results with missing evidence stay unverified. Cost
 per approval includes failed attempts.
 
-`pnpm bench compare <runA> <runB>` pairs matching briefs in trial order. Keep the rendered
-files available locally. Send each judge only one pass and the brief. The second pass reverses
-the randomized first order. Keep key.json separate until both verdicts are recorded.
+A measured run uses project settings only (`--setting-sources project`) with auto memory off, so
+the runner's own settings, plugins or memory cannot tilt it. Results record `claudeVersion` and
+`isolated`. Keep the rendered files available locally until the comparison is judged.
