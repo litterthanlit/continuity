@@ -118,7 +118,7 @@ export const verdict: Command = {
     if (!noReason && !reason?.trim()) throw new UsageError("say why with --reason, or --no-reason if none was given");
     const known = readState(slug).iterations;
     if (![na, nb].every((n) => known.some((i) => i.n === n))) throw new UsageError("unknown iteration");
-    // One locked step: the decision is appended and best moves, or neither.
+    // Both under one lock. A crash between them keeps the decision and leaves best unmoved.
     const saved = updateState(slug, (s) => {
       const get = (n: number) => s.iterations.find((i) => i.n === n)!;
       const cutOf = (n: number) => ({ iteration: n, hash: get(n).hash, digest: get(n).render?.digest });
