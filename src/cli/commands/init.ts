@@ -1,9 +1,9 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { dirname, join, relative } from "node:path";
-import { CONFIG_FILE, PKG_ROOT, PROJECTS_DIR, WORK_CONFIG, WORK_ROOT, depDir, rel } from "../../paths.js";
+import { dirname, isAbsolute, join, relative } from "node:path";
+import { BUILD_DIR, CONFIG_FILE, OUT_DIR, PKG_ROOT, PROJECTS_DIR, WORK_CONFIG, WORK_ROOT, depDir, rel } from "../../paths.js";
 import { flagBool, UsageError } from "../lib/args.js";
 import type { Command } from "../lib/command.js";
-import { color, log, ok } from "../lib/log.js";
+import { color, log, ok, warn } from "../lib/log.js";
 import { emitResult } from "../lib/result.js";
 import { doctor } from "./doctor.js";
 import { ensureEsmProjects } from "./new.js";
@@ -83,6 +83,27 @@ function projectsTsconfig(): string {
   );
 }
 
+/**
+ * Git matches only paths written from the folder that holds the .gitignore, so `./videos`,
+ * `videos/` and absolute paths are rewritten. A folder outside the repo cannot have a rule.
+ */
+function ignoreRules(): string {
+  let text = template("gitignore");
+  for (const [name, dir] of [["projects", PROJECTS_DIR], ["build", BUILD_DIR], ["out", OUT_DIR]]) {
+    const path = posix(relative(WORK_ROOT, dir));
+    const outside = path === ".." || path.startsWith("../") || isAbsolute(path);
+    if (outside) warn(`no .gitignore rules for ${dir}, which is outside this repo`);
+    // The repo itself is a fine projects folder ("/*/.continuity/*"); as build or out it gets no rule.
+    const drop = outside || (!path && name !== "projects");
+    text = text
+      .split("\n")
+      .filter((line) => !drop || !line.includes(`{{${name}}}`))
+      .join("\n")
+      .replaceAll(`{{${name}}}`, path);
+  }
+  return text;
+}
+
 function mergePermissions(file: string): string[] {
   let settings: { permissions?: { allow?: string[] } } & Record<string, unknown> = {};
   if (existsSync(file)) settings = JSON.parse(readFileSync(file, "utf8"));
@@ -120,10 +141,7 @@ export const init: Command = {
       done(`wrote ${rel(tsconfig)} (editor types for scene files)`);
     }
 
-    const ignore = template("gitignore")
-      .replaceAll("{{projects}}", posix(WORK_CONFIG.projectsDir))
-      .replaceAll("{{build}}", posix(WORK_CONFIG.buildDir))
-      .replaceAll("{{out}}", posix(WORK_CONFIG.outDir));
+    const ignore = ignoreRules();
     const gi = upsertBlock(join(WORK_ROOT, ".gitignore"), ignore, (s) => `# continuity:begin\n${s}\n# continuity:end`);
     if (gi !== "unchanged") done(`${gi} .gitignore`);
 

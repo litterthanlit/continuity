@@ -264,6 +264,22 @@ describe("ct score", () => {
     expect(check()).toBe("earlier cut");
   });
 
+  // Both renders can have the same bytes, so only the record says which one is the cut now.
+  it("a draft's review does not stand for a final render with the same bytes", async () => {
+    const slug = "samebytes";
+    project(slug);
+    const digest = rendered(slug, true);
+    const { addReview, standing } = await reviews();
+    const [it] = store.readState(slug).iterations;
+    const cut = { digest, editorial: review.editorialHash(slug), draft: true };
+    const r = addReview(slug, 1, { at: it.createdAt, iteration: it.n, hash: it.hash, scores: { mean: 4 }, cut });
+    expect(standing(slug, r, it, true)).toBe("current");
+    const final = join(store.iterationDir(slug, 1), "render.mp4");
+    writeFileSync(final, readFileSync(join(store.iterationDir(slug, 1), "render-draft.mp4")));
+    it.render = { file: relative(root, final), draft: false, at: "", digest };
+    expect(standing(slug, r, it, true)).toBe("earlier cut");
+  });
+
   it("an old iteration's critique.md is still read", async () => {
     project("legacy");
     writeFileSync(join(store.iterationDir("legacy", 1), "critique.md"), "from before\n");
