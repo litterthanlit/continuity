@@ -1,6 +1,6 @@
 /** `ct init` in throwaway repos: it must not drop or overwrite what is the user's. */
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
@@ -118,3 +118,93 @@ describe("ct init", () => {
     expect(ignored(root, "demo/.continuity/report.md")).toBe(false);
   });
 });
+
+describe("ct init: what is the user's stays", () => {
+  const read = (root: string, name = ".gitignore") => readFileSync(join(root, name), "utf8");
+  const gitRepo = (files: Record<string, string>) => {
+    const root = repo({ "package.json": "{}\n", ...files });
+    expect(spawnSync("git", ["init", "-q"], { cwd: root }).status).toBe(0);
+    return root;
+  };
+  const ignored = (root: string, path: string) => {
+    const r = spawnSync("git", ["check-ignore", "-q", "--", path], { cwd: root, encoding: "utf8", env: { ...process.env, GIT_CONFIG_GLOBAL: "/dev/null", XDG_CONFIG_HOME: join(root, ".none") } });
+    expect([0, 1], `${path}: ${r.stderr}`).toContain(r.status);
+    return r.status === 0;
+  };
+  const review = "demo/.continuity/review.md";
+
+  it.each(["\n", "\r\n"])("a line that only mentions a marker is not one (line ends %j)", (eol) => {
+    const BEGIN = "<!-- continuity:begin (managed by `npx ct init`) -->";
+    const gitignore = ["# ct keeps the lines from # continuity:begin to # continuity:end", "mine/", "# continuity:begin ", "/old/./", "# continuity:end  ", "after/", ""];
+    const claude = [`The block starts at ${BEGIN} below.`, "keep me", `${BEGIN} `, "old block", "<!-- continuity:end -->", "after", ""];
+    const root = gitRepo({ ".gitignore": gitignore.join(eol), "CLAUDE.md": claude.join(eol) });
+    expect(init(root).status).toBe(0);
+    expect(read(root).startsWith(gitignore.slice(0, 2).join(eol) + eol + "# continuity:begin\n")).toBe(true);
+    expect(read(root).endsWith("# continuity:end  " + eol + "after/" + eol)).toBe(true);
+    expect(read(root)).not.toContain("/old/./");
+    expect(read(root, "CLAUDE.md").startsWith(claude.slice(0, 2).join(eol) + eol + BEGIN + "\n")).toBe(true);
+    expect(read(root, "CLAUDE.md").endsWith("<!-- continuity:end -->" + eol + "after" + eol)).toBe(true);
+    expect(read(root, "CLAUDE.md")).not.toContain("old block");
+  });
+
+  it("moves lines it never wrote to below the .gitignore block, and drops every form of its own", () => {
+    const root = gitRepo({ "continuity.json": '{ "projectsDir": "videos", "buildDir": "work/build", "outDir": "work/out" }\n' });
+    const theirs = ["# my own notes", "secret.env", "/dist/", "!videos/*/.continuity/notes.md", "videos/*/.continuity/report.md.bak"];
+    const tails = ["*/.continuity/*", "!*/.continuity/report.md", "!*/.continuity/poster.png", "!*/.continuity/sheet.png", "!*/.continuity/motion.png", "*-campaign-*s-*x*-????????????/"];
+    const old = ["./videos/", "videos//", `${root}/videos/`, "../elsewhere/"].flatMap((prefix) => tails.map((t) => (t.startsWith("!") ? `!${prefix}${t.slice(1)}` : prefix + t)));
+    old.push("/./work/build/", "/work/out//", `/${root}/work/build/`, "/../renders/", "/./");
+    writeFileSync(join(root, ".gitignore"), ["before/", "# continuity:begin", theirs[0], ...old.slice(0, 9), theirs[1], theirs[2], ...old.slice(9), theirs[3], theirs[4], "# continuity:end", "after/", ""].join("\n"));
+    const r = init(root, "--no-claude");
+    expect(r.status).toBe(0);
+    const once = read(root);
+    expect(once.endsWith(["# continuity:end", ...theirs, "after/", ""].join("\n"))).toBe(true);
+    expect(once.startsWith("before/\n# continuity:begin\n")).toBe(true);
+    for (const line of old) expect(once.split("\n"), line).not.toContain(line);
+    expect(r.stdout).toContain("moved below the Continuity block");
+    for (const line of theirs) expect(r.stdout).toContain(line);
+    for (const path of ["secret.env", "dist/a", `videos/${review}`, "work/build/a", "work/out/a"]) expect(ignored(root, path), path).toBe(true);
+    expect(ignored(root, "videos/demo/.continuity/notes.md")).toBe(false);
+    const again = init(root, "--no-claude");
+    expect(again.stdout).not.toContain("moved below");
+    expect(read(root)).toBe(once);
+  });
+
+  it.each(["!videos", "#videos", "[a]", "a$$b", "a$&b", "a*b?", "videos ", ...(process.platform === "win32" ? [] : ["a\\b"])])("a folder named %j gets rules that match it", (name) => {
+    const config = { projectsDir: name, buildDir: `work/${name}`, outDir: `${name}-out` };
+    const root = gitRepo({ "continuity.json": JSON.stringify(config) });
+    expect(init(root, "--no-claude").status).toBe(0);
+    for (const path of [`${name}/${review}`, `work/${name}/a`, `${name}-out/a`]) expect(ignored(root, path), path).toBe(true);
+    expect(ignored(root, `${name}/demo/.continuity/report.md`)).toBe(false);
+    // What the name would match if Git read it as a pattern.
+    if (name === "a*b?") expect(ignored(root, `aZbZ/${review}`)).toBe(false);
+    for (const path of [`a/${review}`, `videos/${review}`]) if (!["videos", "a"].includes(name)) expect(ignored(root, path), path).toBe(false);
+  });
+
+  /** A link to a folder, removed with the other temporary files. */
+  function link(target: string): string {
+    const path = join(repo({}), "link");
+    symlinkSync(target, path, "dir");
+    return path;
+  }
+
+  it.each(["the root is reached through a link", "the folders are named through a link"])("is not outside the repo when %s", (how) => {
+    const root = gitRepo({});
+    const other = link(root);
+    const [run, named] = how.startsWith("the root") ? [other, root] : [root, other];
+    writeFileSync(join(root, "continuity.json"), JSON.stringify({ projectsDir: join(named, "videos"), buildDir: join(named, "work", "build"), outDir: join(named, "out") }));
+    const r = init(run, "--no-claude");
+    expect(r.status).toBe(0);
+    expect(r.stdout).not.toContain("outside this repo");
+    for (const path of [`videos/${review}`, "work/build/a", "out/a"]) expect(ignored(root, path), path).toBe(true);
+  });
+
+  it("writes rules for the real folder when the projects folder is a link inside the repo", () => {
+    const root = gitRepo({ "continuity.json": '{ "projectsDir": "videos" }\n' });
+    mkdirSync(join(root, "media", "videos"), { recursive: true });
+    symlinkSync(join("media", "videos"), join(root, "videos"), "dir");
+    expect(init(root, "--no-claude").status).toBe(0);
+    expect(ignored(root, `media/videos/${review}`)).toBe(true);
+    expect(ignored(root, "media/videos/demo/.continuity/report.md")).toBe(false);
+  });
+});
+
