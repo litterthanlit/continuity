@@ -1,4 +1,7 @@
-/** The bench's judging: picks are stored before the key is revealed, and luck is stated. No `claude` call, no paid run. */
+/**
+ * The bench's judging: picks are stored before the key is revealed, and luck is stated. No `claude` call, no paid run.
+ * The judging rules copy arbitrary bytes as videos, so they need no ffmpeg; only the real packing does (CT_SLOW=1).
+ */
 import { spawnSync } from "node:child_process";
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -7,6 +10,8 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import * as bench from "../bench/judge.js";
 import type { Comparison, Outcome } from "../bench/judge.js";
 import { PKG_ROOT } from "../src/paths.js";
+
+const slow = process.env.CT_SLOW === "1";
 
 const comparison = (pairs: number, kind: Comparison["kind"] = "change", missing: Comparison["pairs"][number]["missing"][] = []): Comparison => ({
   id: "cmp-1", at: "", kind, left: { run: "old-run" }, right: { run: "new-run" },
@@ -120,11 +125,7 @@ describe("compare, judge, tally", () => {
 
   beforeAll(() => {
     tmp = mkdtempSync(join(tmpdir(), "ct-judging-"));
-    for (const [name, colour, run] of [["red", "red", A], ["blue", "blue", B]]) {
-      const r = spawnSync("ffmpeg", ["-v", "error", "-f", "lavfi", "-i", `color=${colour}:s=64x64:d=0.2:r=10`,
-        "-metadata", `title=bench-${run}`, "-metadata:s:v:0", `handler_name=bench-${run}`, "-pix_fmt", "yuv420p", join(tmp, `${name}.mp4`)]);
-      expect(r.status).toBe(0);
-    }
+    for (const name of ["red", "blue"]) writeFileSync(join(tmp, `${name}.mp4`), `${name} video`);
   });
   afterAll(() => rmSync(tmp, { recursive: true, force: true }));
 
@@ -140,23 +141,15 @@ describe("compare, judge, tally", () => {
     fresh("main");
     writeRun(A, [["one", "red"], ["two", "red"], ["three", "red"]]);
     writeRun(B, [["one", "blue"], ["two", "blue"], ["three"]]);
-    const { comparison: c } = bench.compare(dirs, A, B);
+    const { comparison: c } = bench.compare(dirs, A, B, copyFileSync);
 
     expect(c.kind).toBe("change");
     expect(c.pairs.map((p) => [p.id, p.brief, p.missing])).toEqual([["p1", "one", undefined], ["p2", "two", undefined], ["p3", "three", "right"]]);
-    // The originals do name their run in the container; the packed copies must not.
-    expect(readFileSync(join(tmp, "red.mp4")).includes(`bench-${A}`)).toBe(true);
     const shared = walk(join(dirs.out, "judge"));
     for (const f of shared) {
       expect(f.slice(dirs.out.length)).not.toContain(A);
       expect(f.slice(dirs.out.length)).not.toContain(B);
       expect(f).not.toContain("key");
-    }
-    for (const f of shared.filter((f) => f.endsWith(".mp4"))) {
-      const probe = spawnSync("ffprobe", ["-v", "error", "-show_format", "-show_streams", f], { encoding: "utf8" });
-      expect(probe.status).toBe(0);
-      expect(probe.stdout).not.toContain("bench-");
-      expect(readFileSync(f).includes("bench-")).toBe(false);
     }
     expect(existsSync(join(dirs.out, "judge-keys", c.id, "p1.json"))).toBe(true);
     // The committed comparison has no A/B answer in it.
@@ -217,7 +210,7 @@ describe("compare, judge, tally", () => {
     fresh("swapped");
     writeRun(A, [["one", "red"]], { artifactDigest: "0".repeat(64) });
     writeRun(B, [["one", "blue"]]);
-    expect(bench.compare(dirs, A, B).comparison.pairs[0].missing).toBe("left");
+    expect(bench.compare(dirs, A, B, copyFileSync).comparison.pairs[0].missing).toBe("left");
   });
 
   it("pairs by brief and trial, and calls a same revision and model the same", () => {
@@ -226,7 +219,7 @@ describe("compare, judge, tally", () => {
     // No `trial` in A (an older file): the order of repeats gives it. B was stopped before its second trial of `one`.
     writeRun(A, [["one", "red"], ["two", "red"], ["one", "red"]], same);
     writeRun(B, [["two", "blue"], ["one", "blue"]], same);
-    const { comparison: c } = bench.compare(dirs, A, B);
+    const { comparison: c } = bench.compare(dirs, A, B, copyFileSync);
     expect(c.kind).toBe("same");
     expect(c.pairs.map((p) => [p.brief, p.trial, p.missing])).toEqual([["one", 1, undefined], ["two", 1, undefined], ["one", 2, "right"]]);
   });
@@ -234,7 +227,7 @@ describe("compare, judge, tally", () => {
   it("pairs a run with itself and reports the odd one out", () => {
     fresh("self");
     writeRun(A, [["one", "red"], ["one", "blue"], ["one", "red"], ["two", "red"], ["two", "blue"]]);
-    const { comparison: c, odd } = bench.compare(dirs, A);
+    const { comparison: c, odd } = bench.compare(dirs, A, undefined, copyFileSync);
     expect(c.kind).toBe("same");
     expect(c.pairs.map((p) => [p.brief, p.trial])).toEqual([["one", 1], ["two", 1]]);
     expect(odd).toEqual(["one trial 3"]);
@@ -248,16 +241,22 @@ describe("compare, judge, tally", () => {
     expect(bench.kindOf(bench.refOf("x", bench.loadRun(committed, runs[0])), bench.refOf("y", bench.loadRun(committed, runs[1])))).toBe("change");
   });
 
+  const cli = (args: string[], env: Record<string, string> = {}) =>
+    spawnSync(process.execPath, ["--import", "tsx", join(PKG_ROOT, "bench/run.ts"), ...args], {
+      cwd: PKG_ROOT, encoding: "utf8", env: { ...process.env, BENCH_RESULTS: dirs.results, BENCH_OUT: dirs.out, ...env },
+    });
+
   it("says when a same-against-same could not be recognised", () => {
     const line = /same-against-same could not be recognised/;
     fresh("unknown-model");
+    // No videos: nothing to pack, so the command runs without ffmpeg.
     const said = (a: Record<string, unknown>, b: Record<string, unknown>) => {
-      writeRun(A, [["one", "red"]], a);
-      writeRun(B, [["one", "blue"]], b);
-      const r = spawnSync(process.execPath, ["--import", "tsx", join(PKG_ROOT, "bench/run.ts"), "compare", A, B], {
-        cwd: PKG_ROOT, encoding: "utf8", env: { ...process.env, BENCH_RESULTS: dirs.results, BENCH_OUT: dirs.out },
-      });
+      writeRun(A, [["one"]], a);
+      writeRun(B, [["one"]], b);
+      const r = cli(["compare", A, B]);
       expect(r.status).toBe(0);
+      expect(r.stdout).not.toContain(A);
+      expect(r.stdout).not.toContain(B);
       return r.stdout;
     };
     expect(said({ revision: "abc" }, { revision: "abc" })).toMatch(line);
@@ -271,30 +270,69 @@ describe("compare, judge, tally", () => {
     fresh("cli");
     writeRun(A, [["one", "red"]]);
     writeRun(B, [["one", "blue"]]);
+    const id = bench.compare(dirs, A, B, copyFileSync).comparison.id;
     const resultFile = join(tmp, "cli", "result.json");
-    const cli = (...args: string[]) => spawnSync(process.execPath, ["--import", "tsx", join(PKG_ROOT, "bench/run.ts"), ...args], {
-      cwd: PKG_ROOT, encoding: "utf8", env: { ...process.env, BENCH_RESULTS: dirs.results, BENCH_OUT: dirs.out, CT_RESULT_FILE: resultFile },
-    });
-    const made = cli("compare", A, B);
-    expect(made.status).toBe(0);
-    expect(made.stdout).not.toContain(A);
-    expect(made.stdout).not.toContain(B);
-    const id = (JSON.parse(readFileSync(resultFile, "utf8")) as { comparison: string }).comparison;
-    const judged = cli("judge", id, "p1", "--pass", "1", "--pick", "B", "--note", "private words");
+    const judged = cli(["judge", id, "p1", "--pass", "1", "--pick", "B", "--note", "private words"], { CT_RESULT_FILE: resultFile });
     expect(judged.status).toBe(0);
     expect(judged.stdout.split("\n")[0]).toBe("recorded");
     expect(judged.stdout).toContain("judge-notes");
     expect(judged.stdout).not.toMatch(/left|right/);
     for (const run of [A, B]) expect(judged.stdout).not.toContain(run);
-    expect(cli("judge", id, "p1", "--pass", "1", "--pick", "A").status).toBe(1);
-    expect(cli("judge", id, "p1", "--pass", "3", "--pick", "A").status).toBe(2);
-    const progress = cli("tally", id).stdout;
+    expect(JSON.parse(readFileSync(resultFile, "utf8"))).toMatchObject({ recorded: true });
+    expect(cli(["judge", id, "p1", "--pass", "1", "--pick", "A"]).status).toBe(1);
+    expect(cli(["judge", id, "p1", "--pass", "3", "--pick", "A"]).status).toBe(2);
+    const progress = cli(["tally", id]).stdout;
     expect(progress).toContain("1 of 1 pairs judged");
     expect(progress).not.toContain("decision");
-    expect(cli("tally", id, "--reveal").stdout).toContain("decision: not proven");
-    const late = cli("judge", id, "p1", "--pass", "2", "--pick", "A");
+    expect(cli(["tally", id, "--reveal"]).stdout).toContain("decision: not proven");
+    const late = cli(["judge", id, "p1", "--pass", "2", "--pick", "A"]);
     expect([late.status, late.stderr.trim()]).toEqual([1, "this comparison is closed"]);
-    expect(cli("summary", id).status).toBe(2);
-    expect(cli("compare", A, "--self", B).status).toBe(2);
+    expect(cli(["summary", id]).status).toBe(2);
+    expect(cli(["compare", A, "--self", B]).status).toBe(2);
+  });
+
+  it("fails by name without ffmpeg, leaving no half-made comparison", () => {
+    fresh("no-ffmpeg");
+    writeRun(A, [["one", "red"]]);
+    writeRun(B, [["one", "blue"]]);
+    const r = cli(["compare", A, B], { HYPERFRAMES_FFMPEG_PATH: join(tmp, "no-such-ffmpeg") });
+    expect(r.status).toBe(1);
+    expect(r.stderr).toMatch(/cannot run ffmpeg .*no-such-ffmpeg/);
+    expect(readdirSync(dirs.results).sort()).toEqual([`${A}.json`, `${B}.json`]);
+    for (const folder of ["judge", "judge-keys"]) {
+      const made = join(dirs.out, folder);
+      expect(existsSync(made) ? readdirSync(made) : []).toEqual([]);
+    }
+  });
+
+  it.skipIf(!slow)("packs with ffmpeg from the command line: metadata gone, streams unchanged", () => {
+    fresh("real");
+    for (const [name, colour, run] of [["real-red", "red", A], ["real-blue", "blue", B]]) {
+      const r = spawnSync("ffmpeg", ["-v", "error", "-f", "lavfi", "-i", `color=${colour}:s=64x64:d=0.2:r=10`,
+        "-metadata", `title=bench-${run}`, "-metadata:s:v:0", `handler_name=bench-${run}`, "-pix_fmt", "yuv420p", join(tmp, `${name}.mp4`)]);
+      expect(r.status).toBe(0);
+    }
+    const streams = (f: string) => spawnSync("ffmpeg", ["-v", "error", "-i", f, "-map", "0", "-c", "copy", "-f", "streamhash", "-"], { encoding: "utf8" }).stdout;
+    writeRun(A, [["one", "real-red"]]);
+    writeRun(B, [["one", "real-blue"]]);
+    // The originals do name their run in the container; the packed copies must not.
+    expect(readFileSync(join(tmp, "real-red.mp4")).includes(`bench-${A}`)).toBe(true);
+    const resultFile = join(tmp, "real", "result.json");
+    const made = cli(["compare", A, B], { CT_RESULT_FILE: resultFile });
+    expect(made.status).toBe(0);
+    expect(made.stdout).not.toContain(A);
+    expect(made.stdout).not.toContain(B);
+    const id = (JSON.parse(readFileSync(resultFile, "utf8")) as { comparison: string }).comparison;
+    const packed = ["A", "B"].map((letter) => pack(id, "p1", 1, letter));
+    for (const f of packed) {
+      const probe = spawnSync("ffprobe", ["-v", "error", "-show_format", "-show_streams", f], { encoding: "utf8" });
+      expect(probe.status).toBe(0);
+      expect(probe.stdout).not.toContain("bench-");
+      expect(readFileSync(f).includes("bench-")).toBe(false);
+    }
+    expect(packed.map(streams).sort()).toEqual([streams(join(tmp, "real-red.mp4")), streams(join(tmp, "real-blue.mp4"))].sort());
+    expect(streams(packed[0])).toContain("SHA256=");
+    expect(cli(["judge", id, "p1", "--pass", "1", "--pick", "A"]).status).toBe(0);
+    expect(cli(["tally", id, "--reveal"]).stdout).toContain("decision: not proven");
   });
 });

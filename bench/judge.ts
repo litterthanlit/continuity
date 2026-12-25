@@ -10,7 +10,7 @@
  */
 import { randomInt } from "node:crypto";
 import { spawnSync } from "node:child_process";
-import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve, sep } from "node:path";
 import { UsageError } from "../src/cli/lib/args.js";
 import { digest } from "../src/cli/lib/review.js";
@@ -166,11 +166,15 @@ function video(dirs: Dirs, r: RunResult | undefined): { path: string; digest: st
   return { path, digest: d };
 }
 
+/** Puts one video into a pack. */
+export type Packer = (src: string, dst: string) => void;
+
 /** Streams unchanged, container metadata dropped: it could name the run. */
-function strip(src: string, dst: string) {
+const strip: Packer = (src, dst) => {
   const r = spawnSync(FFMPEG, ["-v", "error", "-i", src, "-map", "0", "-c", "copy", "-map_metadata", "-1", "-fflags", "+bitexact", dst], { encoding: "utf8" });
-  if (r.status !== 0) throw new Error(`ffmpeg could not pack ${src}: ${r.stderr || r.error?.message}`);
-}
+  if (r.error) throw new Error(`cannot run ffmpeg (${r.error.message}): install it or set HYPERFRAMES_FFMPEG_PATH`);
+  if (r.status !== 0) throw new Error(`ffmpeg could not pack ${src}: ${r.stderr}`);
+};
 
 const packDir = (dirs: Dirs, cmp: string) => join(dirs.out, "judge", cmp);
 const passDir = (dirs: Dirs, cmp: string, pair: string, pass: number) => join(packDir(dirs, cmp), pair, `pass-${pass}`);
@@ -184,7 +188,7 @@ interface Key { first: "left" | "right"; digests: Record<"1" | "2", { A: string;
 type Slot = { brief: string; trial: number; left?: RunResult; right?: RunResult };
 
 /** Pair two runs by brief and trial, or (without `b`) trials 1+2, 3+4 … of one run with itself. */
-export function compare(dirs: Dirs, a: string, b?: string): { comparison: Comparison; packs: string; odd: string[] } {
+export function compare(dirs: Dirs, a: string, b?: string, pack: Packer = strip): { comparison: Comparison; packs: string; odd: string[] } {
   const ra = withTrials(loadRun(dirs, a));
   const slots: Slot[] = [];
   const odd: string[] = [];
@@ -217,7 +221,7 @@ export function compare(dirs: Dirs, a: string, b?: string): { comparison: Compar
   const at = new Date().toISOString();
   const id = `cmp-${at.replace(/\D/g, "")}`;
   mkdirSync(join(dirs.out, "judge-keys", id), { recursive: true });
-  const pairs = slots.map((slot, i): Pair => {
+  const packPair = (slot: Slot, i: number): Pair => {
     const pairId = `p${i + 1}`;
     const videos = { left: video(dirs, slot.left), right: video(dirs, slot.right) };
     const pair: Pair = { id: pairId, brief: slot.brief, trial: slot.trial, left: videos.left?.digest, right: videos.right?.digest };
@@ -228,13 +232,21 @@ export function compare(dirs: Dirs, a: string, b?: string): { comparison: Compar
     for (const [pass, A, B] of [[1, first, second], [2, second, first]] as const) {
       const dir = passDir(dirs, id, pairId, pass);
       mkdirSync(dir, { recursive: true });
-      strip(videos[A]!.path, join(dir, "A.mp4"));
-      strip(videos[B]!.path, join(dir, "B.mp4"));
+      pack(videos[A]!.path, join(dir, "A.mp4"));
+      pack(videos[B]!.path, join(dir, "B.mp4"));
       digests[pass] = { A: digest(join(dir, "A.mp4")), B: digest(join(dir, "B.mp4")) };
     }
     writeFileSync(keyFile(dirs, id, pairId), JSON.stringify({ first, digests } satisfies Key));
     return pair;
-  });
+  };
+  let pairs: Pair[];
+  try {
+    pairs = slots.map(packPair);
+  } catch (e) {
+    // Nothing is published yet: drop the partial packs and keys too.
+    for (const dir of [packDir(dirs, id), join(dirs.out, "judge-keys", id)]) rmSync(dir, { recursive: true, force: true });
+    throw e;
+  }
   const comparison: Comparison = { id, at, kind, left, right, pairs };
   mkdirSync(dirs.results, { recursive: true });
   writeFileSync(join(dirs.results, `${id}.json`), JSON.stringify(comparison, null, 2) + "\n");
