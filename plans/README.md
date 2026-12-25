@@ -19,6 +19,8 @@ Written by the `improve` audit on 2026-12-24 against `0085ceb`. Numbers continue
 | [022](022-feedback-word-for-word.md) | Your feedback is kept word for word | P1 | S | 021, 024 | TODO |
 | [023](023-blind-picks-are-counted.md) | Blind picks are stored and counted honestly | P1 | M | — | TODO |
 | [024](024-how-alike-are-two-films.md) | See how alike two films are | P1 | M | — | TODO |
+| [028](028-the-board-file.md) | A board file says where everything sits, and one function reads it | P1 | M | 018–022 merged | TODO |
+| [029](029-boards-you-can-look-at.md) | `ct board` draws the storyboard before any scene is built | P1 | M | 028 | TODO |
 
 Status: TODO, IN PROGRESS, DONE, BLOCKED (reason), REJECTED (reason).
 
@@ -30,7 +32,8 @@ Status: TODO, IN PROGRESS, DONE, BLOCKED (reason), REJECTED (reason).
 
 - 018–024 are the studio programme's first two phases. They merge into `claude/studio`, not `main`, so
   unfinished features do not reach plugin users. 018 → 019 → 020 → 021 → 022 is one stack; 023 and 024 run beside it.
-- 025 onward are outlined, not written. The reliability lane numbers its plans from 060.
+- 028 → 029 start pre-production. They need nothing from 025–027, and also merge into `claude/studio`.
+- 025–027 and 030 onward are outlined, not written. The reliability lane numbers its plans from 060.
 
 ## Found, not yet planned
 
