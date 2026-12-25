@@ -53,20 +53,25 @@ export const score: Command = {
       if (st.best === it.n && !pass) delete st.best;
       const promoted = pass && st.best === undefined && !!rec.gate?.ok;
       if (promoted) st.best = it.n;
-      return { record, promoted, best: st.best ?? null };
+      return { record, promoted, best: st.best ?? null, last: st.iterations.at(-1)!.n };
     });
     const critiqueFile = saved.record.critique && join(reviewsDir(slug, it.n), saved.record.critique);
     ok(`iteration ${it.n}, review ${saved.record.id}: ${AXES.map((k) => `${k} ${scores[k]}`).join(" · ")} (mean ${mean})`);
     if (saved.promoted) ok(`iteration ${it.n} is the first scored iteration with a clean gate — marked best`);
     emitResult({ iteration: it.n, review: saved.record.id, critique: critiqueFile, scores: { ...scores, mean }, passesBar: pass, best: saved.best });
-    log(pass ? "Creative scores pass. Run ct release to verify delivery readiness." : "below the bar (every axis must be ≥ 4) — fix the top issues and iterate.");
+    const next = saved.last === it.n ? "Run ct release to verify delivery readiness." : `ct release signs off only the latest iteration (#${saved.last}), not this one.`;
+    log(pass ? `Creative scores pass. ${next}` : "below the bar (every axis must be ≥ 4) — fix the top issues and iterate.");
     return 0;
   },
 };
 
 /** The critique's text from `--file` or `--critique`; undefined when there is none. */
 function critiqueInput(file: string | undefined, text: string | undefined): string | undefined {
-  if (file === undefined) return text ? (text.endsWith("\n") ? text : text + "\n") : undefined;
+  if (file === undefined) {
+    if (text === undefined) return;
+    if (!text.trim()) throw new UsageError("--critique is blank");
+    return text.endsWith("\n") ? text : text + "\n";
+  }
   if (text !== undefined) throw new UsageError("give --file or --critique, not both");
   let read: string;
   try {
