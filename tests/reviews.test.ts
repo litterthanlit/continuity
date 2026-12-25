@@ -536,23 +536,60 @@ Keep (don't touch): the carry into the end card
     expect(reviewNames("terminal")).toEqual([]);
   }, 60_000);
 
+  /** A project with two checked iterations; #1 was reviewed with a critique, then #2 with one. */
+  async function twice(slug: string) {
+    project(slug);
+    writeFileSync(file(slug, "scenes", "a.tsx"), "export default 2;\n");
+    store.recordCheck(slug, sourceHash(slug).combined, []);
+    await score(slug, 4, "--iteration", "1", "--critique", "about the first");
+    await score(slug, 4, "--critique", "about the second");
+  }
+  const reviewFile = (slug: string, n: number, name: string) => join(store.iterationDir(slug, n), "reviews", name);
+  const latestLine = async (slug: string) => {
+    const r = await ct(["status", slug]);
+    expect(r.code, r.out).toBe(0);
+    return r.out.split("\n").filter((l) => l.includes("latest critique"));
+  };
+
   it("status prints where the latest critique is", async () => {
-    project("where");
-    writeFileSync(file("where", "scenes", "a.tsx"), "export default 2;\n");
-    store.recordCheck("where", sourceHash("where").combined, []);
-    const path = (n: number, id: string) => relative(root, join(store.iterationDir("where", n), "reviews", id + ".md"));
-    const latest = async () => (await ct(["status", "where"])).out.split("\n").filter((l) => l.includes("latest critique"));
-    await score("where", 4);
-    expect(await latest()).toEqual([]);
-    await score("where", 4, "--critique", "about the second");
-    expect(await latest()).toEqual([`latest critique: ${path(2, "002")} (iteration #2)`]);
+    await twice("where");
+    const path = (n: number, id: string) => relative(root, reviewFile("where", n, id + ".md"));
+    expect(await latestLine("where")).toEqual([`latest critique: ${path(2, "001")} (iteration #2)`]);
     // The newest one written, whichever iteration it judges.
-    await score("where", 4, "--iteration", "1", "--critique", "about the first");
-    expect(await latest()).toEqual([`latest critique: ${path(1, "001")} (iteration #1)`]);
-    // A newer review without one does not bring back its own iteration's older critique.
-    await score("where", 4, "--iteration", "1");
-    expect(await latest()).toEqual([`latest critique: ${path(2, "002")} (iteration #2)`]);
+    await score("where", 4, "--iteration", "1", "--critique", "about the first again");
+    expect(await latestLine("where")).toEqual([`latest critique: ${path(1, "002")} (iteration #1)`]);
   }, 90_000);
+
+  it("status never offers an older critique for a newest review that has none", async () => {
+    await twice("bare");
+    await score("bare", 4);
+    expect(await latestLine("bare")).toEqual(["latest critique: none — review 002 of iteration #2 saved none"]);
+  }, 90_000);
+
+  it("status never offers an older critique for a newest one that is missing or unreadable", async () => {
+    await twice("gone");
+    const md = reviewFile("gone", 2, "001.md");
+    const none = "latest critique: none — review 001 of iteration #2: its critique ";
+    rmSync(md);
+    expect(await latestLine("gone")).toEqual([none + "file is missing"]);
+    mkdirSync(md);
+    expect(await latestLine("gone")).toEqual([none + "cannot be read"]);
+    rmSync(md, { recursive: true });
+    symlinkSync("001.md", md);
+    expect(await latestLine("gone")).toEqual([none + "cannot be read"]);
+  }, 90_000);
+
+  it("status never offers an older critique when the newest record is damaged", async () => {
+    await twice("cutoff");
+    writeFileSync(reviewFile("cutoff", 2, "001.json"), '{ "id": "0');
+    expect(await latestLine("cutoff")).toEqual(["latest critique: none — review 001 of iteration #2 is unreadable"]);
+    // The same for an older iteration that was reviewed again, and last.
+    await score("cutoff", 4, "--iteration", "1", "--critique", "the first, again");
+    await score("cutoff", 4, "--iteration", "1", "--critique", "and once more");
+    writeFileSync(reviewFile("cutoff", 2, "001.json"), JSON.stringify({ id: "001", at: "2000", scores: { mean: 4 }, critique: "001.md" }));
+    writeFileSync(reviewFile("cutoff", 1, "003.json"), '{ "id": "0');
+    expect(await latestLine("cutoff")).toEqual(["latest critique: none — review 003 of iteration #1 is unreadable"]);
+  }, 150_000);
 
   it("a critique file that cannot be read is named, and status carries on", async () => {
     project("unread");
@@ -567,7 +604,7 @@ Keep (don't touch): the carry into the end card
     expect(status.out).toContain("review 003: its critique cannot be read\n");
     expect(status.out).toContain("review 004: its critique file is missing\n");
     expect(status.out).not.toContain("review 001:");
-    expect(status.out).not.toContain("latest critique");
+    expect(status.out).toContain("latest critique: none — review 004 of iteration #1: its critique file is missing\n");
     expect(status.result.iterations[0].reviews.map((r) => r.critiqueProblem)).toEqual([undefined, "unreadable", "unreadable", "missing"]);
     expect((await reviews()).latestCritique("unread", 1)).toBeUndefined();
   }, 90_000);
@@ -622,6 +659,11 @@ describe("the critic's instructions", () => {
       expect(told).toMatch(/score (once more|again once), and only once/);
       for (const label of ["Strongest moment:", "Keep", "00:01.20"]) expect(told).toContain(label);
     }
+  });
+
+  it("iterate reviews the current cut when there is no latest critique", () => {
+    const text = readFileSync(join(pkg, "plugin", "commands", "iterate.md"), "utf8").replace(/\s+/g, " ");
+    expect(text).toContain("When that line says `none`, or is not there, have the critic review the current cut first; never work from an older critique.");
   });
 
   it("the commands speak of the newest review", () => {

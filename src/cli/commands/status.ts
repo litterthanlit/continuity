@@ -8,7 +8,33 @@ import { feedbackOf, picksOf, readDecisions, winnerOf } from "../lib/decisions.j
 import { color, log, warn } from "../lib/log.js";
 import { iterationDir, iterationForHash, readState } from "../lib/store.js";
 import { emitResult } from "../lib/result.js";
-import { critiqueGaps, readCritique, readReviews, reviewsDir, standing } from "../lib/reviews.js";
+import { critiqueGaps, type CritiqueProblem, readCritique, readReviews, reviewsDir, standing } from "../lib/reviews.js";
+
+interface Reviewed {
+  n: number;
+  reviews: { id: string; at: string; file: string | null; critiqueGaps: string[]; critiqueProblem?: CritiqueProblem }[];
+  damagedReviews: string[];
+}
+
+/**
+ * Speaks only for the project's newest review: no older critique ever stands in for it. A damaged
+ * record has no time to sort by, so one that ends the newest reviewed iteration counts as newest.
+ */
+function latestCritiqueLine(iterations: Reviewed[], broken: Map<number, string>): string | undefined {
+  const newest = iterations
+    .flatMap((it) => it.reviews.map((r) => ({ n: it.n, r })))
+    .sort((x, y) => String(x.r.at).localeCompare(String(y.r.at)))
+    .at(-1);
+  const damaged = [iterations.findLast((it) => it.reviews.length || it.damagedReviews.length)?.n, newest?.n].find((n) => broken.has(n!));
+  if (damaged !== undefined) return `none — review ${broken.get(damaged)} of iteration #${damaged} is unreadable`;
+  if (!newest) return undefined;
+  const { n, r } = newest;
+  const none = `none — review ${r.id} of iteration #${n}`;
+  if (r.critiqueProblem) return `${none}: its critique ${PROBLEM[r.critiqueProblem]}`;
+  return r.critiqueGaps[0] === "no critique" ? `${none} saved none` : `${rel(r.file!)} (iteration #${n})`;
+}
+
+const PROBLEM = { missing: "file is missing", unreadable: "cannot be read" };
 
 export const status: Command = {
   name: "status",
@@ -23,6 +49,8 @@ export const status: Command = {
     const { decisions, damaged } = readDecisions(slug);
     const feedback = feedbackOf(decisions);
     const verdicts = picksOf(decisions).map((d) => ({ a: d.options[0].iteration, b: d.options[1].iteration, winner: winnerOf(d), outcome: d.outcome, by: d.by, reason: d.words, at: d.at }));
+    /** By iteration, the id of its last review when that record is damaged. */
+    const broken = new Map<number, string>();
     const iterations = s.iterations.map((it) => {
       const { records, damaged, latest } = readReviews(slug, it.n);
       const reviews = records.map((r) => {
@@ -30,6 +58,7 @@ export const status: Command = {
         const { text, problem } = file ? readCritique(file) : {};
         return { ...r, standing: standing(slug, r, it, r === latest), file, critiqueGaps: critiqueGaps(text), critiqueProblem: problem };
       });
+      if (!latest && damaged.length) broken.set(it.n, damaged.at(-1)!);
       return { ...it, dir: iterationDir(slug, it.n), reviews, damagedReviews: damaged };
     });
     emitResult({
@@ -65,16 +94,12 @@ export const status: Command = {
       for (const r of it.reviews) {
         const video = r.cut && (r.cut.draft ? "draft" : "final");
         log(color.dim(`    ${["review " + r.id, "mean " + r.scores.mean, video, r.standing, r.standing !== "superseded" && r.critiqueGaps[0] === "no critique" && "critique missing"].filter(Boolean).join(" · ")}`));
-        if (r.critiqueProblem) log(color.yellow(`    review ${r.id}: its critique ${r.critiqueProblem === "missing" ? "file is missing" : "cannot be read"}`));
+        if (r.critiqueProblem) log(color.yellow(`    review ${r.id}: its critique ${PROBLEM[r.critiqueProblem]}`));
       }
       for (const id of it.damagedReviews) log(color.yellow(`    review ${id} is unreadable and was left out`));
     }
-    // Of each iteration's newest review only: an older critique is not brought back.
-    const latest = iterations
-      .flatMap((it) => it.reviews.filter((r) => r.standing !== "superseded" && r.critiqueGaps[0] !== "no critique"))
-      .sort((x, y) => x.at.localeCompare(y.at))
-      .at(-1);
-    if (latest) log(`latest critique: ${rel(latest.file as string)} (iteration #${latest.iteration})`);
+    const latest = latestCritiqueLine(iterations, broken);
+    if (latest) log(`latest critique: ${latest}`);
     for (const f of feedback.slice(-5)) {
       // By code point, so that a cut never splits an emoji.
       const line = Array.from(f.words.split(/[\r\n\u2028\u2029]+/).find((l) => l.trim()) ?? "");
