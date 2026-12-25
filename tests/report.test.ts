@@ -330,20 +330,21 @@ describe("ct report", () => {
 
   it("says so when the review it shows saved no critique", () => {
     const dir = store.iterationDir("demo", 2);
+    const { hash, createdAt: at } = store.readState("demo").iterations[1];
     mkdirSync(join(dir, "reviews"));
-    writeFileSync(join(dir, "reviews", "001.json"), JSON.stringify({ id: "001", scores: { mean: 4 }, critique: null }));
+    writeFileSync(join(dir, "reviews", "001.json"), JSON.stringify({ id: "001", iteration: 2, hash, at, scores: { mean: 4 }, critique: null }));
     store.updateIteration("demo", 2, { scores: { intent: 4, composition: 4, typography: 4, temporal: 4, craft: 4, mean: 4 } });
     report();
     expect(state("review.md")).toContain("## Critique\n\nNo critique was saved with this review.\n");
 
     // An older record that cannot be read says nothing about the newest one, which can.
     writeFileSync(join(dir, "reviews", "001.json"), '{ "id": "0');
-    writeFileSync(join(dir, "reviews", "002.json"), JSON.stringify({ id: "002", scores: { mean: 4 }, critique: "002.md" }));
+    writeFileSync(join(dir, "reviews", "002.json"), JSON.stringify({ id: "002", iteration: 2, hash, at, scores: { mean: 4 }, critique: "002.md" }));
     writeFileSync(join(dir, "reviews", "002.md"), "the newest words\n");
     report();
     expect(state("review.md")).toContain("## Critique\n\nthe newest words\n");
     expect(state("review.md")).not.toContain("unreadable");
-    writeFileSync(join(dir, "reviews", "002.json"), JSON.stringify({ id: "002", scores: { mean: 4 }, critique: null }));
+    writeFileSync(join(dir, "reviews", "002.json"), JSON.stringify({ id: "002", iteration: 2, hash, at, scores: { mean: 4 }, critique: null }));
     report();
     expect(state("review.md")).toContain("## Critique\n\nNo critique was saved with this review.\n");
     expect(state("review.md")).not.toContain("unreadable");
@@ -354,13 +355,14 @@ describe("ct report", () => {
 
   it("says why a critique it cannot show is not there, and shows no older one", () => {
     const dir = store.iterationDir("demo", 2);
+    const { hash, createdAt: at } = store.readState("demo").iterations[1];
     const reviews = join(dir, "reviews");
     const md = join(reviews, "002.md");
     mkdirSync(reviews);
     writeFileSync(join(dir, "critique.md"), `${MARKERS.critique}\n`);
-    writeFileSync(join(reviews, "001.json"), JSON.stringify({ id: "001", scores: { mean: 4 }, critique: "001.md" }));
+    writeFileSync(join(reviews, "001.json"), JSON.stringify({ id: "001", iteration: 2, hash, at, scores: { mean: 4 }, critique: "001.md" }));
     writeFileSync(join(reviews, "001.md"), `${MARKERS.critique}\n`);
-    writeFileSync(join(reviews, "002.json"), JSON.stringify({ id: "002", scores: { mean: 4 }, critique: "002.md" }));
+    writeFileSync(join(reviews, "002.json"), JSON.stringify({ id: "002", iteration: 2, hash, at, scores: { mean: 4 }, critique: "002.md" }));
     store.updateIteration("demo", 2, { scores: { intent: 4, composition: 4, typography: 4, temporal: 4, craft: 4, mean: 4 } });
     const unreadable = "## Critique\n\nThe critique of the latest review (002) cannot be read, so it is not shown.\n";
     const shows = (line: string) => {

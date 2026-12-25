@@ -10,8 +10,9 @@ a plugin they are namespaced (`continuity:director`, `continuity:scene-builder`,
 Run one improvement round on: $ARGUMENTS
 
 (First word = project slug; the rest are the user's notes. With no notes, read the critique at
-the `latest critique:` path that `npx ct status <slug>` prints. When that line says `none`, or is
-not there, have the critic review the current cut first; never work from an older critique.)
+the `current critique:` path that `npx ct status <slug>` prints. When that line says `none`, or is
+not there, have the critic review the current cut first; never work from an older critique.
+The separate `latest critique:` line is history and may refer to a rejected cut.)
 
 1. If the user gave notes, save them before touching anything, exactly as they wrote them:
 

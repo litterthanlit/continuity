@@ -61,11 +61,16 @@ export const status: Command = {
       if (!latest && damaged.length) broken.set(it.n, damaged.at(-1)!);
       return { ...it, dir: iterationDir(slug, it.n), reviews, damagedReviews: damaged };
     });
+    // A restore can put a different cut on screen than the one most recently critiqued.
+    const current = iterationForHash(s, combined)?.n ?? null;
+    const review = iterations.find((it) => it.n === current)?.reviews.find((r) => r.standing === "current");
+    const currentCritique = review?.file && !review.critiqueProblem && review.critiqueGaps[0] !== "no critique" ? review.file : null;
     emitResult({
       slug,
       best: s.best ?? null,
       currentHash: combined,
-      current: iterationForHash(s, combined)?.n ?? null,
+      current,
+      currentCritique,
       changedSinceLast: !s.iterations.some((i) => i.hash === combined),
       iterations,
       verdicts,
@@ -105,6 +110,7 @@ export const status: Command = {
     }
     const latest = latestCritiqueLine(iterations, broken);
     if (latest) log(`latest critique: ${printable(latest)}`);
+    log(`current critique: ${currentCritique ? printable(rel(currentCritique)) : "none"}`);
     sayFeedback();
     for (const v of verdicts.slice(-5)) log(color.dim(`verdict: #${v.a} vs #${v.b} → ${v.winner ? "#" + v.winner : v.outcome} · ${v.by}${v.reason ? " — " + excerpt(v.reason) : ""}`));
     if (!s.iterations.some((i) => i.hash === combined)) log(color.yellow("sources changed since the last iteration — run `npx ct check " + slug + "`"));

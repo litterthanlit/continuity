@@ -86,15 +86,15 @@ function recheck(slug: string, source: string) {
 }
 
 /** A render with the evidence `ct review` leaves for it. */
-function rendered(slug: string, draft: boolean) {
-  const dir = store.iterationDir(slug, 1);
+function rendered(slug: string, draft: boolean, n = 1) {
+  const dir = store.iterationDir(slug, n);
   const name = draft ? "render-draft.mp4" : "render.mp4";
   const video = join(dir, name);
   writeFileSync(video, `bytes of ${name}`);
   const digest = review.digest(video);
-  const hash = store.readState(slug).iterations[0].hash;
+  const hash = store.readState(slug).iterations[n - 1].hash;
   writeFileSync(join(dir, "review.json"), JSON.stringify({ hash, editorial: review.editorialHash(slug), video: name, digest, audio: { present: false } }));
-  store.updateIteration(slug, 1, { render: { file: relative(root, video), draft, at: "", digest } });
+  store.updateIteration(slug, n, { render: { file: relative(root, video), draft, at: "", digest } });
   return digest;
 }
 
@@ -637,6 +637,48 @@ Keep (don't touch): the carry into the end card
     return r.out.split("\n").filter((l) => l.includes("latest critique"));
   };
 
+  it("after restore only the current cut can supply the next critique", async () => {
+    const slug = "restored";
+    const { addReview } = await reviews();
+    const { status } = await import("../src/cli/commands/status.js");
+    project(slug);
+    for (const n of [1, 2]) {
+      if (n === 2) recheck(slug, "export default 2;\n");
+      const digest = rendered(slug, false, n);
+      const hash = store.readState(slug).iterations[n - 1].hash;
+      const cut = { digest, draft: false, editorial: review.editorialHash(slug) };
+      addReview(slug, n, { iteration: n, hash, at: `2026-01-0${n}`, cut, scores: { mean: 4 } }, `Keep: cut ${n}\nStrongest moment: 00:01`);
+    }
+    const result = join(root, "restored-result.json");
+    const printed = vi.spyOn(console, "log").mockImplementation(() => {});
+    vi.stubEnv("CT_RESULT_FILE", result);
+    async function check(current: number, expected: string | null) {
+      printed.mockClear();
+      expect(await status.run({ _: [slug], flags: {} })).toBe(0);
+      expect(JSON.parse(readFileSync(result, "utf8"))).toMatchObject({ current, currentCritique: expected });
+      expect(printed).toHaveBeenCalledWith(`current critique: ${expected ? relative(root, expected) : "none"}`);
+    }
+    try {
+      const first = reviewFile(slug, 1, "001.md");
+      const second = reviewFile(slug, 2, "001.md");
+      await check(2, second);
+      store.restoreIteration(slug, 1);
+      await check(1, first);
+      expect(printed).toHaveBeenCalledWith(`latest critique: ${relative(root, second)} (iteration #2)`);
+      writeFileSync(file(slug, "brief.md"), "changed");
+      await check(1, null);
+      writeFileSync(file(slug, "brief.md"), "one");
+      writeFileSync(reviewFile(slug, 1, "002.json"), "{");
+      await check(1, null);
+      rmSync(reviewFile(slug, 1, "002.json"));
+      rmSync(first);
+      await check(1, null);
+    } finally {
+      vi.unstubAllEnvs();
+      printed.mockRestore();
+    }
+  });
+
   it("status prints where the latest critique is", async () => {
     await twice("where");
     const path = (n: number, id: string) => relative(root, reviewFile("where", n, id + ".md"));
@@ -672,7 +714,7 @@ Keep (don't touch): the carry into the end card
     // The same for an older iteration that was reviewed again, and last.
     await score("cutoff", 4, "--iteration", "1", "--critique", "the first, again");
     await score("cutoff", 4, "--iteration", "1", "--critique", "and once more");
-    writeFileSync(reviewFile("cutoff", 2, "001.json"), JSON.stringify({ id: "001", at: "2000", scores: { mean: 4 }, critique: "001.md" }));
+    writeFileSync(reviewFile("cutoff", 2, "001.json"), JSON.stringify({ id: "001", at: "2000", iteration: 2, hash: store.readState("cutoff").iterations[1].hash, scores: { mean: 4 }, critique: "001.md" }));
     writeFileSync(reviewFile("cutoff", 1, "003.json"), '{ "id": "0');
     expect(await latestLine("cutoff")).toEqual(["latest critique: none — review 003 of iteration #1 is unreadable"]);
   }, 150_000);
@@ -747,8 +789,9 @@ describe("the critic's instructions", () => {
     }
   });
 
-  it("iterate reviews the current cut when there is no latest critique", () => {
+  it("iterate reviews the current cut when there is no current critique", () => {
     const text = readFileSync(join(pkg, "plugin", "commands", "iterate.md"), "utf8").replace(/\s+/g, " ");
+    expect(text).toContain("the `current critique:` path");
     expect(text).toContain("When that line says `none`, or is not there, have the critic review the current cut first; never work from an older critique.");
   });
 
