@@ -453,6 +453,18 @@ export function registerTools(server: McpServer, ws: Workspace) {
     async ({ slug, iteration }, ctx) => ct(ws, ctx, ["restore", slug, String(iteration)], { key: slug, headline: (r) => `restored iteration #${String(r.restored ?? iteration)}` }),
   );
 
+  server.registerTool(
+    "similar",
+    {
+      title: "Compare structure with earlier films",
+      description: "How alike a film's structure is to earlier ones: opening, pacing, joins, moves and framing (copy, colour and sound take no part). Advice only, not a quality score: high likeness is not a fault. against= names the films to compare with; default every other film.",
+      inputSchema: z.object({ slug, against: z.array(slug).max(40).optional(), top: z.number().int().min(1).optional().describe("how many matches to return (default 3)") }),
+      annotations: { readOnlyHint: true },
+    },
+    async ({ slug, against, top }, ctx) =>
+      ct(ws, ctx, ["similar", slug, ...flag("against", against?.length ? against.join(",") : undefined), ...flag("top", top)], { key: slug, headline: (r) => (Array.isArray(r.matches) ? `similar — compared with ${strs(r, "compared").length} film(s)` : `similar ${counts(r)}`) }),
+  );
+
   // ── reference ────────────────────────────────────────────────────────
   server.registerTool(
     "catalog",

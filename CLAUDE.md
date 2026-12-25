@@ -103,6 +103,7 @@ npx ct strip <slug> --scene id    # onion skin: motion paths in one image
 npx ct render <slug> [--draft]
 npx ct motion <slug>          # motion-energy chart of the render: rhythm, dead zones, jolts
 npx ct score|compare|verdict|restore <slug> …   # critique bookkeeping, keep the best
+npx ct similar <slug> [--against a,b]  # how alike its structure is to earlier films (advice, never a gate)
 npx ct status <slug> · npx ct report <slug> · npx ct licenses · npx ct doctor
 npx ct mcp [--config]          # MCP server (stdio) for other agent clients — tools wrap these commands
 pnpm verify                    # typecheck + eslint + unit tests (engine changes)

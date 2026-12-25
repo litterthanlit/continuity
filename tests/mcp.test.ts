@@ -52,7 +52,7 @@ describe("MCP server (stdio)", () => {
   it("lists the studio's tools with input schemas", async () => {
     const { tools } = await client.listTools();
     const names = tools.map((t) => t.name);
-    for (const n of ["doctor", "init_repo", "new_project", "write_project_file", "lint", "check", "stills", "contact_sheet", "render", "direction", "mix", "video_review", "av_critic", "campaign", "product_proof", "release", "score", "compare", "verdict", "restore", "catalog"]) {
+    for (const n of ["doctor", "init_repo", "new_project", "write_project_file", "lint", "check", "stills", "contact_sheet", "render", "direction", "mix", "video_review", "av_critic", "campaign", "product_proof", "release", "score", "compare", "verdict", "restore", "similar", "catalog"]) {
       expect(names).toContain(n);
     }
     expect(tools.find((t) => t.name === "check")?.inputSchema.properties).toHaveProperty("deep");
