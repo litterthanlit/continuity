@@ -1,7 +1,8 @@
 import { validReview } from "../lib/review.js";
-import { copyFileSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { buildProject } from "../../build/build.js";
+import { sourceHash } from "../../build/hash.js";
 import { BUILD_DIR, rel } from "../../paths.js";
 import { flagNum, flagStr, requireSlug, UsageError } from "../lib/args.js";
 import { screenshotHtml, withBrowser } from "../lib/browser.js";
@@ -10,16 +11,17 @@ import { captureFrames } from "../lib/frames.js";
 import { fail, log, ok, step, warn } from "../lib/log.js";
 import { report } from "../lib/project.js";
 import { emitResult } from "../lib/result.js";
+import { addReview, reviewsDir } from "../lib/reviews.js";
 import { defaultCols, sheetHtml, type SheetCell } from "../lib/sheet.js";
-import { currentIteration, iterationDir, readState, restoreIteration, updateIteration, writeState } from "../lib/store.js";
+import { iterationDir, iterationForHash, readState, restoreIteration, updateState, writeState } from "../lib/store.js";
 
 export const AXES = ["intent", "composition", "typography", "temporal", "craft"] as const;
 
 export const score: Command = {
   name: "score",
-  summary: "Record critique scores (1–5 per axis) and an optional critique file on the current iteration.",
-  usage: "ct score <project> --intent N --composition N --typography N --temporal N --craft N [--playback sampled|muted|full] [--note \"…\"] [--file critique.md | --critique \"markdown\"]",
-  flags: { intent: "number", composition: "number", typography: "number", temporal: "number", craft: "number", playback: "string", note: "string", file: "string", critique: "string" },
+  summary: "Record critique scores (1–5 per axis) and an optional critique as a new review of a checked iteration.",
+  usage: "ct score <project> --intent N --composition N --typography N --temporal N --craft N [--iteration N] [--playback sampled|muted|full] [--note \"…\"] [--file critique.md | --critique \"markdown\"]",
+  flags: { intent: "number", composition: "number", typography: "number", temporal: "number", craft: "number", iteration: "number", playback: "string", note: "string", file: "string", critique: "string" },
   positionals: 1,
   async run(a) {
     const slug = requireSlug(a);
@@ -30,33 +32,67 @@ export const score: Command = {
       if (v < 1 || v > 5) throw new UsageError(`--${ax} must be 1–5`);
       scores[ax] = v;
     }
-    const it = currentIteration(slug);
     const playback = a.flags.playback;
     if (playback !== undefined && playback !== "sampled" && playback !== "muted" && playback !== "full") throw new UsageError("Invalid playback mode");
-    const evidence = validReview(slug, it.dir, it.record.hash);
-    if (playback && (!evidence || evidence.digest !== it.record.render?.digest)) throw new UsageError("Run ct review on this cut and brief before recording playback");
-    const review = evidence && playback ? { playback, digest: evidence.digest, editorial: evidence.editorial } as const : undefined;
+    // Everything that can be refused is refused before anything is saved.
+    const critique = critiqueInput(flagStr(a, "file"), flagStr(a, "critique"));
+    const it = reviewedIteration(slug, flagNum(a, "iteration"));
+    const evidence = validReview(slug, iterationDir(slug, it.n), it.hash);
+    if (playback && (!evidence || evidence.digest !== it.render?.digest)) throw new UsageError("Run ct review on this cut and brief before recording playback");
     const mean = Math.round((AXES.reduce((s, k) => s + scores[k], 0) / AXES.length) * 10) / 10;
-    updateIteration(slug, it.n, { review, release: undefined, scores: { ...scores, mean }, note: flagStr(a, "note") ?? it.record.note });
-    const file = flagStr(a, "file");
-    if (file) copyFileSync(file, join(it.dir, "critique.md"));
-    const critique = flagStr(a, "critique");
-    if (critique) writeFileSync(join(it.dir, "critique.md"), critique.endsWith("\n") ? critique : critique + "\n");
-    ok(`iteration ${it.n}: ${AXES.map((k) => `${k} ${scores[k]}`).join(" · ")} (mean ${mean})`);
     const pass = AXES.every((k) => scores[k] >= 4);
-    const st = readState(slug);
-    const rec = st.iterations.find((i) => i.n === it.n);
-    if (st.best === it.n && !pass) { delete st.best; writeState(slug, st); }
-    if (pass && st.best === undefined && rec?.gate?.ok) {
-      st.best = it.n;
-      writeState(slug, st);
-      ok(`iteration ${it.n} is the first scored iteration with a clean gate — marked best`);
-    }
-    emitResult({ iteration: it.n, scores: { ...scores, mean }, passesBar: pass, best: readState(slug).best ?? null });
-    log(pass ? "Creative scores pass. Run ct release to verify delivery readiness." : "below the bar (every axis must be ≥ 4) — fix the top issues and iterate.");
+    const note = flagStr(a, "note");
+    const cut = evidence && { digest: evidence.digest, editorial: evidence.editorial, draft: evidence.video === "render-draft.mp4" };
+    const saved = updateState(slug, (st) => {
+      const rec = st.iterations.find((i) => i.n === it.n)!;
+      const record = addReview(slug, it.n, { at: new Date().toISOString(), iteration: it.n, hash: rec.hash, scores: { ...scores, mean }, playback, note, cut }, critique);
+      rec.review = cut && playback ? { playback, digest: cut.digest, editorial: cut.editorial } : undefined;
+      rec.release = undefined;
+      rec.scores = { ...scores, mean };
+      rec.note = note ?? rec.note;
+      if (st.best === it.n && !pass) delete st.best;
+      const promoted = pass && st.best === undefined && !!rec.gate?.ok;
+      if (promoted) st.best = it.n;
+      return { record, promoted, best: st.best ?? null, last: st.iterations.at(-1)!.n };
+    });
+    const critiqueFile = saved.record.critique && join(reviewsDir(slug, it.n), saved.record.critique);
+    ok(`iteration ${it.n}, review ${saved.record.id}: ${AXES.map((k) => `${k} ${scores[k]}`).join(" · ")} (mean ${mean})`);
+    if (saved.promoted) ok(`iteration ${it.n} is the first scored iteration with a clean gate — marked best`);
+    emitResult({ iteration: it.n, review: saved.record.id, critique: critiqueFile, scores: { ...scores, mean }, passesBar: pass, best: saved.best });
+    const next = saved.last === it.n ? "Run ct release to verify delivery readiness." : `ct release signs off only the latest iteration (#${saved.last}), not this one.`;
+    log(pass ? `Creative scores pass. ${next}` : "below the bar (every axis must be ≥ 4) — fix the top issues and iterate.");
     return 0;
   },
 };
+
+/** The critique's text from `--file` or `--critique`; undefined when there is none. */
+function critiqueInput(file: string | undefined, text: string | undefined): string | undefined {
+  if (file === undefined) {
+    if (text === undefined) return;
+    if (!text.trim()) throw new UsageError("--critique is blank");
+    return text.endsWith("\n") ? text : text + "\n";
+  }
+  if (text !== undefined) throw new UsageError("give --file or --critique, not both");
+  let read: string;
+  try {
+    read = readFileSync(file, "utf8");
+  } catch (e) {
+    throw new UsageError(`cannot read --file ${file}: ${(e as Error).message}`);
+  }
+  if (!read.trim()) throw new UsageError(`--file ${file} is blank`);
+  return read;
+}
+
+/** The iteration a score is about: the one named, or the newest recorded for the current sources. Never a new one. */
+function reviewedIteration(slug: string, n: number | undefined) {
+  const state = readState(slug);
+  const last = state.iterations.at(-1);
+  if (!last) throw new UsageError("nothing has been checked yet. Run ct check first");
+  const it = n === undefined ? iterationForHash(state, sourceHash(slug).combined) : state.iterations.find((i) => i.n === n);
+  if (it) return it;
+  if (n !== undefined) throw new UsageError(`iteration ${n} not found (see ct status)`);
+  throw new UsageError(`the sources changed since iteration ${last.n} was recorded, so no reviewed cut matches them. Run ct check and ct review, or score that cut with --iteration ${last.n}`);
+}
 
 export const verdict: Command = {
   name: "verdict",

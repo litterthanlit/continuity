@@ -13,6 +13,7 @@ import { iterationDir, readFindings, readState } from "../lib/store.js";
 import { emitResult } from "../lib/result.js";
 import { productProof } from "../lib/proof.js";
 import { privateReview, sharedReport, type PrivateWords, type SharedFacts } from "../lib/report.js";
+import { latestCritique } from "../lib/reviews.js";
 import { AXES } from "./iterate.js";
 
 const MARKER = ".continuity-review-stage";
@@ -103,7 +104,7 @@ export const reportCmd: Command = {
       slug,
       iteration: it.n,
       note: it.note,
-      critique: readFileSafe(join(dir, "critique.md")),
+      critique: latestCritique(slug, it.n),
       justification: it.release?.justification,
       directionReason: d?.reason,
       // A verdict without a reason has no words to keep; the shared history already lists it.
@@ -175,11 +176,3 @@ export const reportCmd: Command = {
     return 0;
   },
 };
-
-function readFileSafe(p: string): string {
-  try {
-    return readFileSync(p, "utf8");
-  } catch {
-    return "";
-  }
-}

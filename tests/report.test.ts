@@ -314,6 +314,15 @@ describe("ct report", () => {
     expect(state("report.md")).not.toContain("review.md");
   });
 
+  it("a damaged review record does not stop the report, or bring back an older critique", () => {
+    const dir = store.iterationDir("demo", 2);
+    writeFileSync(join(dir, "critique.md"), `${MARKERS.critique}\n`);
+    mkdirSync(join(dir, "reviews"));
+    writeFileSync(join(dir, "reviews", "001.json"), '{ "id": "0');
+    report();
+    expect(state("review.md")).not.toContain(MARKERS.critique);
+  });
+
   it("a blank justification and a reasonless verdict are no private words", () => {
     release("");
     const s = store.readState("demo");

@@ -164,6 +164,12 @@ describe("MCP server (stdio)", () => {
     expect((await call("release", { slug: "demo" })).structuredContent).toMatchObject({ ok: false });
     await call("write_project_file", { slug: "demo", path: "brief.md", content: "A new objective" });
     expect((await call("score", marks)).isError).toBe(true);
+    // Once the sources move on, only naming the iteration reaches it.
+    await call("write_project_file", { slug: "demo", path: "scenes/hook.tsx", content: "export default 1;\n" });
+    const unnamed = { slug: "demo", intent: 4, composition: 4, typography: 4, temporal: 4, craft: 4 };
+    expect((await call("score", unnamed)).isError).toBe(true);
+    expect((await call("score", { ...unnamed, iteration: 9 })).content[0].text).toContain("iteration 9 not found");
+    expect((await call("score", { ...unnamed, iteration: 1 })).structuredContent).toMatchObject({ iteration: 1, review: "002" });
   }, 300_000);
 });
 
