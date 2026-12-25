@@ -45,7 +45,7 @@ interface Result {
 }
 
 let runs = 0;
-function ct(args: string[], cwd = root, io: { stdin?: string | Buffer; env?: Record<string, string> } = {}): Promise<{ code: number | null; out: string; result: Result }> {
+function ct(args: string[], cwd = root, io: { stdin?: string | Buffer; after?: number; env?: Record<string, string> } = {}): Promise<{ code: number | null; out: string; result: Result }> {
   const resultFile = join(cwd, `result-${++runs}.json`);
   return new Promise((resolve, reject) => {
     const child = spawn(process.execPath, [join(pkg, "bin", "ct.mjs"), ...args], { cwd, env: { ...process.env, CT_ROOT: cwd, CT_RESULT_FILE: resultFile, ...io.env } });
@@ -54,7 +54,8 @@ function ct(args: string[], cwd = root, io: { stdin?: string | Buffer; env?: Rec
     child.stderr.on("data", (d: Buffer) => (out += d.toString("utf8")));
     child.on("error", reject);
     child.stdin.on("error", () => {});
-    child.stdin.end(io.stdin ?? "");
+    if (io.after) setTimeout(() => child.stdin.end(io.stdin), io.after);
+    else child.stdin.end(io.stdin ?? "");
     child.on("close", (code) => resolve({ code, out, result: existsSync(resultFile) ? JSON.parse(readFileSync(resultFile, "utf8")) : undefined }));
   });
 }
@@ -195,6 +196,14 @@ describe("ct verdict", () => {
     expect(read("filed").decisions.map((d) => d.words)).toEqual([words, words, "a\n\n", "no newline"]);
   }, 90_000);
 
+  it("a reason that arrives late is waited for", async () => {
+    project("late");
+    // Written late, so the command is already reading when it arrives: a synchronous read fails here.
+    const r = await ct(["verdict", "late", "1", "2", "--winner", "tie", "--reason-file", "-"], root, { stdin: "worth the wait\n", after: 4000 });
+    expect(r.code, r.out).toBe(0);
+    expect(read("late").decisions.map((d) => d.words)).toEqual(["worth the wait"]);
+  }, 90_000);
+
   it("a reason that cannot be read as typed refuses the verdict", async () => {
     project("unfiled");
     const before = stateText("unfiled");
@@ -229,7 +238,7 @@ describe("ct verdict", () => {
   it("iterate says what follows neither and later", () => {
     const text = readFileSync(join(pkg, "plugin", "commands", "iterate.md"), "utf8").replace(/\s+/g, " ");
     expect(text).toContain("After `neither`, restore the best (`npx ct restore <slug> best`) and ask the user for direction.");
-    expect(text).toContain("After `later`, keep the best and say the choice is still open.");
+    expect(text).toContain("After `later`, restore the best too (`npx ct restore <slug> best`), so the best cut is what stays in the project, and tell the user the choice is still open.");
   });
 
   it("a reason is required or marked as not given", async () => {

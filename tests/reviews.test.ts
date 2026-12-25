@@ -505,6 +505,16 @@ Keep (don't touch): the carry into the end card
     }
   });
 
+  it("long runs of blank lines are read in little time, and a label is found on one line only", async () => {
+    const { critiqueGaps } = await reviews();
+    const blank = "\n".repeat(100_000);
+    const start = Date.now();
+    expect(critiqueGaps(`at 0:01${blank}Strongest moment: a${blank}Keep: b${blank}`)).toEqual([]);
+    expect(critiqueGaps(`at 0:01${blank}`)).toEqual(["no strongest moment", "nothing to keep"]);
+    // Well under a second when linear; a pattern that crossed lines took most of a minute.
+    expect(Date.now() - start).toBeLessThan(5000);
+  }, 120_000);
+
   it("a time is read in the ways a critic writes one", async () => {
     const { critiqueGaps } = await reviews();
     const rest = "Strongest moment: the carry\nKeep: it\n";

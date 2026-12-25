@@ -73,8 +73,12 @@ export const status: Command = {
       damagedDecisions: damaged,
     });
     for (const line of damaged) warn(`decisions.jsonl: line ${line} is unreadable and was left out`);
+    const sayFeedback = () => {
+      for (const f of feedback.slice(-5)) log(color.dim(`feedback ${printable(f.id)}${f.cut ? " · #" + f.cut.iteration : ""}: ${excerpt(f.words)}`));
+    };
     if (!s.iterations.length) {
       log("no iterations yet — run `npx ct check " + slug + "`");
+      sayFeedback();
       return 0;
     }
     for (const it of iterations) {
@@ -101,9 +105,7 @@ export const status: Command = {
     }
     const latest = latestCritiqueLine(iterations, broken);
     if (latest) log(`latest critique: ${printable(latest)}`);
-    for (const f of feedback.slice(-5)) {
-      log(color.dim(`feedback ${printable(f.id)}${f.cut ? " · #" + f.cut.iteration : ""}: ${excerpt(f.words)}`));
-    }
+    sayFeedback();
     for (const v of verdicts.slice(-5)) log(color.dim(`verdict: #${v.a} vs #${v.b} → ${v.winner ? "#" + v.winner : v.outcome} · ${v.by}${v.reason ? " — " + excerpt(v.reason) : ""}`));
     if (!s.iterations.some((i) => i.hash === combined)) log(color.yellow("sources changed since the last iteration — run `npx ct check " + slug + "`"));
     return 0;

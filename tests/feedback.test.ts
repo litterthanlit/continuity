@@ -45,7 +45,7 @@ interface Result {
 }
 
 let runs = 0;
-function ct(args: string[], opts: { stdin?: string | Buffer; env?: Record<string, string> } = {}): Promise<{ code: number | null; out: string; result: Result }> {
+function ct(args: string[], opts: { stdin?: string | Buffer; after?: number; env?: Record<string, string> } = {}): Promise<{ code: number | null; out: string; result: Result }> {
   const resultFile = join(root, `result-${++runs}.json`);
   return new Promise((resolve, reject) => {
     const child = spawn(process.execPath, [join(pkg, "bin", "ct.mjs"), ...args], { cwd: root, env: { ...process.env, CT_ROOT: root, CT_RESULT_FILE: resultFile, ...opts.env } });
@@ -54,7 +54,8 @@ function ct(args: string[], opts: { stdin?: string | Buffer; env?: Record<string
     child.stderr.on("data", (d: Buffer) => (out += d.toString("utf8")));
     child.on("error", reject);
     child.stdin.on("error", () => {});
-    child.stdin.end(opts.stdin ?? "");
+    if (opts.after) setTimeout(() => child.stdin.end(opts.stdin), opts.after);
+    else child.stdin.end(opts.stdin ?? "");
     child.on("close", (code) => resolve({ code, out, result: existsSync(resultFile) ? JSON.parse(readFileSync(resultFile, "utf8")) : undefined }));
   });
 }
@@ -108,6 +109,33 @@ describe("ct feedback", () => {
     expect((await feedback("exact", "--words=--no-reason, really")).result.words).toBe("--no-reason, really");
     const long = "a long note. ".repeat(4000);
     expect((await feedback("exact", `--words=${long}`)).result.words).toBe(long);
+  }, 240_000);
+
+  it("words that arrive late are waited for", async () => {
+    project("late");
+    // Written late, so the command is already reading when they arrive: a synchronous read fails here.
+    const r = await ct(["feedback", "late", "--file", "-"], { stdin: "worth the wait\n", after: 4000 });
+    expect(r.code, r.out).toBe(0);
+    expect(r.result.words).toBe("worth the wait");
+  }, 240_000);
+
+  it("the listing and status say what the log could not give", async () => {
+    project("torn");
+    await feedback("torn", "--words", "kept");
+    writeFileSync(logFile("torn"), logText("torn") + "{ cut off\n");
+    const r = await feedback("torn");
+    expect(r.code, r.out).toBe(0);
+    expect(r.out).toContain("decisions.jsonl: line 2 is unreadable and was left out");
+    expect(r.result.feedback).toHaveLength(1);
+  }, 240_000);
+
+  it("status shows what was said before the first check", async () => {
+    mkdirSync(file("unchecked"), { recursive: true });
+    await feedback("unchecked", "--words", "Start with the product.");
+    const r = await ct(["status", "unchecked"]);
+    expect(r.code, r.out).toBe(0);
+    expect(r.out).toContain("no iterations yet");
+    expect(r.out).toContain("feedback d1: Start with the product.\n");
   }, 240_000);
 
   it("a heredoc's last newline is the only thing removed", async () => {

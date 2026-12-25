@@ -107,7 +107,7 @@ const TIMECODE = new RegExp(
 );
 
 /** A line, or a table row's first cell, that opens with `word` behind any markdown or marks. */
-const opens = (word: string) => new RegExp(String.raw`^(?:[\s>#*_|•·+-]|\d+[.)]|\[[ x]\]|\p{Extended_Pictographic}|\uFE0F)*${word}(?![a-z])`, "imu");
+const opens = (word: string) => new RegExp(String.raw`^(?:[^\S\r\n\u2028\u2029]|[>#*_|•·+-]|\d+[.)]|\[[ x]\]|\p{Extended_Pictographic}|\uFE0F)*${word}(?![a-z])`, "imu");
 
 /** What a critique lacks to be worth keeping. A warning, never a refusal. */
 export function critiqueGaps(markdown: string | undefined): string[] {

@@ -53,6 +53,7 @@ OWNER_WORDS
    Keep `OWNER_WORDS` alone on its line; if their words have that line, pick another closing word.
    If the new one lost or tied, `npx ct restore <slug> best` and tell the user
    why the change didn't land. After `neither`, restore the best (`npx ct restore <slug> best`) and
-   ask the user for direction. After `later`, keep the best and say the choice is still open.
+   ask the user for direction. After `later`, restore the best too (`npx ct restore <slug> best`), so
+   the best cut is what stays in the project, and tell the user the choice is still open.
 8. Summarize: what changed, scores before → after, the verdict, and the next
    most valuable fix.
