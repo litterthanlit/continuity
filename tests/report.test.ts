@@ -4,7 +4,7 @@
  * imported: do not add a static import of anything under src/ that reaches paths.ts.
  */
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, lutimesSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -45,12 +45,13 @@ function release(justification: string) {
   return { n, dir };
 }
 
-function report() {
-  const out = join(root, ".git", "ct-result.json");
+function report(env: NodeJS.ProcessEnv = {}) {
+  const out = `${root}.json`; // beside the workspace, which one test takes out of Git
   execFileSync(process.execPath, [join(pkg, "bin", "ct.mjs"), "report", "demo"], {
     cwd: root,
-    env: { ...process.env, CT_ROOT: root, CT_RESULT_FILE: out },
+    env: { ...process.env, CT_ROOT: root, CT_RESULT_FILE: out, ...env },
     stdio: "pipe",
+    encoding: "utf8",
   });
   result = JSON.parse(readFileSync(out, "utf8"));
 }
@@ -92,12 +93,13 @@ beforeAll(async () => {
   s.best = n;
   store.writeState("demo", s);
   report();
-});
+}, 60_000);
 
 afterAll(() => {
   if (previousRoot === undefined) delete process.env.CT_ROOT;
   else process.env.CT_ROOT = previousRoot;
   rmSync(root, { recursive: true, force: true });
+  rmSync(`${root}.json`, { force: true });
 });
 
 describe("ct report", () => {
@@ -130,6 +132,173 @@ describe("ct report", () => {
     expect(md).toContain("**read-time** hook — short hold");
     expect(md).toContain("- #0 vs #1 → **#1**\n");
     expect(md).toContain("Review notes are kept locally in .continuity/review.md and are not shared.");
+  });
+
+  function expectPrivateWriteRefused(env?: NodeJS.ProcessEnv, why = "") {
+    writeFileSync(project(".continuity", "review.md"), "previous contents");
+    expect(() => report(env)).toThrow(expect.objectContaining({
+      status: 1,
+      stdout: expect.stringMatching(new RegExp(`Cannot verify that review\\.md stays private.*${why}`)),
+    }));
+    expect(state("review.md")).toBe("previous contents");
+  }
+
+  it("refuses private words when an ignore override exposes review.md", () => {
+    const ignore = join(root, ".gitignore");
+    const original = readFileSync(ignore, "utf8");
+    try {
+      writeFileSync(ignore, original + "\n!projects/demo/.continuity/review.md\n");
+      expectPrivateWriteRefused();
+    } finally {
+      writeFileSync(ignore, original);
+    }
+  });
+
+  it("refuses to overwrite a tracked review even when the ignore rule matches", () => {
+    const file = "projects/demo/.continuity/review.md";
+    git("add", "-f", file);
+    try {
+      expectPrivateWriteRefused();
+    } finally {
+      git("rm", "--cached", "-q", file);
+    }
+  });
+
+  it("replaces the private file without writing through a link", async () => {
+    const { link, stat } = await import("node:fs/promises");
+    const file = project(".continuity", "review.md");
+    const other = join(root, "other.md");
+    rmSync(file);
+    writeFileSync(other, "untouched");
+    await link(other, file);
+    report();
+    expect(readFileSync(other, "utf8")).toBe("untouched");
+    expect(state("review.md")).toContain(MARKERS.note);
+    if (process.platform !== "win32") expect((await stat(file)).mode & 0o077).toBe(0);
+  });
+
+  function withIgnored(extra: string, fn: () => void) {
+    const ignore = join(root, ".gitignore");
+    const original = readFileSync(ignore, "utf8");
+    try {
+      writeFileSync(ignore, `${original}\n${extra}\n`);
+      fn();
+    } finally {
+      writeFileSync(ignore, original);
+    }
+  }
+
+  // What a hook run by `git commit -- <path>` inherits: an index that does not hold what is tracked.
+  it("asks this project's index, not the caller's", () => {
+    const file = "projects/demo/.continuity/review.md";
+    git("add", "-f", file);
+    try {
+      expectPrivateWriteRefused({ GIT_INDEX_FILE: `${root}.index` });
+    } finally {
+      git("rm", "--cached", "-qf", file);
+      rmSync(`${root}.index`, { force: true });
+    }
+  });
+
+  // What any hook in a linked worktree inherits.
+  it("asks this project's repository, not the caller's", () => {
+    const other = mkdtempSync(join(tmpdir(), "ct-other-"));
+    try {
+      execFileSync("git", ["init", "-q"], { cwd: other });
+      report({ GIT_DIR: join(other, ".git") });
+      expect(state("review.md")).toContain(MARKERS.note);
+    } finally {
+      rmSync(other, { recursive: true, force: true });
+    }
+  });
+
+  it("does not rely on a temporary Git exclusion to keep private words out of the index", () => {
+    const ignore = join(root, ".gitignore");
+    const global = join(root, "temporary-excludes");
+    renameSync(ignore, global);
+    try {
+      expectPrivateWriteRefused({ GIT_CONFIG_COUNT: "1", GIT_CONFIG_KEY_0: "core.excludesFile", GIT_CONFIG_VALUE_0: global });
+      expectPrivateWriteRefused({ GIT_CONFIG_PARAMETERS: `'core.excludesFile'='${global}'` });
+    } finally {
+      renameSync(global, ignore);
+    }
+  });
+
+  it("checks the temporary file as well as review.md", () => {
+    withIgnored("!projects/demo/.continuity/.review-*", () => expectPrivateWriteRefused());
+  });
+
+  it("names the file to untrack or ignore", () => {
+    withIgnored("!projects/demo/.continuity/review.md", () =>
+      expectPrivateWriteRefused(undefined, "projects/demo/\\.continuity/review\\.md must be untracked and ignored"));
+  });
+
+  it("says why Git could not answer", () => {
+    expectPrivateWriteRefused({ PATH: "" }, "spawnSync git ENOENT");
+    const index = join(root, ".git", "index");
+    const original = existsSync(index) ? readFileSync(index) : undefined;
+    try {
+      writeFileSync(index, "not an index");
+      expectPrivateWriteRefused(undefined, "fatal: .*index");
+    } finally {
+      if (original) writeFileSync(index, original);
+      else rmSync(index);
+    }
+  });
+
+  it("changes no image when it refuses", () => {
+    const { dir } = store.currentIteration("demo");
+    mkdirSync(join(dir, "stills"), { recursive: true });
+    writeFileSync(join(dir, "stills", "a.png"), "new poster");
+    writeFileSync(join(dir, "sheet.png"), "new sheet");
+    for (const name of ["poster.png", "sheet.png"]) writeFileSync(project(".continuity", name), "old");
+    withIgnored("!projects/demo/.continuity/review.md", () => expectPrivateWriteRefused());
+    expect(state("poster.png")).toBe("old");
+    expect(state("sheet.png")).toBe("old");
+    report();
+    expect(state("poster.png")).toBe("new poster");
+    expect(state("sheet.png")).toBe("new sheet");
+  });
+
+  it("removes only the old temporary folders a killed run left", () => {
+    const at = (name: string) => project(".continuity", name);
+    const old = new Date(Date.now() - 2 * 3_600_000);
+    const outside = join(root, "outside");
+    mkdirSync(outside);
+    writeFileSync(join(outside, "review.md"), "keep");
+    for (const name of [".review-oldOne", ".review-in-use", ".review-newOne", ".review-backup", ".review-extra1", ".review-oldTwo"]) {
+      mkdirSync(at(name));
+      writeFileSync(join(at(name), "review.md"), "left behind");
+      if (name !== ".review-backup" && name !== ".review-oldTwo") writeFileSync(join(at(name), ".continuity-review-stage"), "");
+    }
+    for (const name of [".review-backup", ".review-extra1"]) {
+      writeFileSync(join(at(name), "keep.txt"), "keep");
+    }
+    writeFileSync(at(".review-aFile0"), "a file");
+    symlinkSync(outside, at(".review-aLink0"), "dir");
+    for (const name of [".review-oldOne", ".review-in-use", ".review-aFile0", ".review-backup", ".review-extra1", ".review-oldTwo"]) utimesSync(at(name), old, old);
+    lutimesSync(at(".review-aLink0"), old, old);
+    report();
+    expect(existsSync(at(".review-oldOne"))).toBe(false);
+    for (const name of [".review-backup", ".review-extra1", ".review-oldTwo"]) {
+      expect(readFileSync(join(at(name), "review.md"), "utf8")).toBe("left behind");
+      if (name !== ".review-oldTwo") expect(readFileSync(join(at(name), "keep.txt"), "utf8")).toBe("keep");
+    }
+    for (const name of [".review-newOne", ".review-in-use", ".review-aFile0", ".review-aLink0"]) expect(existsSync(at(name)), name).toBe(true);
+    expect(readFileSync(join(outside, "review.md"), "utf8")).toBe("keep");
+    for (const name of [".review-newOne", ".review-in-use", ".review-aFile0", ".review-aLink0"]) rmSync(at(name), { recursive: true });
+    rmSync(outside, { recursive: true });
+  });
+
+  it("writes the private words in a workspace outside Git", () => {
+    renameSync(join(root, ".git"), `${root}.git`);
+    try {
+      rmSync(project(".continuity", "review.md"));
+      report();
+      expect(state("review.md")).toContain(MARKERS.note);
+    } finally {
+      renameSync(`${root}.git`, join(root, ".git"));
+    }
   });
 
   it("a new iteration does not show the last one's notes", () => {
@@ -284,6 +453,18 @@ describe("ct report", () => {
     expect(state("report.md")).not.toContain("review.md");
     expect(state("review.md")).toContain("No private notes on this iteration.");
     expect(state("review.md")).not.toContain("—");
+  });
+
+  it("needs no ignore rule when there are no private words", () => {
+    const ignore = join(root, ".gitignore");
+    const original = readFileSync(ignore, "utf8");
+    try {
+      rmSync(ignore);
+      report();
+      expect(state("review.md")).toContain("No private notes on this iteration.");
+    } finally {
+      writeFileSync(ignore, original);
+    }
   });
 });
 

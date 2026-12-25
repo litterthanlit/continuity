@@ -2,10 +2,11 @@
  * The creative record: `.continuity/decisions.jsonl`, one decision per line, only ever appended
  * to (docs/decisions/0013). Git ignores it: the words in it are private.
  */
-import { appendFileSync, existsSync, mkdirSync, readFileSync } from "node:fs";
+import { appendFileSync, existsSync, lstatSync, mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { z } from "zod";
 import { stateDir } from "../../paths.js";
+import { verifyPrivateFile } from "./private-files.js";
 import { readState } from "./store.js";
 
 const cut = z.object({ iteration: z.number(), hash: z.string(), digest: z.string().optional() });
@@ -57,15 +58,20 @@ export const winnerOf = (p: Pick): number | null => (p.outcome === "a" ? p.optio
  * the lines in the log, readable or not, so a damaged one is never reused.
  */
 export function appendDecision<T extends Draft>(slug: string, d: T): T & { id: string; at: string } {
+  mkdirSync(stateDir(slug), { recursive: true });
+  const file = logPath(slug);
+  // An append must never follow a link to a shared file, even when the log name is ignored.
+  const info = lstatSync(file, { throwIfNoEntry: false });
+  if (info && (!info.isFile() || info.nlink !== 1)) throw new Error("decisions.jsonl must be a regular file with no other links");
+  verifyPrivateFile(file);
   const text = logText(slug);
   const torn = text !== "" && !text.endsWith("\n");
   const lines = text.split("\n").length - (torn ? 0 : 1);
   const record = { id: `d${lines + 1}`, at: new Date().toISOString(), ...d };
   // JSON leaves U+2028 and U+2029 raw, and some line readers split on them.
   const line = JSON.stringify(record).replace(/\u2028/g, "\\u2028").replace(/\u2029/g, "\\u2029");
-  mkdirSync(stateDir(slug), { recursive: true });
   // One write. After a line that was cut short, start a new one so only that line is lost.
-  appendFileSync(logPath(slug), (torn ? "\n" : "") + line + "\n");
+  appendFileSync(file, (torn ? "\n" : "") + line + "\n", { mode: 0o600 });
   return record;
 }
 
