@@ -7,7 +7,7 @@ import { nearest } from "../../spec/nearest.js";
 import { flagNum, flagStr, requireSlug, UsageError } from "../lib/args.js";
 import type { Command } from "../lib/command.js";
 import { appendDecision, feedbackOf, readDecisions, type Feedback } from "../lib/decisions.js";
-import { log, ok, warn } from "../lib/log.js";
+import { LINE_BREAK, log, ok, printable, warn } from "../lib/log.js";
 import { emitResult } from "../lib/result.js";
 import { iterationForHash, updateState } from "../lib/store.js";
 import { readWords } from "../lib/words.js";
@@ -70,6 +70,6 @@ function list(slug: string) {
   emitResult({ feedback: all });
   for (const line of damaged) warn(`decisions.jsonl: line ${line} is unreadable and was left out`);
   if (!all.length) log("no feedback saved yet");
-  for (const f of all) log(`${about(f)}\n${f.words.replace(/^/gm, "    ")}`);
+  for (const f of all) log([printable(about(f)), ...f.words.split(LINE_BREAK).map((l) => "    " + printable(l))].join("\n"));
   return 0;
 }

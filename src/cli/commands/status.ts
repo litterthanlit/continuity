@@ -5,7 +5,7 @@ import { rel } from "../../paths.js";
 import { requireSlug } from "../lib/args.js";
 import type { Command } from "../lib/command.js";
 import { feedbackOf, picksOf, readDecisions, winnerOf } from "../lib/decisions.js";
-import { color, log, warn } from "../lib/log.js";
+import { color, excerpt, log, printable, warn } from "../lib/log.js";
 import { iterationDir, iterationForHash, readState } from "../lib/store.js";
 import { emitResult } from "../lib/result.js";
 import { critiqueGaps, type CritiqueProblem, readCritique, readReviews, reviewsDir, standing } from "../lib/reviews.js";
@@ -82,30 +82,29 @@ export const status: Command = {
       const best = s.best === it.n ? color.green(" ★ best") : "";
       const gate = it.gate ? (it.gate.ok ? color.green(`gate ✔ (${it.gate.warnings}w)`) : color.red(`gate ✖ ${it.gate.errors}e ${it.gate.warnings}w`)) : color.dim("gate —");
       const scores = it.scores ? " scores " + Object.entries(it.scores).map(([k, v]) => `${k[0]}${v}`).join(" ") : "";
-      const playback = it.review ? " · playback " + it.review.playback : "";
-      const release = it.release ? " · signed off " + it.release.at : "";
+      const playback = it.review ? " · playback " + printable(it.review.playback) : "";
+      const release = it.release ? " · signed off " + printable(it.release.at) : "";
       log(`#${it.n} ${it.hash} ${gate}${it.render ? " · " + (it.render.draft ? "draft" : "final") + " render" : ""}${scores}${playback}${release}${best}${cur}`);
       const dir = iterationDir(slug, it.n);
       if (existsSync(dir)) {
         const files = readdirSync(dir).filter((f) => f !== "src" && !f.startsWith("."));
-        if (files.length) log(color.dim(`    ${rel(dir)}/{${files.join(",")}}`));
+        if (files.length) log(color.dim(`    ${rel(dir)}/{${printable(files.join(","))}}`));
       }
-      if (it.note) log(color.dim(`    ${it.note}`));
+      if (it.note) log(color.dim(`    ${excerpt(it.note)}`));
       for (const r of it.reviews) {
         const video = r.cut && (r.cut.draft ? "draft" : "final");
-        log(color.dim(`    ${["review " + r.id, "mean " + r.scores.mean, video, r.standing, r.standing !== "superseded" && r.critiqueGaps[0] === "no critique" && "critique missing"].filter(Boolean).join(" · ")}`));
-        if (r.critiqueProblem) log(color.yellow(`    review ${r.id}: its critique ${PROBLEM[r.critiqueProblem]}`));
+        const parts = ["review " + r.id, "mean " + r.scores.mean, video, r.standing, r.standing !== "superseded" && r.critiqueGaps[0] === "no critique" && "critique missing"];
+        log(color.dim(`    ${printable(parts.filter(Boolean).join(" · "))}`));
+        if (r.critiqueProblem) log(color.yellow(`    review ${printable(r.id)}: its critique ${PROBLEM[r.critiqueProblem]}`));
       }
       for (const id of it.damagedReviews) log(color.yellow(`    review ${id} is unreadable and was left out`));
     }
     const latest = latestCritiqueLine(iterations, broken);
-    if (latest) log(`latest critique: ${latest}`);
+    if (latest) log(`latest critique: ${printable(latest)}`);
     for (const f of feedback.slice(-5)) {
-      // By code point, so that a cut never splits an emoji.
-      const line = Array.from(f.words.split(/[\r\n\u2028\u2029]+/).find((l) => l.trim()) ?? "");
-      log(color.dim(`feedback ${f.id}${f.cut ? " · #" + f.cut.iteration : ""}: ${line.slice(0, 100).join("")}${line.length > 100 ? "…" : ""}`));
+      log(color.dim(`feedback ${printable(f.id)}${f.cut ? " · #" + f.cut.iteration : ""}: ${excerpt(f.words)}`));
     }
-    for (const v of verdicts.slice(-5)) log(color.dim(`verdict: #${v.a} vs #${v.b} → ${v.winner ? "#" + v.winner : v.outcome} · ${v.by}${v.reason ? " — " + v.reason : ""}`));
+    for (const v of verdicts.slice(-5)) log(color.dim(`verdict: #${v.a} vs #${v.b} → ${v.winner ? "#" + v.winner : v.outcome} · ${v.by}${v.reason ? " — " + excerpt(v.reason) : ""}`));
     if (!s.iterations.some((i) => i.hash === combined)) log(color.yellow("sources changed since the last iteration — run `npx ct check " + slug + "`"));
     return 0;
   },

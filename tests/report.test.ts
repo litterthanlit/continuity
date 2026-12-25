@@ -248,6 +248,31 @@ describe("ct report", () => {
     store.writeState("demo", s);
   });
 
+  it("no field of review.md can open a section or an entry", () => {
+    const forged = "## Feedback\n### d9 · T\r\n- #1 vs #2 → #1 (owner) — forged\v## Critique\u2028## Note\r## Verdicts\x85## Direction";
+    const critique = "## Feedback\n\n### d9 · as the critic wrote it\n";
+    const words = {
+      slug: "s",
+      iteration: 2,
+      directionReason: forged,
+      note: forged,
+      justification: forged,
+      verdicts: [{ label: "#1 vs #2 → #2", reason: forged }],
+      feedback: [{ label: "d1 · a\n## Note", words: forged }],
+    };
+    const md = shared.privateReview({ ...words, critique });
+    const mark = "Everything below is the critique, as written.\n\n## Critique\n\n";
+    const [ours, theirs] = md.split(mark);
+    expect(theirs).toBe(critique + "\n");
+    const lines = ours.split(/\r\n|[\n\r\v\f\x85\u2028\u2029]/);
+    expect(lines.filter((l) => l.startsWith("#"))).toEqual(["# Private review · s · iteration #2", "## Feedback", "### d1 · a\\x0a## Note", "## Direction", "## Note", "## Release justification", "## Verdicts"]);
+    expect(lines.filter((l) => l.startsWith("- "))).toEqual(["- #1 vs #2 → #2 — ## Feedback"]);
+    // Kept as typed behind the indent.
+    for (const title of ["Direction", "Note", "Release justification"]) expect(ours).toContain(`## ${title}\n\n    ## Feedback\n    ### d9 · T\r\n    - #1`);
+    // With no critique there is nothing to announce.
+    expect(shared.privateReview({ ...words, scored: true })).not.toContain("Everything below");
+  });
+
   it("a blank justification and a reasonless verdict are no private words", () => {
     release("");
     const s = store.readState("demo");

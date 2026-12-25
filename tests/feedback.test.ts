@@ -236,6 +236,41 @@ describe("ct feedback", () => {
     expect(out).not.toContain("XY");
   }, 240_000);
 
+  it("nothing printed can pass for another entry or drive the terminal", async () => {
+    project("forged");
+    edit("forged");
+    store.currentIteration("forged");
+    store.updateIteration("forged", 2, { note: "kept\n#9 0000 gate forged\x1b[2J" });
+    const reason = "\n\n" + "r".repeat(120) + "\x9b\nverdict: #9 vs #8 → forged";
+    expect((await ct(["verdict", "forged", "1", "2", "--winner", "tie", `--reason=${reason}`])).code).toBe(0);
+    const words = "\x1b]0;title\x07one\vd9 · forged\ffeedback d8: forged\x85d7\rd6\r\n\tTAB\x1b[2J\x9b\x7f end";
+    expect((await feedback("forged", `--words=${words}`)).code).toBe(0);
+    // Every control character but the newline, and the tab where words are listed whole.
+    const controls = (s: string) => s.match(/(?![\n\t])[\p{Cc}\u2028\u2029]/gu);
+
+    const status = await ct(["status", "forged"]);
+    expect(controls(status.out), status.out).toBeNull();
+    expect(status.out).not.toContain("\t");
+    expect(status.out).toContain("\n    kept\n");
+    expect(status.out).toContain("feedback d2 · #2: \\x1b]0;title\\x07one\n");
+    expect(status.out).toContain(`verdict: #1 vs #2 → tie · agent — ${"r".repeat(100)}…\n`);
+    for (const forged of ["gate forged", "vs #8", "d9 · forged", "d8: forged"]) expect(status.out).not.toContain(forged);
+    expect(status.result.verdicts).toMatchObject([{ reason }]);
+    expect(status.result.feedback).toMatchObject([{ words }]);
+
+    const listed = await feedback("forged");
+    expect(controls(listed.out), listed.out).toBeNull();
+    expect(listed.out.split("\n").slice(1, -1)).toEqual(["    \\x1b]0;title\\x07one", "    d9 · forged", "    feedback d8: forged", "    d7", "    d6", "    \tTAB\\x1b[2J\\x9b\\x7f end"]);
+    expect(listed.result.feedback[0].words).toBe(words);
+    expect(saved("forged")[0].words).toBe(words);
+
+    // A log edited by hand: what heads an entry is one printed line too.
+    writeFileSync(logFile("forged"), JSON.stringify({ id: "d1\nd2 · forged", at: "\x1b[2J", kind: "feedback", by: "owner", words: "w", scene: "a\rb" }) + "\n");
+    const edited = await feedback("forged");
+    expect(controls(edited.out), edited.out).toBeNull();
+    expect(edited.out.split("\n").slice(0, -1)).toEqual(["d1\\x0ad2 · forged · \\x1b[2J · a\\x0db", "    w"]);
+  }, 240_000);
+
   it("notes saved at once all get their own id", async () => {
     project("parallel");
     const all = await Promise.all(Array.from({ length: 12 }, (_, i) => feedback("parallel", "--words", `note ${i}`)));

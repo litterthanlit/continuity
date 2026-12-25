@@ -3,6 +3,7 @@
  * named in SharedFacts. The words people said (notes, critique, reasons) go to review.md, which
  * Git ignores.
  */
+import { LINE_BREAK, printable } from "./log.js";
 import { fmtTime } from "./times.js";
 
 /** Everything the shared report may say. A field not named here cannot reach it. */
@@ -126,17 +127,20 @@ export interface PrivateWords {
 }
 
 /** `text` as typed, with every line after its first indented: none of them can pass for an entry of its own. */
-const indented = (text: string, by: string) => text.replace(/\r\n|[\r\n\u2028\u2029]/g, (end) => end + by);
+const indented = (text: string, by: string) => text.replace(LINE_BREAK, (end) => end + by);
+
+/** Every line indented, the first too: as a block of its own it can hold no heading. */
+const block = (text?: string) => text && "    " + indented(text, "    ");
 
 export function privateReview(w: PrivateWords): string {
   const lines = [`# Private review · ${w.slug} · iteration #${w.iteration}`, ""];
   const section = (title: string, text?: string) => {
     if (text) lines.push(`## ${title}`, "", text, "");
   };
-  section("Feedback", w.feedback?.map((f) => `### ${f.label}\n\n    ${indented(f.words, "    ")}`).join("\n\n"));
-  section("Direction", w.directionReason);
-  section("Note", w.note);
-  section("Release justification", w.justification);
+  section("Feedback", w.feedback?.map((f) => `### ${printable(f.label)}\n\n${block(f.words)}`).join("\n\n"));
+  section("Direction", block(w.directionReason));
+  section("Note", block(w.note));
+  section("Release justification", block(w.justification));
   section("Verdicts", w.verdicts.map((v) => `- ${v.label} — ${indented(v.reason, "      ")}`).join("\n"));
   const lost = w.lost && (w.lost.problem === "missing"
     ? `The latest review (${w.lost.review}) names a critique file that is missing, so it is not shown.`
@@ -144,6 +148,8 @@ export function privateReview(w: PrivateWords): string {
   const gap = w.unreadable
     ? `The latest review (${w.unreadable}) is unreadable, so its critique is not shown.`
     : lost ?? (w.scored ? "No critique was saved with this review." : undefined);
+  // The critique is markdown and stays as written, so it comes last and says where it starts.
+  if (w.critique) lines.push("Everything below is the critique, as written.", "");
   section("Critique", w.critique || gap);
   if (lines.length === 2) lines.push("No private notes on this iteration.", "");
   return lines.join("\n");
