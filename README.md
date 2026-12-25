@@ -421,6 +421,7 @@ pnpm install                        # Node ≥ 22, ffmpeg on PATH; uses a local 
 pnpm verify                         # typecheck + eslint + unit tests
 CT_SLOW=1 pnpm test                 # + browser tests: every seeded defect is caught, golden frames match
 npx ct licenses                     # OSI-only production dependencies
+npx ct similar example-launch       # how alike its structure is to the other films (advice only)
 node scripts/pack-smoke.mjs --browser [--pm pnpm]   # the packed tarball, driven in a fresh repo
 claude plugin validate ./plugin --strict
 pnpm bench run --repeat 3           # headless /make-video over bench/briefs (slow; costs tokens)

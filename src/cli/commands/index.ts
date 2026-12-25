@@ -22,6 +22,7 @@ import { newProject } from "./new.js";
 import { render } from "./render.js";
 import { reportCmd } from "./report.js";
 import { sheet } from "./sheet.js";
+import { similar } from "./similar.js";
 import { status } from "./status.js";
 import { stills } from "./stills.js";
 import { timeline } from "./timeline.js";
@@ -54,6 +55,7 @@ export const COMMANDS: Command[] = [
   restore,
   reportCmd,
   docs,
+  similar,
   licenses,
   gateStatus,
   doctor,
