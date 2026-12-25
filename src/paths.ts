@@ -79,6 +79,8 @@ export function readWorkConfig(root: string): WorkConfig {
 
 export const WORK_ROOT = findWorkRoot(process.cwd());
 export const WORK_CONFIG = readWorkConfig(WORK_ROOT);
+/** Check the raw config before normalization can erase a directory containing a line break. */
+export const INVALID_WORK_DIR = Object.entries(WORK_CONFIG).find(([, dir]) => /[\r\n]/.test(dir))?.[0];
 export const PROJECTS_DIR = resolve(WORK_ROOT, WORK_CONFIG.projectsDir);
 export const BUILD_DIR = resolve(WORK_ROOT, WORK_CONFIG.buildDir);
 export const OUT_DIR = resolve(WORK_ROOT, WORK_CONFIG.outDir);

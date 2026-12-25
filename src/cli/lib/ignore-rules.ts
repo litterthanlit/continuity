@@ -1,5 +1,5 @@
 import { isAbsolute, relative, sep } from "node:path";
-import { BUILD_DIR, CONFIG_FILE, OUT_DIR, PROJECTS_DIR, WORK_CONFIG, WORK_ROOT, rel } from "../../paths.js";
+import { BUILD_DIR, CONFIG_FILE, INVALID_WORK_DIR, OUT_DIR, PROJECTS_DIR, WORK_CONFIG, WORK_ROOT, rel } from "../../paths.js";
 import { UsageError } from "./args.js";
 
 /** Only native separators become slashes. A backslash in a POSIX filename is literal. */
@@ -14,6 +14,7 @@ function containsProjects(dir: string): boolean {
 
 /** Resolve folder names first, then expand the template once so names are never read as rules or slots. */
 export function ignoreRules(template: string): { rules: string; warnings: string[] } {
+  if (INVALID_WORK_DIR) throw new UsageError(`${INVALID_WORK_DIR} in ${CONFIG_FILE} cannot contain line breaks`);
   const folders = [
     { slot: "{{projects}}", key: "projectsDir", dir: PROJECTS_DIR, exposed: "the private review notes in <project>/.continuity/" },
     { slot: "{{build}}", key: "buildDir", dir: BUILD_DIR, exposed: "generated builds" },
@@ -23,7 +24,6 @@ export function ignoreRules(template: string): { rules: string; warnings: string
   const paths = new Map<string, string>();
   const omitted: string[] = [];
   for (const { slot, key, dir, exposed } of folders) {
-    if (/[\r\n]/.test(WORK_CONFIG[key])) throw new UsageError(`${key} in ${CONFIG_FILE} cannot contain line breaks`);
     const path = rel(dir);
     const outside = isAbsolute(path);
     // Projects can live at the root. A broad output rule must never hide project sources.
