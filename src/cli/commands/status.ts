@@ -1,4 +1,4 @@
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { sourceHash } from "../../build/hash.js";
 import { rel } from "../../paths.js";
@@ -8,7 +8,9 @@ import { readDecisions, winnerOf } from "../lib/decisions.js";
 import { color, log, warn } from "../lib/log.js";
 import { iterationDir, iterationForHash, readState } from "../lib/store.js";
 import { emitResult } from "../lib/result.js";
-import { critiqueGaps, readReviews, reviewsDir, standing } from "../lib/reviews.js";
+import { critiqueGaps, readCritique, readReviews, reviewsDir, standing } from "../lib/reviews.js";
+
+const PROBLEM = { missing: "file is missing", unreadable: "cannot be read" };
 
 export const status: Command = {
   name: "status",
@@ -23,11 +25,11 @@ export const status: Command = {
     const { decisions, damaged } = readDecisions(slug);
     const verdicts = decisions.map((d) => ({ a: d.options[0].iteration, b: d.options[1].iteration, winner: winnerOf(d), outcome: d.outcome, by: d.by, reason: d.words, at: d.at }));
     const iterations = s.iterations.map((it) => {
-      const { records, damaged, latest } = readReviews(slug, it.n);
+      const { records, damaged, latest } = readReviews(slug, it.n, it.hash);
       const reviews = records.map((r) => {
         const file = r.critique && join(reviewsDir(slug, it.n), r.critique);
-        const critique = file && existsSync(file) ? readFileSync(file, "utf8") : undefined;
-        return { ...r, standing: standing(slug, r, it, r === latest), file, critiqueGaps: critiqueGaps(critique) };
+        const { text, problem } = file ? readCritique(file) : {};
+        return { ...r, standing: standing(slug, r, it, r === latest, combined), file, critiqueGaps: critiqueGaps(text), critiqueProblem: problem };
       });
       return { ...it, dir: iterationDir(slug, it.n), reviews, damagedReviews: damaged };
     });
@@ -62,6 +64,7 @@ export const status: Command = {
       for (const r of it.reviews) {
         const video = r.cut && (r.cut.draft ? "draft" : "final");
         log(color.dim(`    ${["review " + r.id, "mean " + r.scores.mean, video, r.standing, r.critiqueGaps[0] === "no critique" && "critique missing"].filter(Boolean).join(" · ")}`));
+        if (r.critiqueProblem) log(color.yellow(`    review ${r.id}: its critique ${PROBLEM[r.critiqueProblem]}`));
       }
       for (const id of it.damagedReviews) log(color.yellow(`    review ${id} is unreadable and was left out`));
     }

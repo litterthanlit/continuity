@@ -116,6 +116,8 @@ export interface PrivateWords {
   scored?: boolean;
   /** The id of the newest review, when its record cannot be read. */
   unreadable?: string;
+  /** The newest critique has a file, or names one, that cannot be shown. */
+  lost?: { problem: "missing" | "unreadable"; review?: string };
   justification?: string;
   directionReason?: string;
   verdicts: { label: string; reason: string }[];
@@ -130,9 +132,12 @@ export function privateReview(w: PrivateWords): string {
   section("Note", w.note);
   section("Release justification", w.justification);
   section("Verdicts", w.verdicts.map((v) => `- ${v.label} — ${v.reason}`).join("\n"));
+  const lost = w.lost && (w.lost.problem === "missing"
+    ? `The latest review (${w.lost.review}) names a critique file that is missing, so it is not shown.`
+    : `${w.lost.review ? `The critique of the latest review (${w.lost.review})` : "critique.md"} cannot be read, so it is not shown.`);
   const gap = w.unreadable
     ? `The latest review (${w.unreadable}) is unreadable, so its critique is not shown.`
-    : w.scored ? "No critique was saved with this review." : undefined;
+    : lost ?? (w.scored ? "No critique was saved with this review." : undefined);
   section("Critique", w.critique || gap);
   if (lines.length === 2) lines.push("No private notes on this iteration.", "");
   return lines.join("\n");
