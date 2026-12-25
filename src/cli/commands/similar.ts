@@ -10,8 +10,18 @@ import { emitResult } from "../lib/result.js";
 import { describe, fingerprint, likeness, shared, type Likeness } from "../lib/similar.js";
 
 const isFilm = (slug: string) => existsSync(join(projectDir(slug), "storyboard.json"));
-/** The film a trial or a campaign cut was made from; a film that is neither is its own. */
-const master = (slug: string) => slug.split(/-(?:trial|campaign)-/)[0];
+/** The names the tools give copies: a campaign cut (lib/campaign.ts) and a critic's trial (mkdtemp's six characters). */
+const CUT = /^(.+)-campaign-\d+s-\d+x\d+-[0-9a-f]{12}$/;
+const TRIAL = /^(.+)-trial-[A-Za-z0-9]{6}$/;
+
+/** The film a copy was made from, one suffix at a time; a film that is no copy is its own. */
+function master(slug: string): string {
+  const cut = CUT.exec(slug)?.[1];
+  if (cut) return master(cut);
+  // A word of six letters reads like a trial's suffix: it is one only if what it was made from is there.
+  const tried = TRIAL.exec(slug)?.[1];
+  return tried && isFilm(tried) ? master(tried) : slug;
+}
 
 /** Every other film worth comparing with: not a gallery, a bench run, or a copy that shares this one's master. */
 function pool(slug: string): string[] {

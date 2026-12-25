@@ -6,7 +6,7 @@ import { spawn } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, onTestFinished } from "vitest";
 import { buildProject, type BuildResult } from "../src/build/build.js";
 import { fingerprint, likeness, describe as say, type Fingerprint } from "../src/cli/lib/similar.js";
 import { PKG_ROOT } from "../src/paths.js";
@@ -224,6 +224,11 @@ describe("ct similar", () => {
     }
   }
 
+  /** Takes these films away again when the test ends, pass or fail. */
+  function remove(...names: string[]) {
+    onTestFinished(() => names.forEach((name) => rmSync(join(projects(), name), { recursive: true, force: true })));
+  }
+
   function broken(name: string) {
     mkdirSync(join(projects(), name), { recursive: true });
     writeFileSync(join(projects(), name, "storyboard.json"), "{");
@@ -331,21 +336,31 @@ describe("ct similar", () => {
   });
 
   it("trial and campaign copies are left out", async () => {
-    for (const name of ["film-trial-abc", "film-campaign-6s-1x1-abc", "_gallery", "bench-one"]) copy(name);
+    // The names `ct campaign` and `ct critic` give: a cut's length, shape and hash; mkdtemp's six characters.
+    const trial = "film-trial-aB3xY9";
+    const cut = "film-campaign-6s-1x1-0123456789ab";
+    const copies = [trial, cut, `${cut}-trial-Zz9aa1`, `${trial}-campaign-6s-1x1-0123456789ab`];
+    for (const name of [...copies, "_gallery", "bench-one"]) copy(name);
+    remove(...copies, "_gallery", "bench-one", "bench-two");
     const r = await ct(["film", "--top", "10"]);
     expect(r.result.compared).toEqual(["recoloured"]);
-    // From the copy, its master is left out too; a bench run sees the other bench runs.
-    expect((await ct(["film-trial-abc"])).result.compared).not.toContain("film");
-    expect((await ct(["film-campaign-6s-1x1-abc"])).result.compared).not.toContain("film");
+    // From a copy, its master and the master's other copies are left out: so are a trial of a cut and a cut of a trial.
+    for (const from of copies) expect((await ct([from])).result.compared).toEqual(["recoloured"]);
+    // Named in --against, they are compared.
+    expect((await ct([trial, "--against", `${cut},film`])).result.compared).toEqual([cut, "film"]);
+    // A bench run sees the other bench runs.
     copy("bench-two");
     expect((await ct(["bench-one"])).result.compared).toContain("bench-two");
-    // Two copies of one master are left out of each other's list, unless asked for by name.
-    copy("film-trial-def");
-    for (const from of ["film-trial-abc", "film-campaign-6s-1x1-abc"]) {
-      const { compared } = (await ct([from])).result as { compared: string[] };
-      expect(compared.filter((n) => n.startsWith("film"))).toEqual([]);
-      expect(compared).toContain("recoloured");
+  });
+
+  it("a film whose name only reads like a copy's is not one", async () => {
+    // "launch" and "signup" are six letters, like a trial's suffix, but there is no film `free`.
+    const names = ["free-trial-launch", "free-trial-signup", "free-trial-pricing", "summer-campaign-teaser", "summer-campaign-recap", "film-trial-results", "film-campaign-teaser"];
+    for (const name of names) copy(name);
+    remove(...names);
+    for (const from of ["film", ...names]) {
+      const { compared } = (await ct([from, "--top", "10"])).result as { compared: string[] };
+      expect(compared, from).toEqual(["film", "recoloured", ...names].filter((n) => n !== from).sort());
     }
-    expect((await ct(["film-trial-abc", "--against", "film-trial-def,film"])).result.compared).toEqual(["film-trial-def", "film"]);
   });
 });
