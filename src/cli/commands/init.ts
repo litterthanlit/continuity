@@ -1,5 +1,5 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { dirname, isAbsolute, join, relative } from "node:path";
+import { existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
+import { basename, dirname, isAbsolute, join, relative, sep } from "node:path";
 import { BUILD_DIR, CONFIG_FILE, OUT_DIR, PKG_ROOT, PROJECTS_DIR, WORK_CONFIG, WORK_ROOT, depDir, rel } from "../../paths.js";
 import { flagBool, UsageError } from "../lib/args.js";
 import type { Command } from "../lib/command.js";
@@ -22,26 +22,60 @@ function writeIfMissing(file: string, content: string): boolean {
   return true;
 }
 
-/** Replace the managed block in `file` (or append it) — re-running init refreshes it, never duplicates it. */
-function upsertBlock(file: string, block: string, wrap: (s: string) => string): "created" | "updated" | "unchanged" {
+/**
+ * Replace the managed block in `file` (or append it); re-running init refreshes it, never duplicates it.
+ * A marker counts only as a whole line. With `ours`, a line of the old block that ct never writes is
+ * the user's: it moves to just below the block and is returned in `moved`.
+ */
+function upsertBlock(file: string, block: string, wrap: (s: string) => string, ours?: (line: string) => boolean): { state: "created" | "updated" | "unchanged"; moved: string[] } {
   const managed = wrap(block.trim());
+  let moved: string[] = [];
   if (!existsSync(file)) {
     writeFileSync(file, managed + "\n");
-    return "created";
+    return { state: "created", moved };
   }
   const cur = readFileSync(file, "utf8");
-  const begin = cur.indexOf(wrap("").split("\n")[0]);
+  const [first, , last] = wrap("").split("\n");
+  const lines = cur.split("\n");
+  const is = (marker: string) => (line: string) => line.replace(/[ \t\r]+$/, "") === marker;
+  const begin = lines.findIndex(is(first));
   let next: string;
   if (begin >= 0) {
-    const endMarker = wrap("").split("\n").at(-1)!;
-    const end = cur.indexOf(endMarker, begin);
+    const end = lines.findIndex((line, i) => i > begin && is(last)(line));
     // Without its end marker the block has no known extent: replacing it would drop whatever follows.
-    if (end < 0) throw new UsageError(`${rel(file)} has "${wrap("").split("\n")[0]}" without "${endMarker}": restore that line (or delete the block) and run ct init again`);
-    next = cur.slice(0, begin) + managed + cur.slice(end + endMarker.length);
+    if (end < 0) throw new UsageError(`${rel(file)} has "${first}" without "${last}": restore that line (or delete the block) and run ct init again`);
+    const written = new Set(managed.split("\n"));
+    if (ours) moved = lines.slice(begin + 1, end).filter((l) => l.trim() !== "" && !written.has(l.trimEnd()) && !ours(l.trimEnd()));
+    next = [...lines.slice(0, begin), managed + lines[end].slice(last.length), ...moved, ...lines.slice(end + 1)].join("\n");
   } else next = cur.replace(/\n*$/, "\n\n") + managed + "\n";
-  if (next === cur) return "unchanged";
+  if (next === cur) return { state: "unchanged", moved };
   writeFileSync(file, next);
-  return "updated";
+  return { state: "updated", moved };
+}
+
+/**
+ * A .gitignore rule that some version of ct wrote, whatever its folders were. The projects rules are
+ * known by the template's text after any folder. A build or out rule is only "/folder/", so it is
+ * claimed only when Git could never have matched it; otherwise it may be the user's and stays.
+ */
+function ownIgnoreRule(line: string): boolean {
+  if (line.startsWith("#")) return false;
+  const projects = template("gitignore").split("\n").filter((t) => t.includes("{{projects}}"));
+  const known = projects.some((t) => {
+    const [mark, tail] = t.split("{{projects}}");
+    return line.startsWith("!") === (mark === "!") && line.endsWith(tail);
+  });
+  const folder = /^\/(.*)\/$/.exec(line)?.[1];
+  return known || (folder !== undefined && (/^[A-Za-z]:\//.test(folder) || folder.split("/").some((part) => ["", ".", ".."].includes(part))));
+}
+
+/** The path with its links followed; what does not exist yet hangs off its nearest existing parent. */
+function realPath(path: string): string {
+  try {
+    return realpathSync(path);
+  } catch {
+    return dirname(path) === path ? path : join(realPath(dirname(path)), basename(path));
+  }
 }
 
 /**
@@ -90,7 +124,8 @@ function projectsTsconfig(): string {
 function ignoreRules(): string {
   let text = template("gitignore");
   for (const [name, dir] of [["projects", PROJECTS_DIR], ["build", BUILD_DIR], ["out", OUT_DIR]]) {
-    const path = posix(relative(WORK_ROOT, dir));
+    // Git follows no links inside a repo, so the rules name the real folders.
+    const path = relative(realPath(WORK_ROOT), realPath(dir)).split(sep).join("/");
     const outside = path === ".." || path.startsWith("../") || isAbsolute(path);
     if (outside) warn(`no .gitignore rules for ${dir}, which is outside this repo`);
     // The repo itself is a fine projects folder ("/*/.continuity/*"); as build or out it gets no rule.
@@ -99,7 +134,8 @@ function ignoreRules(): string {
       .split("\n")
       .filter((line) => !drop || !line.includes(`{{${name}}}`))
       .join("\n")
-      .replaceAll(`{{${name}}}`, path);
+      // Git reads \ * ? [ as pattern syntax and a leading # or ! as its own; "$" must reach the file as it is.
+      .replaceAll(`{{${name}}}`, () => path.replace(/[\\*?[]|^[#!]| $/g, "\\$&"));
   }
   return text;
 }
@@ -142,12 +178,13 @@ export const init: Command = {
     }
 
     const ignore = ignoreRules();
-    const gi = upsertBlock(join(WORK_ROOT, ".gitignore"), ignore, (s) => `# continuity:begin\n${s}\n# continuity:end`);
-    if (gi !== "unchanged") done(`${gi} .gitignore`);
+    const gi = upsertBlock(join(WORK_ROOT, ".gitignore"), ignore, (s) => `# continuity:begin\n${s}\n# continuity:end`, ownIgnoreRule);
+    if (gi.state !== "unchanged") done(`${gi.state} .gitignore`);
+    if (gi.moved.length) warn(`.gitignore: lines ct did not write were moved below the Continuity block:\n  ${gi.moved.join("\n  ")}`);
 
     if (!skipClaude) {
       const md = upsertBlock(join(WORK_ROOT, "CLAUDE.md"), template("CLAUDE.md"), (s) => `${BEGIN}\n${s}\n${END}`);
-      if (md !== "unchanged") done(`${md} CLAUDE.md (Continuity rules for agents)`);
+      if (md.state !== "unchanged") done(`${md.state} CLAUDE.md (Continuity rules for agents)`);
       const added = mergePermissions(join(WORK_ROOT, ".claude", "settings.json"));
       if (added.length) done(`allowed ${added.join(", ")} in .claude/settings.json`);
     }
