@@ -3,7 +3,7 @@
  * `node bin/ct.mjs mcp` with CT_ROOT pointing at a throwaway repo.
  * Browser-backed tools (images, check, render) run with CT_SLOW=1.
  */
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Client } from "@modelcontextprotocol/client";
@@ -179,11 +179,12 @@ describe("MCP server (stdio)", () => {
     }
   }, 300_000);
 
-  it("returns the storyboard sheet followed by the built frame", async () => {
-    const r = await call("board", { slug: "demo" });
-    expect(r.structuredContent).toMatchObject({ok:true, panels:[{picture:"Built frame"}]});
+  it("returns a storyboard sheet and five poses before any scene exists", async () => {
+    cpSync(join(PKG_ROOT, "tests/fixtures/ledgerly"), join(repo, "projects/ledgerly"), { recursive: true });
+    const r = await call("board", { slug: "ledgerly" });
+    expect(r.structuredContent).toMatchObject({ ok: true, frames: 420 });
     const images = r.content.filter(c => c.type === "image");
-    expect(images).toHaveLength(2);
+    expect(images).toHaveLength(6);
     for (const img of images) {
       expect(img.mimeType).toBe("image/png");
       const meta = await sharp(Buffer.from(img.data!, "base64")).metadata();
