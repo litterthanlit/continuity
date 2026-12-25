@@ -119,6 +119,8 @@ export interface PrivateWords {
   justification?: string;
   directionReason?: string;
   verdicts: { label: string; reason: string }[];
+  /** Never counted towards `privateNotes`: the shared report does not show that there is any. */
+  feedback?: { label: string; words: string }[];
 }
 
 export function privateReview(w: PrivateWords): string {
@@ -126,6 +128,7 @@ export function privateReview(w: PrivateWords): string {
   const section = (title: string, text?: string) => {
     if (text) lines.push(`## ${title}`, "", text, "");
   };
+  section("Feedback", w.feedback?.map((f) => `### ${f.label}\n\n${f.words}`).join("\n\n"));
   section("Direction", w.directionReason);
   section("Note", w.note);
   section("Release justification", w.justification);

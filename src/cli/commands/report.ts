@@ -7,9 +7,10 @@ import { directionSchema } from "../../themes/direction.js";
 import { countBySeverity } from "../../spec/findings.js";
 import { requireSlug } from "../lib/args.js";
 import type { Command } from "../lib/command.js";
-import { readDecisions, winnerOf } from "../lib/decisions.js";
+import { feedbackOf, picksOf, readDecisions, winnerOf } from "../lib/decisions.js";
 import { log, ok } from "../lib/log.js";
 import { iterationDir, readFindings, readState } from "../lib/store.js";
+import { fmtTime } from "../lib/times.js";
 import { emitResult } from "../lib/result.js";
 import { productProof } from "../lib/proof.js";
 import { pickLabel, privateReview, sharedReport, type PrivateWords, type SharedFacts } from "../lib/report.js";
@@ -68,7 +69,8 @@ export const reportCmd: Command = {
 
     const { damaged, latest } = readReviews(slug, it.n);
     // Who chose is left off a verdict from before the log: nobody recorded it.
-    const picks = readDecisions(slug).decisions.map((d) => ({
+    const { decisions } = readDecisions(slug);
+    const picks = picksOf(decisions).map((d) => ({
       a: d.options[0].iteration,
       b: d.options[1].iteration,
       winner: winnerOf(d) ?? (d.outcome as "tie" | "neither" | "later"),
@@ -86,6 +88,11 @@ export const reportCmd: Command = {
       directionReason: d?.reason,
       // A verdict without a reason has no words to keep; the shared history already lists it.
       verdicts: picks.filter((v) => v.words?.trim()).map((v) => ({ label: pickLabel(v), reason: v.words! })),
+      // All of it, not only this iteration's: what was said about an earlier cut still holds.
+      feedback: feedbackOf(decisions).map((f) => ({
+        label: [f.id, f.at, f.cut && `iteration #${f.cut.iteration}`, f.scene, f.time !== undefined && fmtTime(f.time)].filter(Boolean).join(" · "),
+        words: f.words,
+      })),
     };
     const facts: SharedFacts = {
       title: sb?.title ?? slug,

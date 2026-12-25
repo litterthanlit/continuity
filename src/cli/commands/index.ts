@@ -11,6 +11,7 @@ import { build } from "./build.js";
 import { check } from "./check.js";
 import { docs } from "./docs.js";
 import { doctor } from "./doctor.js";
+import { feedback } from "./feedback.js";
 import { gateStatus } from "./gate-status.js";
 import { init } from "./init.js";
 import { compare, restore, score, verdict } from "./iterate.js";
@@ -52,6 +53,7 @@ export const COMMANDS: Command[] = [
   score,
   compare,
   verdict,
+  feedback,
   restore,
   reportCmd,
   docs,

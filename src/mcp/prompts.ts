@@ -11,7 +11,7 @@ The loop: brief.md → storyboard.json → style frames → scenes → GATE (che
 
 Hard rules: motion only through the scene's motion(m) function — never CSS animation/transition, timers, Date.now or Math.random; every animated element and every text gets ct="id" matching the storyboard; copy lives in storyboard.json; use tokens (durations, eases, staggers); text stays above the legibility floor; use litt and respect calm or energetic motion bounds; never edit build/.
 
-Tools: campaign · mix · direction · video_review · av_critic · product_proof · release · new_project · list/read/write_project_file (sandboxed to the project's sources; writes return lint findings) · lint · check · timeline · stills · contact_sheet · motion_strip · render · motion_analysis · status · score · compare · verdict · restore · report · similar · catalog · doctor · init_repo · list_projects.
+Tools: campaign · mix · direction · video_review · av_critic · product_proof · release · new_project · list/read/write_project_file (sandboxed to the project's sources; writes return lint findings) · lint · check · timeline · stills · contact_sheet · motion_strip · render · motion_analysis · status · score · compare · verdict · feedback · restore · report · similar · catalog · doctor · init_repo · list_projects.
 Long operations (check, render) report progress; prefer check with scene=… and render with draft=true while iterating.`;
 
 export function makeVideoPrompt(a: { brief: string; aspect?: string; theme?: string; type?: string }): string {

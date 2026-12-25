@@ -21,13 +21,33 @@ const pick = z.object({
   words: z.string().nullable(),
 });
 
+const feedback = z.object({
+  id: z.string(),
+  at: z.string(),
+  kind: z.literal("feedback"),
+  by: z.literal("owner"),
+  /** Exactly as typed. */
+  words: z.string(),
+  scene: z.string().optional(),
+  /** Seconds in the film, as the owner gave them. */
+  time: z.number().optional(),
+  /** The iteration whose sources were current, when there was one. */
+  cut: cut.optional(),
+});
+const decision = z.discriminatedUnion("kind", [pick, feedback]);
+
 export type Who = Pick["by"];
 export type Cut = z.infer<typeof cut>;
 export type Pick = z.infer<typeof pick>;
-export type Decision = Pick;
+export type Feedback = z.infer<typeof feedback>;
+export type Decision = z.infer<typeof decision>;
+type Draft = Omit<Pick, "id" | "at"> | Omit<Feedback, "id" | "at">;
 
 const logPath = (slug: string) => join(stateDir(slug), "decisions.jsonl");
 const logText = (slug: string) => (existsSync(logPath(slug)) ? readFileSync(logPath(slug), "utf8") : "");
+
+export const picksOf = (all: Decision[]) => all.filter((d) => d.kind === "pick");
+export const feedbackOf = (all: Decision[]) => all.filter((d) => d.kind === "feedback");
 
 /** The iteration a pick chose; null for a tie, neither or later. */
 export const winnerOf = (p: Pick): number | null => (p.outcome === "a" ? p.options[0].iteration : p.outcome === "b" ? p.options[1].iteration : null);
@@ -36,11 +56,11 @@ export const winnerOf = (p: Pick): number | null => (p.outcome === "a" ? p.optio
  * Call it inside `updateState`, whose lock keeps two decisions from taking one id. The id counts
  * the lines in the log, readable or not, so a damaged one is never reused.
  */
-export function appendDecision(slug: string, d: Omit<Pick, "id" | "at">): Pick {
+export function appendDecision<T extends Draft>(slug: string, d: T): T & { id: string; at: string } {
   const text = logText(slug);
   const torn = text !== "" && !text.endsWith("\n");
   const lines = text.split("\n").length - (torn ? 0 : 1);
-  const record: Pick = { id: `d${lines + 1}`, at: new Date().toISOString(), ...d };
+  const record = { id: `d${lines + 1}`, at: new Date().toISOString(), ...d };
   // JSON leaves U+2028 and U+2029 raw, and some line readers split on them.
   const line = JSON.stringify(record).replace(/\u2028/g, "\\u2028").replace(/\u2029/g, "\\u2029");
   mkdirSync(stateDir(slug), { recursive: true });
@@ -74,7 +94,7 @@ export function readDecisions(slug: string): { decisions: Decision[]; damaged: n
       } catch {
         value = undefined;
       }
-      const parsed = pick.safeParse(value);
+      const parsed = decision.safeParse(value);
       if (parsed.success) decisions.push(parsed.data);
       else damaged.push(i + 1);
     });

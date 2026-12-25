@@ -447,6 +447,22 @@ export function registerTools(server: McpServer, ws: Workspace) {
   );
 
   server.registerTool(
+    "feedback",
+    {
+      title: "Keep the user's feedback",
+      description:
+        "Save what the user said about the film, word for word, before changing anything: copy their words, never paraphrase, merge or correct them, and nothing else from the chat. Your own notes are not feedback. scene and at (seconds in the film) only when they named them. Without words it lists what is saved.",
+      inputSchema: z.object({ slug, words: z.string().min(1).max(20_000).optional(), scene: sceneId.optional(), at: z.number().min(0).optional() }),
+    },
+    async ({ slug, words, scene, at }, ctx) =>
+      // Joined with "=": words that begin with "--" are still words.
+      ct(ws, ctx, ["feedback", slug, ...(words === undefined ? [] : [`--words=${words}`]), ...flag("scene", scene), ...flag("at", at)], {
+        key: slug,
+        headline: (r) => (r.id ? `feedback saved (${String(r.id)}) · ${r.iteration ? `about iteration #${String(r.iteration)}` : "no current iteration"}` : "saved feedback"),
+      }),
+  );
+
+  server.registerTool(
     "restore",
     {
       title: "Restore iteration",

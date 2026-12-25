@@ -89,7 +89,7 @@ describe("ct verdict", () => {
       expect(r.result).toEqual({ id: `d${i + 1}`, outcome, winner: null, by: "agent", best: 1, verdicts: i + 1 });
     }
     expect(store.readState("tie").best).toBe(1);
-    expect(read("tie").decisions.map((d) => d.outcome)).toEqual(["tie", "neither", "later"]);
+    expect(read("tie").decisions.map((d) => d.kind === "pick" && d.outcome)).toEqual(["tie", "neither", "later"]);
   });
 
   it("a winner that earns it becomes best", async () => {

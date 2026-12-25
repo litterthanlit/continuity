@@ -8,7 +8,7 @@ import { BUILD_DIR, rel } from "../../paths.js";
 import { flagBool, flagNum, flagStr, requireSlug, UsageError } from "../lib/args.js";
 import { screenshotHtml, withBrowser } from "../lib/browser.js";
 import type { Command } from "../lib/command.js";
-import { appendDecision, readDecisions, winnerOf } from "../lib/decisions.js";
+import { appendDecision, picksOf, readDecisions, winnerOf } from "../lib/decisions.js";
 import { captureFrames } from "../lib/frames.js";
 import { fail, log, ok, step, warn } from "../lib/log.js";
 import { report } from "../lib/project.js";
@@ -135,7 +135,7 @@ export const verdict: Command = {
           ok(`#${winner} is now the best iteration`);
         } else log(`best stays #${s.best}`);
       }
-      return { id: record.id, outcome, winner, by, best: s.best ?? null, verdicts: readDecisions(slug).decisions.length };
+      return { id: record.id, outcome, winner, by, best: s.best ?? null, verdicts: picksOf(readDecisions(slug).decisions).length };
     });
     emitResult(saved);
     return 0;

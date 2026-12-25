@@ -4,7 +4,7 @@ import { sourceHash } from "../../build/hash.js";
 import { rel } from "../../paths.js";
 import { requireSlug } from "../lib/args.js";
 import type { Command } from "../lib/command.js";
-import { readDecisions, winnerOf } from "../lib/decisions.js";
+import { feedbackOf, picksOf, readDecisions, winnerOf } from "../lib/decisions.js";
 import { color, log, warn } from "../lib/log.js";
 import { iterationDir, iterationForHash, readState } from "../lib/store.js";
 import { emitResult } from "../lib/result.js";
@@ -12,7 +12,7 @@ import { critiqueGaps, readReviews, reviewsDir, standing } from "../lib/reviews.
 
 export const status: Command = {
   name: "status",
-  summary: "Iteration history: gate results, renders, scores, verdicts and the current best.",
+  summary: "Iteration history: gate results, renders, scores, verdicts, feedback and the current best.",
   usage: "ct status <project>",
   flags: {},
   positionals: 1,
@@ -21,7 +21,8 @@ export const status: Command = {
     const s = readState(slug);
     const { combined } = sourceHash(slug);
     const { decisions, damaged } = readDecisions(slug);
-    const verdicts = decisions.map((d) => ({ a: d.options[0].iteration, b: d.options[1].iteration, winner: winnerOf(d), outcome: d.outcome, by: d.by, reason: d.words, at: d.at }));
+    const feedback = feedbackOf(decisions);
+    const verdicts = picksOf(decisions).map((d) => ({ a: d.options[0].iteration, b: d.options[1].iteration, winner: winnerOf(d), outcome: d.outcome, by: d.by, reason: d.words, at: d.at }));
     const iterations = s.iterations.map((it) => {
       const { records, damaged, latest } = readReviews(slug, it.n);
       const reviews = records.map((r) => {
@@ -39,6 +40,7 @@ export const status: Command = {
       changedSinceLast: !s.iterations.some((i) => i.hash === combined),
       iterations,
       verdicts,
+      feedback,
     });
     for (const line of damaged) warn(`decisions.jsonl: line ${line} is unreadable and was left out`);
     if (!s.iterations.length) {
@@ -64,6 +66,11 @@ export const status: Command = {
         log(color.dim(`    ${["review " + r.id, "mean " + r.scores.mean, video, r.standing, r.critiqueGaps[0] === "no critique" && "critique missing"].filter(Boolean).join(" · ")}`));
       }
       for (const id of it.damagedReviews) log(color.yellow(`    review ${id} is unreadable and was left out`));
+    }
+    for (const f of feedback.slice(-5)) {
+      // By code point, so that a cut never splits an emoji.
+      const line = Array.from(f.words.split(/[\r\n\u2028\u2029]+/).find((l) => l.trim()) ?? "");
+      log(color.dim(`feedback ${f.id}${f.cut ? " · #" + f.cut.iteration : ""}: ${line.slice(0, 100).join("")}${line.length > 100 ? "…" : ""}`));
     }
     for (const v of verdicts.slice(-5)) log(color.dim(`verdict: #${v.a} vs #${v.b} → ${v.winner ? "#" + v.winner : v.outcome} · ${v.by}${v.reason ? " — " + v.reason : ""}`));
     if (!s.iterations.some((i) => i.hash === combined)) log(color.yellow("sources changed since the last iteration — run `npx ct check " + slug + "`"));
