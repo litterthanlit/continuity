@@ -37,6 +37,7 @@ Drawing the board is plan 029. This plan has no browser and no new command.
 - `src/spec/campaign.ts`: `campaignPlans(board, manifest)` returns `{ seconds, aspect, storyboard, sound }` per cut and shape.
   `storyboard` is the **raw** one, which `prepareVariant` writes to disk. It overwrites `format.aspect`, and calls `parseStoryboard` without a
   grid, so a cut that has its own music and is timed in beats always throws. Its only caller in `src/` is `src/cli/commands/campaign.ts`.
+- `src/cli/lib/review.ts` `reviewFrames` and `src/spec/storyboard.ts` `musicStop` both use the first frame on or after a cut (`Math.ceil(t * fps - 1e-6)`).
 - `src/cli/commands/mix.ts` `cueSheet`: every cue's `src` must already start with `assets/`. But `--sheet`, and a cut's `sound` in `campaign.ts` (`soundSheet`), take any
   JSON file in the project.
 - `src/cli/lib/campaign.ts` `fingerprint(root)` skips only `.continuity`; a variant whose fingerprint changed is never regenerated.
@@ -51,7 +52,7 @@ Drawing the board is plan 029. This plan has no browser and no new command.
 Create `src/spec/board.ts`, `src/cli/lib/board.ts`, `tests/board.test.ts`, `tests/fixtures/ledgerly/` (below),
 `docs/decisions/0014-board-folder.md`.
 Modify `src/build/hash.ts`, `src/build/build.ts` (one guard call), `src/lint/source.ts` (the guard, export it), `src/spec/storyboard.ts` (export
-`strict`; `MusicSchema.src`), `src/spec/campaign.ts`, `src/cli/lib/campaign.ts`, `src/cli/commands/campaign.ts` (use the loader),
+`strict` and `firstFrame`; `MusicSchema.src`), `src/cli/lib/review.ts` (share `firstFrame`), `src/spec/campaign.ts`, `src/cli/lib/campaign.ts`, `src/cli/commands/campaign.ts` (use the loader),
 `src/cli/commands/lint.ts`, `src/cli/commands/mix.ts` (`--sheet` only), `src/cli/commands/gate-status.ts`, `plugin/hooks/post-edit.mjs`, `src/mcp/files.ts`, the
 descriptions of `lint`, `read_project_file` and `write_project_file` in `src/mcp/tools.ts`, `plugin/skills/continuity/reference/api.md`, and tests: `campaign`, `hooks`, `mcp`, `source-lint`, `store`.
 
@@ -93,6 +94,8 @@ These keys come with the plan that uses them, so refuse them for now: `reference
 export type Box = [number, number, number, number];
 export interface Placed { box: Box; role?: ElementRole; key?: string; copy?: string; draw?: string }
 export interface Pose { at: string | number; frame: number; time: number; items: Record<string, Placed>; sketch?: string }
+/** Back to front. Both the painter and the revision use this list. */
+export function paintOrder(pose: Pose): [string, Placed][];
 export type PanelStatus = "drawn" | "needs framing" | "rough" | "empty";
 export interface ResolvedPanel {
   id: string; scene: string; shot: number; status: PanelStatus;
@@ -108,9 +111,14 @@ export function resolveBoard(sb: Storyboard, board: BoardFile | undefined, o: { 
 
 - The cut is `sb.format.campaign?.seconds`. Frames for a panel: `layouts["15s 9:16"]`, else `layouts["9:16"]`, else `frames` only when
   `aspect === master`, else status `needs framing` with no poses. Never crop or fall back to another shape.
-- Moments: `start` = the incoming overlap; `end` = one frame before `duration - overlapNext`; a beat = its resolved time. `frame` =
-  `Math.round((sceneStart + local) * fps)` except `end`, which is `Math.round((sceneStart + duration - overlapNext) * fps) - 1`; `time` = `frame / fps`.
-- Within one panel an element left out of `place` stays where it was; `null` removes it. Nothing carries from panel to panel.
+- Extract `firstFrame(t, fps) = Math.ceil(t * fps - 1e-6)` in `src/spec/storyboard.ts`. Use it in `musicStop`, `reviewFrames` (both cut boundaries)
+  and here. All conversions use absolute seconds, adding offsets before converting once. With `F(t) = firstFrame(t, fps)`, the film has
+  `F(totalDuration)` frames and a scene spans `F(sceneStart)` through `F(sceneStart + duration) - 1` inclusive.
+- Pose and cue moments: `start` = `F(sceneStart + incomingOverlap)`, `end` = `F(sceneStart + duration - overlapNext) - 1`.
+  Beats and numeric offsets use `F(sceneStart + local)`. `time` = `frame / fps`.
+- Within one panel an element left out of `place` stays where it was. Updating a box keeps its place in the stack. `null` removes it and
+  adding it again puts it last. Nothing carries from panel to panel. `paintOrder` returns the ordered entries without copy, then those with
+  copy, preserving placement order within each group.
 - Panels are listed in film order, then file order inside a scene. The first panel of a scene starts at the scene's first frame; each later one at
   its own first moment; each ends one frame before the next panel of that scene, the last at the scene's last frame. Overlapping scenes
   therefore have overlapping ranges.
@@ -120,11 +128,13 @@ export function resolveBoard(sb: Storyboard, board: BoardFile | undefined, o: { 
 - A scene with no panel still gets one, with the scene's id: `rough` when any element has an `anchor` (one pose at half the scene; each anchored
   element's box is its cells on the 6×6 grid), else `empty`. If a panel elsewhere already uses that id, name it `<scene>-shot`.
 - A panel whose scene is not in this cut is left out silently. A scene in neither the storyboard nor the campaign is an error (`src/cli/lib/board.ts`).
-- `rev`: the first 8 hex digits of SHA-256 over JSON with sorted keys of `{ aspect, focus, camera: { move, to }, poses: [{ at, items, sketch }] }`,
-  where `items` carry box, role, key, copy and the drawing's name **and digest**. Not included: times, `why`, `sound`, `question`, theme.
-- `issues` are sentences that start with the panel: `panel "five-more": forecast has no beat "clse" (did you mean "close"?)`. For a cut, add it:
-  `panel "five-more" (15s cut): …`, never the shape, so four shapes report it once. Report: an unknown beat, element, text key, `focus` or `camera.to`
-  (with `nearest`); a moment outside the scene; any break of the order rule; a missing drawing. A `draw` key whose scene is not in this cut is ignored here;
+- `rev`: the first 8 hex digits of SHA-256 over JSON of `{ aspect, focus, camera: { move, to }, poses: [{ at, items, sketch }] }`.
+  For this input, turn each pose's `items` into an **array** from `paintOrder(pose)`, with id, box, role, key, copy and drawing on each entry.
+  Sort object keys recursively and preserve array order. Represent both drawing and sketch as `{ file, digest: art(file) }` using the digest
+  of the actual bytes. A missing digest is an error and prevents a revision. Exclude resolved times, `why`, `sound`, `question` and theme.
+- `issues` belong to one `ResolvedBoard` and start with the panel: `panel "five-more": forecast has no beat "clse" (did you mean "close"?)`.
+  Keep the view identity alongside each issue when loading. Report an unknown beat, element, text key, `focus` or `camera.to`
+  (with `nearest`), a moment outside the scene, any break of the order rule or a missing drawing or sketch. A `draw` key whose scene is not in this cut is ignored here;
   `loadBoard` checks those keys once. An element is known when it is in the scene's `elements` or its `text`.
 
 ### Loading: `src/cli/lib/board.ts`
@@ -142,8 +152,12 @@ export async function loadBoard(slug: string): Promise<{ file?: BoardFile; views
   with no campaign must still hear about a mistake in its `9:16` layout.
 - A sound file that does not exist yet is normal while planning, and never stops a board that does not count its beats. When the film's own `music.src` is missing, keep today's
   `music` finding (lint still fails on it, once) but build the view from `parseStoryboard(raw)` without a grid. If that fails because something counts beats, `views: []`.
-- Findings: `source: "schema"`, `rule: "board"`, `severity: "error"`, without duplicates. `needs framing` is one `info` per panel and cut or shape. An invalid
-  `campaign.json` is an error here only when a board file exists.
+- Findings: `source: "schema"`, `rule: "board"`, `severity: "error"`. An invalid `campaign.json` is an error here only when a board file exists.
+  File-wide failures (invalid JSON, unknown panel scene across all views) have no view filter. For each resolution error, set
+  `finding.data.views` to an array of affected `{ seconds: number | null, aspect: Aspect }` pairs. Use `null` for the film's timing, including a
+  shape checked only for issues. Group identical errors within a cut by taking the union of affected pairs. Keep that union in CLI and MCP JSON.
+  Only format the message for display after grouping, e.g. `panel "five-more" (15s cut, 9:16): …`. List shared issues once per cut.
+  `needs framing` is one `info` per panel and view.
 - Drawings: read with `lstat`; only regular files directly in `board/art/`, name `^[a-z0-9][a-z0-9_.-]*$`. A symlinked `board`, `art` or file is an error.
 
 ### Campaign cuts
@@ -160,7 +174,13 @@ export async function loadBoard(slug: string): Promise<{ file?: BoardFile; views
 2. One helper, `inBoard(path)`: `posix.normalize(path).toLowerCase()` is `board` or starts with `board/`. `MusicSchema.src`, the campaign's `sound` and `ct mix --sheet` refuse such a path:
    `… cannot come from board/; put it in assets/` (for a sheet: `keep it beside storyboard.json`).
 3. `boardRefs(projectDir): Finding[]` in `src/lint/source.ts`, called by `buildProject` before it imports anything (`source: "build"`, `rule: "board-in-film"`,
-   error, with file and line). Scan `.ts .tsx .js .jsx .mjs` outside `board/`, `assets/`, `node_modules` and `.continuity`, comments stripped. A string literal is a hit
+   error, with file and line). Follow local imports from existing scene and theme files through helpers, including those in `assets/`. Use the installed
+   `esbuild` resolver in a non-writing traversal (no project code execution, external packages left external). Check resolved files against
+   the project board directory, including re-exports, literal `require` and dynamic imports, implicit extensions and symlink targets.
+   Report the importing file and offending dependency, even for an indirect reference. Refuse to execute a module if its local dependencies cannot be verified. Preserve the existing
+   diagnostics for missing scene files and import errors.
+   Keep the literal check too for URLs and paths passed as data. Scan `.ts .tsx .mts .cts .js .jsx .mjs .cjs` including `assets/`, outside
+   top-level `board/`, `node_modules` and `.continuity`, comments stripped. A string literal is a hit
    when it contains a slash and resolves into `<project>/board/`, either from its own file's folder or from the project root; compare in lower case.
    A template literal that has `/board/` or `board/` right after a `${…}` is a hit too. `../lib/board/x` and "the board/room" are not.
    Say in the ADR that a path put together at run time is not caught.
@@ -199,11 +219,16 @@ export async function loadBoard(slug: string): Promise<{ file?: BoardFile; views
 1. `tests/board.test.ts`, reading the fixture:
    - `"a film with no scenes has exact frames"`: 420 frames; ranges 0–149, 150–299, 300–419; pose frames 0, 96, 150, 252, 318; no issues.
    - `"a crossfade overlaps its shots"`: two 3 s scenes, 0.5 s crossfade → 165 frames, ranges 0–89 and 75–164; `end` of the first is frame 74, `start` of the second 90.
+   - `"a fractional cut starts on the first visible frame"`: hard cut at 1.01 s, 30 fps → outgoing last pose 30 and incoming first pose 31.
+     Compare with `reviewFrames` and `musicStop`. Also test a cut at exactly 1 s → 29 and 30, and a beat at 1.01 s at 24 fps → 25.
    - `"what a frame leaves out stays, null removes it"`; `"the next panel starts from nothing"`.
    - `"two panels split a shot"`: a second `decision` panel starting at `settle` → 0–95 and 96–149.
    - `"another shape is never guessed"`: 9:16 with master 16:9 → drawn, needs framing, needs framing. `"a cut's own layout wins"`: `15s 9:16` over `9:16`.
    - `"the code follows the picture"`: button box, headline copy, camera move, drawing bytes → only that panel's `rev` changes; `question`, `why`, a sound cue, scene length and
      a moved beat → none; putting a value back restores the old code.
+   - `"the stack and sketch are part of the picture"`: swap two overlapping drawings in the first pose and verify the paint order and
+     that panel's revision change. Reorder fields inside a single box object and verify the revision stays put. Replace a sketch's bytes
+     under the same name and verify only its panel changes. Missing sketch → issue and null revision.
    - `"panels in one shot keep their order"`: the second starting earlier, or together with the first, is reported; `4.99` in a 5 s scene is reported (it would land on frame 150).
    - `"mistakes name the panel and the nearest word"`: a table over every issue listed above, plus an unknown key, `version: 2`, a duplicate id, `frames` for the film's own shape in `layouts`.
    - `"a moment past a shortened shot is refused"`: `at: 4.5` in a scene cut to 3.3 s.
@@ -213,12 +238,17 @@ export async function loadBoard(slug: string): Promise<{ file?: BoardFile; views
    Implement, then `loadCampaign`. Test `loadBoard` on a temp copy of Tempo: 13 views; a panel on a campaign-only scene; a beat missing from the 15 s cut is reported once and names it;
    `draw["set.dial"]` is fine although the 6 s cut has no `set`; `"20s 9:16"` is refused; a mistake in the fixture's `9:16` layout is reported with no campaign; with `mix-15s.wav` removed all
    13 views still load and `ct campaign --seconds 6` still prepares its cut; with the film's own `mix.wav` removed it also has 13 views and one `music` finding; a broken `storyboard.json` gives `views: []` and one finding.
+   A mistyped beat only in Ledgerly's `9:16` layout yields `data.views: [{ seconds: null, aspect: "9:16" }]` and no wide error.
+   A shared error on all four shapes of the 15 s cut lists all four pairs in JSON and appears once in text.
    Commit: `Campaign: a cut can be timed to its own music`.
 3. Separation, on a temp project with a recorded passing check (`recordCheck`, as in `tests/store.test.ts`):
    - `"editing or breaking the board leaves the check valid"`: write, edit, then write invalid JSON → same `sourceHash`, `gate.ok` still true. `"a file named board elsewhere still counts"`.
    - `"restore leaves the board alone"`; `"a script in board/ is not linted"` (`Math.random()` in `board/notes.ts`, plain lint clean); `"a board in a campaign variant does not block it"`.
    - `"nothing in board/ can reach a film"`: static import, `await import`, `export … from`, `new URL(…, import.meta.url)`, `` `${root}/board/x` ``, `theme.ts`, a `lib/` file, music as `board/x.wav`,
      `./board/x.wav`, `././board/x.wav`, `.//board/x.wav` and `Board/x.wav`, a cut's `sound: "board/cues.json"`, `ct mix --sheet board/cues.json` → each an error that names the file. The two near misses pass. Every project in `projects/` has no hit.
+   - `"a helper under assets cannot import a board"`: scene → `assets/palette.js` → `../board/colors.js`. Assert a `board-in-film` error
+     naming the helper before its top-level code executes. Repeat via `.mts` re-export, `.cjs` require and an extensionless local import.
+     A helper reading `../lib/board/colors.js` still builds. Run these tests before excluding the board folder from the hash.
    - `tests/hooks.test.ts`: a board-only edit does not block Stop; the edit hook reports a misspelled beat in `board.json`.
    Commit: `Board: planning never reopens a film, and never enters one`.
 4. CLI, MCP files, docs. MCP test: write a broken `board/board.json`, `lint` with `storyboardOnly` returns the finding; `board/art/x.png` and `board/../x` are refused.

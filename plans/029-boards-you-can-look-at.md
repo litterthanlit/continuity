@@ -25,7 +25,8 @@ a seven-scene film with one missing shot built without errors and gave a picture
 ## Current state
 
 - `src/spec/board.ts` (028): `resolveBoard` → `ResolvedBoard` with panels, poses, boxes in percent, film frames, `rev`.
-  `src/cli/lib/board.ts` (028): `loadBoard(slug)` → `{ file, views, findings }`; each view has its resolved `storyboard` and `music`.
+  `src/cli/lib/board.ts` (028): `loadBoard(slug)` → `{ file, views, findings }`. Each view has its resolved `storyboard` and `music`.
+  `finding.data.views` lists the cut and shape pairs affected by a resolution error.
 - `src/build/build.ts` `buildProject(slug, opts)`: `opts.only` builds one scene and turns the others into placeholders; `transitionOf` then drops `pairs` and
   `layers`, since there is nothing to carry. A missing scene file is the error `scene-missing`. With `write`, it emits HTML even when `ok` is false.
 - `src/cli/lib/frames.ts` `captureFrames(slug, times, outDir, prefix, compositionDir)` takes full-size PNGs. `src/cli/lib/times.ts` `keyTimes(build)` gives one settled
@@ -72,7 +73,7 @@ export function fitText(copy: string, w: number, h: number): { size: number; lin
 
 - **One still scene per pose.** The board film has scenes `pose-1`, `pose-2`…, 1 s each, no transitions, no music, the view's theme and shape. Capture at
   0.5, 1.5, 2.5… This removes every timing risk: a frame at the end of a shot cannot show the next one.
-- `<Stage bg="solid">` with each item at its box in pixels. Order: items without copy first, then copy, each in `place` order.
+- `<Stage bg="solid">` with each item at its box in pixels. Iterate `paintOrder(pose)` from 028 so the stacking order matches the revision.
 - A drawing: `<img>` with a data URI, stretched to its box. It loads as a picture, so a script inside never runs. A sketch: the same, `object-fit: contain`, over the whole frame.
 - Copy: Geist. Headline, title, stat, logo and no role: weight 500, `text-fg`. Label: 600, muted. Body and caption: 400, muted. `cta`: an accent pill, centred.
   `fitText` tries 1 to 4 lines and returns the largest `min(h / (lines * 1.08), (w * lines) / (length * 0.5))`.
@@ -81,13 +82,20 @@ export function fitText(copy: string, w: number, h: number): { size: number; lin
 
 ### The command: `ct board <project> [--cut 15] [--aspect 9:16]`
 
-1. `loadBoard`. No views, or an error in the file or in the chosen view: report it and exit 1, drawing nothing. An error that names only another cut, or a `music` finding for a file that does not exist yet, is reported and does not stop this one.
+1. `loadBoard`. No views: report the findings and exit 1, drawing nothing.
 2. Choose the view. Neither flag: the film. `--cut`: that campaign cut, in the film's shape if the campaign has it, else its first shape; an unknown cut lists the known ones
    (`UsageError`). `--aspect` alone: the film's own timing in that shape (clone the storyboard, change `format.aspect`, `resolveBoard` again with the real master, and
-   treat its `issues` as in step 1).
+   collect its `issues` with that view's identity as in 028).
+   Report all findings. For each error, check `finding.data.views` for the selected pair of `seconds` (null for film timing) and `aspect`.
+   Block drawing and exit 1 for a matching pair or a file-wide error without a filter. An error confined to another cut or aspect,
+   or a `music` finding for a file that does not exist yet, does not stop this view. Never infer scope from formatted text.
 3. One picture source per panel, in this order: drawn poses; else the built scene, if `scenes/<id>.tsx` exists (label "Built frame"); else rough positions (label "Rough position"); else none ("No picture yet").
    A `needs framing` panel keeps that status even when a built frame is shown.
-4. Drawn and rough poses go in the board film. If any built frame is needed, build the view's storyboard as a second draft with blank stand-ins for scenes that have no file, and capture `keyTimes` for the built ones.
+4. Drawn and rough poses go in the board film. If any built frame is needed, build the view's storyboard as a second draft with blank
+   stand-ins for scenes that have no file. Choose **one built frame per panel**. Look up the scene's settled time in `keyTimes` and convert
+   with `firstFrame` from 028. Use it if it belongs to the panel's inclusive `[from, to]` range, otherwise use `Math.floor((from + to) / 2)`.
+   Capture at that frame divided by fps, rounding up to the nearest millisecond for `captureFrames`. Record the frame number as `builtFrame`
+   in the panel result and label the image with its actual moment. Map captures back by time and panel id, since `captureFrames` sorts and deduplicates.
    A scene with an error finding shows "This scene has an error", its findings are reported, and the rest is still drawn. Its scene is `finding.scene`, else the part of `finding.element`
    before the dot. In the board film, map `pose-N` back to its panel first. Any other error (a broken `theme.ts` or `direction.json` stops the build before it writes HTML): report it, draw
    nothing, exit 1.
@@ -95,7 +103,7 @@ export function fitText(copy: string, w: number, h: number): { size: number; lin
    `id` is 8 hex digits of `sourceHash(slug).combined` + the bytes of `board/**` + cut + shape + `DRAW_VERSION`. Write in a temporary folder beside it, then rename; an existing folder with that id is replaced.
    Build into `build/<slug>~board-<id>-<pid>` and remove it at the end, also on failure.
 6. If `sourceHash` or `board/**` changed while drawing: fail with `the project changed while the board was drawn. Run it again`, and keep nothing.
-7. `emitResult({ id, dir, page, image, seconds, aspect, frames, panels: [{ id, scene, status, picture, from, to, rev, images }], findings })`. Exit 0 unless a scene had an error.
+7. `emitResult({ id, dir, page, image, seconds, aspect, frames, panels: [{ id, scene, status, picture, from, to, rev, images, builtFrame? }], findings })`. Exit 0 unless a scene had an error.
    Text: one line per panel, then the two paths.
 
 `view.json` is that result with paths relative to its folder.
@@ -129,9 +137,17 @@ a board is not a check. Add it to the tool list in `prompts.ts` and one line in 
    - `"a film with no scenes can be seen"`: the `ledgerly` fixture → 5 images of 1920×1080, each with real contrast (the file's `signature()` helper; the difference between its lightest and darkest cell must exceed 10), page and sheet exist, exit 0; then `ct check` on it still exits 1 with `scene-missing`, and
      `state.json` was not created by `ct board`.
    - `"one changed panel redraws one picture"`: change panel two's camera and box → only its `rev` and images differ, byte for byte.
+   - `"the revision follows the visible stack and sketch"`: swap two overlapping opaque drawings. Verify the top colour and panel revision both
+     change. Replace a sketch with a different image under the same name and verify its pixels and revision both change.
+   - `"a layout error only blocks its own view"`: misspell a beat only in Ledgerly's `9:16` layout. The default command reports it and
+     still draws the wide board with exit 0. `--aspect 9:16` exits 1 and writes no board. Repeat on the same aspect in two different cuts,
+     one with the error. Invalid board JSON blocks both.
    - `"each shape uses its own layout"`: `--aspect 9:16` → 2 images of 1080×1920, two panels `needs framing` and no image cropped from the wide ones.
    - `"built scenes appear as they are"`: `tempo` → 3 built frames; `--cut 15 --aspect 9:16` → 4; in a copy, `run.tsx` removed → "No picture yet" and `mark.tsx` removed → "Rough position", with a
      picture for the others; a copy with a broken `theme.ts` → exit 1 and the theme's own message.
+   - `"a split scene gets a built frame inside each panel"`: supply a five-second 30 fps scene that switches from red to blue at 3.2 s.
+     Split it at that moment in the wide board and omit the vertical layouts. In `--aspect 9:16`, assert two `needs framing` panels with
+     built stills, first red at a frame in 0–95 and second blue at a frame in 96–149. Verify both times on the page and in `view.json`.
    - `"the page opens offline"`: load it with every non-file request blocked; no failed request, no console error, no sideways scroll at 390 px.
    Commit: `Board: ct board draws every shot, built or not`.
 5. MCP, docs, skill, director. The MCP suite lists `board` and returns its image. Commit: `Board: MCP tool and guides`.
