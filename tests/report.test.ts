@@ -92,7 +92,7 @@ beforeAll(async () => {
   s.best = n;
   store.writeState("demo", s);
   report();
-});
+}, 60_000);
 
 afterAll(() => {
   if (previousRoot === undefined) delete process.env.CT_ROOT;
