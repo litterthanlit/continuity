@@ -18,8 +18,8 @@ import { AXES } from "./iterate.js";
 
 const MARKER = ".continuity-review-stage";
 
-// An old directory with a matching name alone could be somebody's backup. Reclaim only a
-// marked stage with its expected files, never a directory tree or a link.
+// An old directory with a matching name alone could be somebody's backup. Reclaim only an empty
+// one, or a marked stage with its expected files, never a directory tree or a link.
 function removeStale(dir: string) {
   for (const e of readdirSync(dir, { withFileTypes: true })) {
     if (!e.isDirectory() || !/^\.review-[A-Za-z0-9]{6}$/.test(e.name)) continue;
@@ -28,9 +28,10 @@ function removeStale(dir: string) {
       const info = lstatSync(path);
       if (!info.isDirectory() || Date.now() - info.mtimeMs <= 3_600_000) continue;
       const files = readdirSync(path, { withFileTypes: true });
-      if (!files.some((f) => f.name === MARKER) || files.some((f) => !f.isFile() || (f.name !== MARKER && f.name !== "review.md"))) continue;
+      // Empty: the run was killed before it wrote the marker.
+      if (files.length && (!files.some((f) => f.name === MARKER) || files.some((f) => !f.isFile() || (f.name !== MARKER && f.name !== "review.md")))) continue;
       rmSync(join(path, "review.md"), { force: true });
-      rmSync(join(path, MARKER));
+      rmSync(join(path, MARKER), { force: true });
       rmdirSync(path);
     } catch {
       /* A changed or inaccessible stage stays, and the report goes on. */
@@ -49,9 +50,13 @@ function writePrivateReview(file: string, text: string, secret: boolean) {
     writeFileSync(temp, text, { mode: 0o600, flag: "wx" });
     renameSync(temp, file);
   } finally {
-    rmSync(temp, { force: true });
-    rmSync(join(stage, MARKER), { force: true });
-    rmdirSync(stage);
+    try {
+      rmSync(temp, { force: true });
+      rmSync(join(stage, MARKER), { force: true });
+      rmdirSync(stage);
+    } catch {
+      /* A stray file keeps the stage. That neither fails the report nor replaces its error. */
+    }
   }
   removeStale(dir);
 }
