@@ -39,7 +39,8 @@ CRITIQUE
 ```
 
    If the result lists `critiqueGaps` (it warns `critique is incomplete`), complete the critique and
-   score again.
+   score once more, and only once, with the format's English labels (`Strongest moment:`, `Keep`)
+   and `00:01.20` times.
 8. For comparisons: `npx ct compare <slug> <a> <b>`, read the pack images in both
    orders, then `npx ct verdict <slug> <a> <b> --winner <n|tie> --reason "…"`. If the two orders
    disagree, record `--winner tie`. Pass `--by owner` only when the user stated the choice, with

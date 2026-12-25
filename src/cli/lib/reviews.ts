@@ -75,27 +75,55 @@ export function readReviews(slug: string, n: number): { records: ReviewRecord[];
   return { records, damaged, latest };
 }
 
-const TIMECODE = /\b\d{1,2}:\d{2}(\.\d+)?\b|@\s*\d+(\.\d+)?s\b/;
+const SECONDS = String.raw`\d+(\.\d+)?(\s*[-–—]\s*\d+(\.\d+)?)?`;
+/** 00:01.20, @1.2, @2–3s, at 1.2s or (1.20s): a bare "1.2s" is as likely a duration. */
+const TIMECODE = new RegExp(
+  [
+    String.raw`\b\d{1,2}:\d{2}(\.\d+)?\b`,
+    String.raw`@\s*${SECONDS}s?(?![a-z0-9]|\.\d)`,
+    String.raw`\bat\s+${SECONDS}s\b`,
+    String.raw`\(\s*${SECONDS}s\)`,
+  ].join("|"),
+  "i",
+);
+
+/** A line, or a table row's first cell, that opens with `word` behind any markdown or marks. */
+const opens = (word: string) => new RegExp(String.raw`^(?:[\s>#*_|•·+-]|\d+[.)]|\[[ x]\]|\p{Extended_Pictographic}|\uFE0F)*${word}(?![a-z])`, "imu");
 
 /** What a critique lacks to be worth keeping. A warning, never a refusal. */
 export function critiqueGaps(markdown: string | undefined): string[] {
   if (!markdown?.trim()) return ["no critique"];
   const gaps: string[] = [];
   if (!TIMECODE.test(markdown)) gaps.push("no timecodes");
-  if (!/^[ \t#*-]*strongest/im.test(markdown)) gaps.push("no strongest moment");
-  if (!/^[ \t#*-]*keep/im.test(markdown)) gaps.push("nothing to keep");
+  if (!opens("strongest").test(markdown)) gaps.push("no strongest moment");
+  if (!opens("keep").test(markdown)) gaps.push("nothing to keep");
   return gaps;
 }
 
 export const listReviews = (slug: string, n: number): ReviewRecord[] => readReviews(slug, n).records;
 
-/** The newest review's critique, never an older one's. Iterations scored by older versions have only `critique.md`. */
-export function latestCritique(slug: string, n: number): string | undefined {
-  const { records, damaged, latest } = readReviews(slug, n);
-  const legacy = !records.length && !damaged.length;
-  const file = legacy ? join(iterationDir(slug, n), "critique.md") : latest?.critique && join(reviewsDir(slug, n), latest.critique);
-  return file && existsSync(file) ? readFileSync(file, "utf8") : undefined;
+export type CritiqueProblem = "missing" | "unreadable";
+
+/** A critique file's text, or why there is none to show. A broken file is named, never thrown. */
+export function readCritique(file: string): { text?: string; problem?: CritiqueProblem } {
+  try {
+    return { text: readFileSync(file, "utf8") };
+  } catch (e) {
+    return { problem: (e as NodeJS.ErrnoException).code === "ENOENT" ? "missing" : "unreadable" };
+  }
 }
+
+/** The newest review's critique, never an older one's. Iterations scored by older versions have only `critique.md`. */
+export function findLatestCritique(slug: string, n: number): { text?: string; problem?: CritiqueProblem; review?: string } {
+  const { records, damaged, latest } = readReviews(slug, n);
+  if (!records.length && !damaged.length) {
+    const legacy = readCritique(join(iterationDir(slug, n), "critique.md"));
+    return legacy.problem === "missing" ? {} : legacy;
+  }
+  return latest?.critique ? { ...readCritique(join(reviewsDir(slug, n), latest.critique)), review: latest.id } : {};
+}
+
+export const latestCritique = (slug: string, n: number) => findLatestCritique(slug, n).text;
 
 /** Whether a review still speaks for what is there now. `newest`: no later review of this iteration. */
 export function standing(slug: string, r: ReviewRecord, it: IterationRecord, newest: boolean): Standing {

@@ -4,7 +4,7 @@
  * anything under src/.
  */
 import { spawn } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -41,14 +41,14 @@ interface Result {
   review: string;
   critique: string | null;
   critiqueGaps: string[];
-  iterations: { reviews: { id: string; standing: string; file: string | null; critiqueGaps: string[] }[]; damagedReviews: string[] }[];
+  iterations: { reviews: { id: string; standing: string; file: string | null; critiqueGaps: string[]; critiqueProblem?: string }[]; damagedReviews: string[] }[];
 }
 
 let runs = 0;
-function ct(args: string[], stdin?: { text: string; after?: number }): Promise<{ code: number | null; out: string; result: Result }> {
+function ct(args: string[], stdin?: { text: string; after?: number }, env?: Record<string, string>): Promise<{ code: number | null; out: string; result: Result }> {
   const resultFile = join(root, `result-${++runs}.json`);
   return new Promise((resolve, reject) => {
-    const child = spawn(process.execPath, [join(pkg, "bin", "ct.mjs"), ...args], { cwd: root, env: { ...process.env, CT_ROOT: root, CT_RESULT_FILE: resultFile } });
+    const child = spawn(process.execPath, [join(pkg, "bin", "ct.mjs"), ...args], { cwd: root, env: { ...process.env, CT_ROOT: root, CT_RESULT_FILE: resultFile, ...env } });
     let out = "";
     child.stdout.on("data", (d: Buffer) => (out += d.toString("utf8")));
     child.stderr.on("data", (d: Buffer) => (out += d.toString("utf8")));
@@ -333,6 +333,88 @@ Keep (don't touch): the carry into the end card
     for (const [markdown, gaps] of table) expect(critiqueGaps(markdown), JSON.stringify(markdown)).toEqual(gaps);
   });
 
+  it("a label is read however markdown dresses it, and prose is not one", async () => {
+    const { critiqueGaps } = await reviews();
+    const strongest = "Strongest moment: the carry @00:01.20";
+    const keep = "Keep: the carry";
+    for (const prefix of ["> ", "> > ", "1. ", "2) ", "_", "**_", "• ", "- [x] ", "- [ ] ", "✅ ", "✔️ ", "| ", "|**"]) {
+      expect(critiqueGaps(`${strongest}\n${prefix}${keep}`), prefix).toEqual([]);
+      expect(critiqueGaps(`${prefix}${strongest}\n${keep}`), prefix).toEqual([]);
+    }
+    expect(critiqueGaps(`${strongest}\n_Keep:_ the carry`)).toEqual([]);
+    expect(critiqueGaps("| Strongest moment | the carry @00:01.20 |\n|---|---|\n| Keep | the carry |")).toEqual([]);
+    for (const prose of ["I would keep going.", "Keepsake card at the end.", "strongestly worded", "The table | keep | is prose.", "1.5 keep"]) {
+      expect(critiqueGaps(`${strongest}\n${prose}`), prose).toEqual(["nothing to keep"]);
+    }
+  });
+
+  it("a time is read in the ways a critic writes one", async () => {
+    const { critiqueGaps } = await reviews();
+    const rest = "Strongest moment: the carry\nKeep: it\n";
+    for (const time of ["@1.2", "@ 1.2", "@1.2s", "@2–3s", "@2-3s", "at 1.2s", "At 12s", "at 2–3s", "(1.20s)", "(2–3s)", "00:01.20", "1:05"]) {
+      expect(critiqueGaps(rest + `the toast ${time} pops`), time).toEqual([]);
+    }
+    for (const not of ["scale 1.2s", "a 16:9 frame", "exported @2x", "at 1.2 times the size", "that 1.2s", "(2 lines)", "me@3d.example", "at 200ms"]) {
+      expect(critiqueGaps(rest + not), not).toEqual(["no timecodes"]);
+    }
+  });
+
+  it("the format the critique skill shows is one the check accepts", async () => {
+    const { critiqueGaps } = await reviews();
+    const skill = readFileSync(join(pkg, "plugin", "skills", "critique", "SKILL.md"), "utf8");
+    const sample = /^## Output format[^\n]*\n```\n([\s\S]*?)\n```$/m.exec(skill)![1];
+    expect(critiqueGaps(sample)).toEqual([]);
+    // Each label of the format counts by its own line, so a rename there shows here.
+    expect(critiqueGaps(sample.replace(/^Strongest.*$/m, ""))).toEqual(["no strongest moment"]);
+    expect(critiqueGaps(sample.replace(/^Keep.*$/m, ""))).toEqual(["nothing to keep"]);
+  });
+
+  it("a critique read from a terminal is refused", async () => {
+    project("terminal");
+    const before = stateText("terminal");
+    const r = await ct([...scoreArgs("terminal", 4), "--file", "-"], { text: "typed at a terminal\n" }, { NODE_OPTIONS: "--import=data:text/javascript,process.stdin.isTTY=true" });
+    expect(r.code, r.out).toBe(2);
+    expect(r.out).toContain("stdin is a terminal");
+    expect(stateText("terminal")).toBe(before);
+    expect(reviewNames("terminal")).toEqual([]);
+  }, 60_000);
+
+  it("status prints where the latest critique is", async () => {
+    project("where");
+    writeFileSync(file("where", "scenes", "a.tsx"), "export default 2;\n");
+    store.recordCheck("where", sourceHash("where").combined, []);
+    const path = (n: number, id: string) => relative(root, join(store.iterationDir("where", n), "reviews", id + ".md"));
+    const latest = async () => (await ct(["status", "where"])).out.split("\n").filter((l) => l.includes("latest critique"));
+    await score("where", 4);
+    expect(await latest()).toEqual([]);
+    await score("where", 4, "--critique", "about the second");
+    expect(await latest()).toEqual([`latest critique: ${path(2, "002")} (iteration #2)`]);
+    // The newest one written, whichever iteration it judges.
+    await score("where", 4, "--iteration", "1", "--critique", "about the first");
+    expect(await latest()).toEqual([`latest critique: ${path(1, "001")} (iteration #1)`]);
+    // A newer review without one does not bring back its own iteration's older critique.
+    await score("where", 4, "--iteration", "1");
+    expect(await latest()).toEqual([`latest critique: ${path(2, "002")} (iteration #2)`]);
+  }, 90_000);
+
+  it("a critique file that cannot be read is named, and status carries on", async () => {
+    project("unread");
+    for (const words of ["first", "second", "third", "fourth"]) await score("unread", 4, "--critique", words);
+    const md = (id: string) => join(store.iterationDir("unread", 1), "reviews", id + ".md");
+    for (const id of ["002", "003", "004"]) rmSync(md(id));
+    mkdirSync(md("002"));
+    symlinkSync("003.md", md("003"));
+    const status = await ct(["status", "unread"]);
+    expect(status.code, status.out).toBe(0);
+    expect(status.out).toContain("review 002: its critique cannot be read\n");
+    expect(status.out).toContain("review 003: its critique cannot be read\n");
+    expect(status.out).toContain("review 004: its critique file is missing\n");
+    expect(status.out).not.toContain("review 001:");
+    expect(status.out).not.toContain("latest critique");
+    expect(status.result.iterations[0].reviews.map((r) => r.critiqueProblem)).toEqual([undefined, "unreadable", "unreadable", "missing"]);
+    expect((await reviews()).latestCritique("unread", 1)).toBeUndefined();
+  }, 90_000);
+
   it("status says when a critique is missing", async () => {
     project("unsaid");
     const bare = await score("unsaid", 4);
@@ -345,7 +427,9 @@ Keep (don't touch): the carry into the end card
     expect(thin.out).toContain("critique is incomplete: no strongest moment, nothing to keep");
     expect(thin.result.critiqueGaps).toEqual(["no strongest moment", "nothing to keep"]);
     const status = await ct(["status", "unsaid"]);
-    expect(status.out.match(/critique missing/g)).toHaveLength(1);
+    // The review without one is superseded now, and nobody is asked to fix it.
+    expect(status.out).toContain("review 001 · mean 4 · superseded\n");
+    expect(status.out).not.toContain("critique missing");
     expect(status.result.iterations[0].reviews.map((r) => r.critiqueGaps)).toEqual([["no critique"], ["no strongest moment", "nothing to keep"]]);
 
     const whole = await score("unsaid", 4, "--critique", "Strongest moment: the carry @00:02.00\nKeep: it");
@@ -371,5 +455,23 @@ describe("the critic's instructions", () => {
     const critic = readFileSync(join(pkg, "plugin", "agents", "critic.md"), "utf8");
     expect(critic).toContain("--file -");
     expect(critic).toMatch(/--file - <<'CRITIQUE'\n[\s\S]*?\nCRITIQUE\n/);
+  });
+
+  it("a thin critique is completed once, in the labels the check reads", async () => {
+    const { makeVideoPrompt, reviewPrompt } = await import("../src/mcp/prompts.js");
+    const critic = readFileSync(join(pkg, "plugin", "agents", "critic.md"), "utf8");
+    for (const text of [critic, makeVideoPrompt({ brief: "b" }), reviewPrompt({ slug: "s" })]) {
+      const told = text.slice(text.indexOf("critiqueGaps")).replace(/\s+/g, " ").slice(0, 260);
+      expect(told).toMatch(/score (once more|again once), and only once/);
+      for (const label of ["Strongest moment:", "Keep", "00:01.20"]) expect(told).toContain(label);
+    }
+  });
+
+  it("the commands speak of the newest review", () => {
+    for (const name of ["iterate.md", "make-video.md"]) {
+      const text = readFileSync(join(pkg, "plugin", "commands", name), "utf8").replace(/\s+/g, " ");
+      expect(text, name).toContain("show the newest review with its critique");
+    }
+    expect(readFileSync(join(pkg, "plugin", "commands", "iterate.md"), "utf8")).toContain("`latest critique:`");
   });
 });

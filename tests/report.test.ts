@@ -4,7 +4,7 @@
  * imported: do not add a static import of anything under src/ that reaches paths.ts.
  */
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -157,6 +157,63 @@ describe("ct report", () => {
     // The tests below are about an iteration without reviews.
     rmSync(join(dir, "reviews"), { recursive: true });
     rmSync(join(dir, "critique.md"));
+  });
+
+  it("says so when the review it shows saved no critique", () => {
+    const dir = store.iterationDir("demo", 2);
+    mkdirSync(join(dir, "reviews"));
+    writeFileSync(join(dir, "reviews", "001.json"), JSON.stringify({ id: "001", critique: null }));
+    store.updateIteration("demo", 2, { scores: { intent: 4, composition: 4, typography: 4, temporal: 4, craft: 4, mean: 4 } });
+    report();
+    expect(state("review.md")).toContain("## Critique\n\nNo critique was saved with this review.\n");
+
+    // An older record that cannot be read says nothing about the newest one, which can.
+    writeFileSync(join(dir, "reviews", "001.json"), '{ "id": "0');
+    writeFileSync(join(dir, "reviews", "002.json"), JSON.stringify({ id: "002", critique: "002.md" }));
+    writeFileSync(join(dir, "reviews", "002.md"), "the newest words\n");
+    report();
+    expect(state("review.md")).toContain("## Critique\n\nthe newest words\n");
+    expect(state("review.md")).not.toContain("unreadable");
+    writeFileSync(join(dir, "reviews", "002.json"), JSON.stringify({ id: "002", critique: null }));
+    report();
+    expect(state("review.md")).toContain("## Critique\n\nNo critique was saved with this review.\n");
+    expect(state("review.md")).not.toContain("unreadable");
+    // The tests below are about an iteration without reviews.
+    rmSync(join(dir, "reviews"), { recursive: true });
+    store.updateIteration("demo", 2, { scores: undefined });
+  });
+
+  it("says why a critique it cannot show is not there, and shows no older one", () => {
+    const dir = store.iterationDir("demo", 2);
+    const reviews = join(dir, "reviews");
+    const md = join(reviews, "002.md");
+    mkdirSync(reviews);
+    writeFileSync(join(dir, "critique.md"), `${MARKERS.critique}\n`);
+    writeFileSync(join(reviews, "001.json"), JSON.stringify({ id: "001", critique: "001.md" }));
+    writeFileSync(join(reviews, "001.md"), `${MARKERS.critique}\n`);
+    writeFileSync(join(reviews, "002.json"), JSON.stringify({ id: "002", critique: "002.md" }));
+    store.updateIteration("demo", 2, { scores: { intent: 4, composition: 4, typography: 4, temporal: 4, craft: 4, mean: 4 } });
+    const unreadable = "## Critique\n\nThe critique of the latest review (002) cannot be read, so it is not shown.\n";
+    const shows = (line: string) => {
+      report();
+      expect(state("review.md")).toContain(line);
+      expect(state("review.md")).not.toContain(MARKERS.critique);
+      expect(state("review.md")).not.toContain("No critique was saved");
+    };
+    shows("## Critique\n\nThe latest review (002) names a critique file that is missing, so it is not shown.\n");
+    mkdirSync(md);
+    shows(unreadable);
+    rmSync(md, { recursive: true });
+    symlinkSync("002.md", md);
+    shows(unreadable);
+    // The same for an iteration scored before there were reviews.
+    rmSync(reviews, { recursive: true });
+    rmSync(join(dir, "critique.md"));
+    mkdirSync(join(dir, "critique.md"));
+    shows("## Critique\n\ncritique.md cannot be read, so it is not shown.\n");
+    // The tests below are about an iteration without reviews.
+    rmSync(join(dir, "critique.md"), { recursive: true });
+    store.updateIteration("demo", 2, { scores: undefined });
   });
 
   it("a blank justification and a reasonless verdict are no private words", () => {

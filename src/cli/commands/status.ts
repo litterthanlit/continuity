@@ -1,4 +1,4 @@
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { sourceHash } from "../../build/hash.js";
 import { rel } from "../../paths.js";
@@ -8,7 +8,7 @@ import { feedbackOf, picksOf, readDecisions, winnerOf } from "../lib/decisions.j
 import { color, log, warn } from "../lib/log.js";
 import { iterationDir, iterationForHash, readState } from "../lib/store.js";
 import { emitResult } from "../lib/result.js";
-import { critiqueGaps, readReviews, reviewsDir, standing } from "../lib/reviews.js";
+import { critiqueGaps, readCritique, readReviews, reviewsDir, standing } from "../lib/reviews.js";
 
 export const status: Command = {
   name: "status",
@@ -27,8 +27,8 @@ export const status: Command = {
       const { records, damaged, latest } = readReviews(slug, it.n);
       const reviews = records.map((r) => {
         const file = r.critique && join(reviewsDir(slug, it.n), r.critique);
-        const critique = file && existsSync(file) ? readFileSync(file, "utf8") : undefined;
-        return { ...r, standing: standing(slug, r, it, r === latest), file, critiqueGaps: critiqueGaps(critique) };
+        const { text, problem } = file ? readCritique(file) : {};
+        return { ...r, standing: standing(slug, r, it, r === latest), file, critiqueGaps: critiqueGaps(text), critiqueProblem: problem };
       });
       return { ...it, dir: iterationDir(slug, it.n), reviews, damagedReviews: damaged };
     });
@@ -63,10 +63,17 @@ export const status: Command = {
       if (it.note) log(color.dim(`    ${it.note}`));
       for (const r of it.reviews) {
         const video = r.cut && (r.cut.draft ? "draft" : "final");
-        log(color.dim(`    ${["review " + r.id, "mean " + r.scores.mean, video, r.standing, r.critiqueGaps[0] === "no critique" && "critique missing"].filter(Boolean).join(" · ")}`));
+        log(color.dim(`    ${["review " + r.id, "mean " + r.scores.mean, video, r.standing, r.standing !== "superseded" && r.critiqueGaps[0] === "no critique" && "critique missing"].filter(Boolean).join(" · ")}`));
+        if (r.critiqueProblem) log(color.yellow(`    review ${r.id}: its critique ${r.critiqueProblem === "missing" ? "file is missing" : "cannot be read"}`));
       }
       for (const id of it.damagedReviews) log(color.yellow(`    review ${id} is unreadable and was left out`));
     }
+    // Of each iteration's newest review only: an older critique is not brought back.
+    const latest = iterations
+      .flatMap((it) => it.reviews.filter((r) => r.standing !== "superseded" && r.critiqueGaps[0] !== "no critique"))
+      .sort((x, y) => x.at.localeCompare(y.at))
+      .at(-1);
+    if (latest) log(`latest critique: ${rel(latest.file as string)} (iteration #${latest.iteration})`);
     for (const f of feedback.slice(-5)) {
       // By code point, so that a cut never splits an emoji.
       const line = Array.from(f.words.split(/[\r\n\u2028\u2029]+/).find((l) => l.trim()) ?? "");

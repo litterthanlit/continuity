@@ -9,8 +9,8 @@ a plugin they are namespaced (`continuity:director`, `continuity:scene-builder`,
 
 Run one improvement round on: $ARGUMENTS
 
-(First word = project slug; the rest are the user's notes. With no notes, use the
-latest critique in `npx ct status <slug>` / the critic.)
+(First word = project slug; the rest are the user's notes. With no notes, read the critique at
+the `latest critique:` path that `npx ct status <slug>` prints, or ask the critic for one.)
 
 1. If the user gave notes, save them before touching anything, exactly as they wrote them:
 
@@ -34,7 +34,7 @@ OWNER_WORDS
    Inspect the winning project and original together. Keep the original on ties. The trial has
    its own slug and iteration history. Recheck any edits brought back to the original.
 6. Spawn the `critic` to score the new iteration. After it returns,
-   `npx ct status <slug>` must show the review with its critique; if it is missing
+   `npx ct status <slug>` must show the newest review with its critique; if it is missing
    (no review, or `critique missing`), ask the critic to save it before fixing anything.
 7. `npx ct compare <slug> <best> <new>`; read both packs (A|B and B|A);
    `npx ct verdict <slug> <best> <new> --winner <n|tie|neither|later> --reason "…"` (`tie` if the

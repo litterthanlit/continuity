@@ -14,7 +14,7 @@ import { fmtTime } from "../lib/times.js";
 import { emitResult } from "../lib/result.js";
 import { productProof } from "../lib/proof.js";
 import { pickLabel, privateReview, sharedReport, type PrivateWords, type SharedFacts } from "../lib/report.js";
-import { latestCritique, readReviews } from "../lib/reviews.js";
+import { findLatestCritique, readReviews } from "../lib/reviews.js";
 import { AXES } from "./iterate.js";
 
 export const reportCmd: Command = {
@@ -77,11 +77,13 @@ export const reportCmd: Command = {
       by: d.by === "unknown" ? undefined : d.by,
       words: d.words,
     }));
+    const critique = findLatestCritique(slug, it.n);
     const words: PrivateWords = {
       slug,
       iteration: it.n,
       note: it.note,
-      critique: latestCritique(slug, it.n),
+      critique: critique.text,
+      lost: critique.problem && { problem: critique.problem, review: critique.review },
       scored: Boolean(it.scores),
       unreadable: latest ? undefined : damaged.at(-1),
       justification: it.release?.justification,
