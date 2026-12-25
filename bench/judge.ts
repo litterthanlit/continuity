@@ -5,12 +5,12 @@
  *   <results>/<cmp>.json          the comparison (which runs, which pairs), without the A/B answer
  *   <results>/<cmp>.picks.jsonl   the picks, written once by the reveal: it closes the comparison
  *   <out>/judge/<cmp>/            the packs: all that is shown to a judge
- *   <out>/judge-keys/<cmp>/       which video is which, and the picks until the reveal: never share
+ *   <out>/judge-keys/<cmp>/       which video is which, and until the reveal one file per pick: never share
  *   <out>/judge-notes/<cmp>.jsonl private notes
  */
 import { randomInt } from "node:crypto";
 import { spawnSync } from "node:child_process";
-import { appendFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve, sep } from "node:path";
 import { UsageError } from "../src/cli/lib/args.js";
 import { digest } from "../src/cli/lib/review.js";
@@ -75,12 +75,12 @@ export function luck(wins: number, losses: number): number {
 /** A chance as a percentage with one decimal; one that exists is never printed as 0.0%. */
 export const percent = (p: number) => (p > 0 && p < 0.0005 ? "<0.1%" : `${(p * 100).toFixed(1)}%`);
 
-export function tally(c: Comparison, picks: { pair: string; outcome?: Outcome }[]): Tally {
+export function tally(c: Comparison, picks: { pair: string; pass: 1 | 2; outcome?: Outcome }[]): Tally {
   const count = { left: 0, right: 0, tie: 0, neither: 0 };
   let unjudged = 0;
   for (const p of c.pairs) {
     if (p.missing) continue;
-    const [first, second] = picks.filter((x) => x.pair === p.id).map((x) => x.outcome);
+    const [first, second] = [1, 2].map((pass) => picks.find((x) => x.pair === p.id && x.pass === pass)?.outcome);
     const outcome = outcomeOf(first, second);
     if (outcome) count[outcome]++;
     else unjudged++;
@@ -171,7 +171,7 @@ export type Packer = (src: string, dst: string) => void;
 
 /** Streams unchanged, container metadata dropped: it could name the run. */
 const strip: Packer = (src, dst) => {
-  const r = spawnSync(FFMPEG, ["-v", "error", "-i", src, "-map", "0", "-c", "copy", "-map_metadata", "-1", "-fflags", "+bitexact", dst], { encoding: "utf8" });
+  const r = spawnSync(FFMPEG, ["-v", "error", "-i", src, "-map", "0", "-c", "copy", "-map_metadata", "-1", "-map_chapters", "-1", "-fflags", "+bitexact", dst], { encoding: "utf8" });
   if (r.error) throw new Error(`cannot run ffmpeg (${r.error.message}): install it or set HYPERFRAMES_FFMPEG_PATH`);
   if (r.status !== 0) throw new Error(`ffmpeg could not pack ${src}: ${r.stderr}`);
 };
@@ -179,7 +179,8 @@ const strip: Packer = (src, dst) => {
 const packDir = (dirs: Dirs, cmp: string) => join(dirs.out, "judge", cmp);
 const passDir = (dirs: Dirs, cmp: string, pair: string, pass: number) => join(packDir(dirs, cmp), pair, `pass-${pass}`);
 const keyFile = (dirs: Dirs, cmp: string, pair: string) => join(dirs.out, "judge-keys", cmp, `${pair}.json`);
-const privatePicks = (dirs: Dirs, cmp: string) => join(dirs.out, "judge-keys", cmp, "picks.jsonl");
+/** One file per pair and pass, so that two picks at once cannot both be stored. */
+const privatePicks = (dirs: Dirs, cmp: string) => join(dirs.out, "judge-keys", cmp, "picks");
 /** Its existence closes the comparison. */
 const publicPicks = (dirs: Dirs, cmp: string) => join(dirs.results, `${cmp}.picks.jsonl`);
 const notesFile = (dirs: Dirs, cmp: string) => join(dirs.out, "judge-notes", `${cmp}.jsonl`);
@@ -189,6 +190,7 @@ type Slot = { brief: string; trial: number; left?: RunResult; right?: RunResult 
 
 /** Pair two runs by brief and trial, or (without `b`) trials 1+2, 3+4 … of one run with itself. */
 export function compare(dirs: Dirs, a: string, b?: string, pack: Packer = strip): { comparison: Comparison; packs: string; odd: string[] } {
+  if (a === b) throw new UsageError(`a run against itself is not a change: use compare ${a} --self`);
   const ra = withTrials(loadRun(dirs, a));
   const slots: Slot[] = [];
   const odd: string[] = [];
@@ -207,14 +209,13 @@ export function compare(dirs: Dirs, a: string, b?: string, pack: Packer = strip)
     const rb = withTrials(loadRun(dirs, b));
     right = refOf(b, rb);
     kind = kindOf(left, right);
-    const rest = new Map(rb.map((r) => [`${r.brief}\n${r.trial}`, r]));
-    for (const x of ra) {
-      const key = `${x.brief}\n${x.trial}`;
-      slots.push({ brief: x.brief, trial: x.trial, left: x, right: rest.get(key) });
-      rest.delete(key);
-    }
+    // A repeated trial queues up: no result may hide another.
+    const rest = new Map<string, typeof rb>();
+    const keyOf = (r: (typeof rb)[number]) => `${r.brief}\n${r.trial}`;
+    for (const y of rb) rest.set(keyOf(y), [...(rest.get(keyOf(y)) ?? []), y]);
+    for (const x of ra) slots.push({ brief: x.brief, trial: x.trial, left: x, right: rest.get(keyOf(x))?.shift() });
     // A trial only one side has still counts: the other side never produced it.
-    for (const y of rest.values()) slots.push({ brief: y.brief, trial: y.trial, right: y });
+    for (const y of [...rest.values()].flat()) slots.push({ brief: y.brief, trial: y.trial, right: y });
   }
   if (!slots.length) throw new Error("nothing to pair");
 
@@ -259,8 +260,26 @@ function loadComparison(dirs: Dirs, id: string): Comparison {
   return JSON.parse(readFileSync(file, "utf8")) as Comparison;
 }
 
-function loadPicks(file: string): StoredPick[] {
-  return existsSync(file) ? readFileSync(file, "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l) as StoredPick) : [];
+function parsePick(text: string, file: string): StoredPick {
+  let p: Partial<StoredPick> | null = null;
+  try {
+    p = JSON.parse(text) as Partial<StoredPick> | null;
+  } catch {
+    /* reported below */
+  }
+  if (typeof p?.pair !== "string" || (p.pass !== 1 && p.pass !== 2) || !["left", "right", "tie", "neither"].includes(p.outcome!)) {
+    throw new Error(`${file} is not a stored pick`);
+  }
+  return p as StoredPick;
+}
+
+const publishedPicks = (file: string) => readFileSync(file, "utf8").split("\n").filter(Boolean).map((line) => parsePick(line, file));
+
+function pendingPicks(dir: string): StoredPick[] {
+  if (!existsSync(dir)) return [];
+  return readdirSync(dir)
+    .sort((a, b) => a.localeCompare(b, "en", { numeric: true }))
+    .map((name) => parsePick(readFileSync(join(dir, name), "utf8"), join(dir, name)));
 }
 
 /** Store one pick. It is final, and nothing about the answer comes back. */
@@ -277,7 +296,6 @@ export function judge(dirs: Dirs, cmp: string, pair: string, pass: number, pick:
   if (p.missing || !existsSync(keyFile(dirs, cmp, p.id)) || !existsSync(files.A) || !existsSync(files.B)) {
     throw new Error(`no pack for ${p.id} (${p.brief}) pass ${pass}`);
   }
-  if (loadPicks(privatePicks(dirs, cmp)).some((x) => x.pair === p.id && x.pass === pass)) throw new Error(`${p.id} pass ${pass} already has a pick, and a pick is final`);
   const key = JSON.parse(readFileSync(keyFile(dirs, cmp, p.id), "utf8")) as Key;
   for (const letter of ["A", "B"] as const) {
     if (digest(files[letter]) !== key.digests[pass][letter]) throw new Error(`${files[letter]} has changed since it was packed: nothing recorded`);
@@ -285,7 +303,14 @@ export function judge(dirs: Dirs, cmp: string, pair: string, pass: number, pick:
   const aSide = pass === 1 ? key.first : key.first === "left" ? "right" : "left";
   const outcome: Outcome = choice === "A" ? aSide : choice === "B" ? (aSide === "left" ? "right" : "left") : choice;
   const at = new Date().toISOString();
-  appendFileSync(privatePicks(dirs, cmp), JSON.stringify({ comparison: cmp, pair: p.id, pass, choice, outcome, at } satisfies StoredPick) + "\n");
+  mkdirSync(privatePicks(dirs, cmp), { recursive: true });
+  try {
+    const stored: StoredPick = { comparison: cmp, pair: p.id, pass, choice, outcome, at };
+    writeFileSync(join(privatePicks(dirs, cmp), `${p.id}-${pass}.json`), JSON.stringify(stored) + "\n", { flag: "wx" });
+  } catch (e) {
+    if ((e as NodeJS.ErrnoException).code !== "EEXIST") throw e;
+    throw new Error(`${p.id} pass ${pass} already has a pick, and a pick is final`);
+  }
   if (!note) return {};
   // Outside the pack, which gets shared, and outside results: the repository is public.
   const notes = notesFile(dirs, cmp);
@@ -299,8 +324,8 @@ export function tallyComparison(dirs: Dirs, cmp: string, reveal = false) {
   const c = loadComparison(dirs, cmp);
   const published = publicPicks(dirs, cmp);
   // Once closed, the published file is the whole record: no out/ is needed, and nothing is rewritten.
-  if (existsSync(published)) return view(c, tally(c, loadPicks(published)), true);
-  const picks = loadPicks(privatePicks(dirs, cmp));
+  if (existsSync(published)) return view(c, tally(c, publishedPicks(published)), true);
+  const picks = pendingPicks(privatePicks(dirs, cmp));
   const t = tally(c, picks);
   if (!reveal) return view(c, t, false);
   if (t.unjudged) throw new Error(`cannot reveal ${cmp}: ${t.unjudged} ${t.unjudged === 1 ? "pair" : "pairs"} still without a pick`);

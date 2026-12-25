@@ -2,10 +2,11 @@
  * The bench's judging: picks are stored before the key is revealed, and luck is stated. No `claude` call, no paid run.
  * The judging rules copy arbitrary bytes as videos, so they need no ffmpeg; only the real packing does (CT_SLOW=1).
  */
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { pathToFileURL } from "node:url";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import * as bench from "../bench/judge.js";
 import type { Comparison, Outcome } from "../bench/judge.js";
@@ -19,7 +20,7 @@ const comparison = (pairs: number, kind: Comparison["kind"] = "change", missing:
 });
 /** One pick per pair, in order. */
 const picks = (...groups: [number, Outcome][]) =>
-  groups.flatMap(([n, outcome]) => Array<Outcome>(n).fill(outcome)).map((outcome, i) => ({ pair: `p${i + 1}`, outcome }));
+  groups.flatMap(([n, outcome]) => Array<Outcome>(n).fill(outcome)).map((outcome, i) => ({ pair: `p${i + 1}`, pass: 1 as 1 | 2, outcome }));
 
 describe("luck", () => {
   it("is the one-sided sign test", () => {
@@ -66,6 +67,7 @@ describe("tally", () => {
     [12, 8, 0, "not proven"],
     [8, 0, 0, "not proven"],
     [8, 0, 2, "right is better"],
+    [7, 0, 3, "not proven"],
   ])("takes %i wins, %i losses and %i ties as %s", (wins, losses, ties, decision) => {
     const n = wins + losses + ties;
     expect(bench.tally(comparison(n), picks([wins, "right"], [losses, "left"], [ties, "tie"])).decision).toBe(decision);
@@ -77,8 +79,13 @@ describe("tally", () => {
   });
 
   it("counts neither as judged and as nobody's win, and two passes that differ as a tie", () => {
-    const t = bench.tally(comparison(3), [...picks([1, "neither"], [1, "right"]), { pair: "p2", outcome: "left" as const }]);
+    const t = bench.tally(comparison(3), [...picks([1, "neither"], [1, "right"]), { pair: "p2", pass: 2, outcome: "left" }]);
     expect(t).toMatchObject({ judged: 2, neither: 1, ties: 1, left: 0, right: 0, unjudged: 1 });
+  });
+
+  it("reads each pass once, so a repeated pick cannot push out the other pass", () => {
+    const t = bench.tally(comparison(1), [{ pair: "p1", pass: 1, outcome: "right" }, { pair: "p1", pass: 1, outcome: "right" }, { pair: "p1", pass: 2, outcome: "left" }]);
+    expect(t).toMatchObject({ ties: 1, right: 0 });
   });
 
   it("keeps failed runs in the count, never as a win for the other side", () => {
@@ -135,7 +142,8 @@ describe("compare, judge, tally", () => {
   };
   const pack = (cmp: string, pair: string, pass: number, letter: string) => join(dirs.out, "judge", cmp, pair, `pass-${pass}`, `${letter}.mp4`);
   const publicPicks = (cmp: string) => join(dirs.results, `${cmp}.picks.jsonl`);
-  const privatePicks = (cmp: string) => join(dirs.out, "judge-keys", cmp, "picks.jsonl");
+  const privatePicks = (cmp: string) => join(dirs.out, "judge-keys", cmp, "picks");
+  const privatePick = (cmp: string, pair: string, pass: number) => join(privatePicks(cmp), `${pair}-${pass}.json`);
 
   it("stores picks before the key is revealed", () => {
     fresh("main");
@@ -166,7 +174,7 @@ describe("compare, judge, tally", () => {
     // Nothing shared holds a note, and nothing public holds a pick.
     for (const f of walk(join(dirs.out, "judge")).filter((f) => !f.endsWith(".mp4") && statSync(f).isFile())) expect.fail(`${f} is in the shared folder`);
     expect(existsSync(publicPicks(c.id))).toBe(false);
-    expect(readFileSync(privatePicks(c.id), "utf8")).toContain('"pair":"p1"');
+    expect(JSON.parse(readFileSync(privatePick(c.id, "p1", 1), "utf8"))).toMatchObject({ pair: "p1", pass: 1, choice: "A" });
 
     const progressOnly = (done: string) => {
       const t = bench.tallyComparison(dirs, c.id);
@@ -190,20 +198,34 @@ describe("compare, judge, tally", () => {
     const text = shown.lines.join("\n");
     for (const part of [A, B, "2 of 3 pairs judged", "missing video, right: 1", "luck:", "decision: not proven"]) expect(text).toContain(part);
     const published = readFileSync(publicPicks(c.id), "utf8");
-    expect(published).toBe(readFileSync(privatePicks(c.id), "utf8"));
+    expect(published).toBe(readFileSync(privatePick(c.id, "p1", 1), "utf8") + readFileSync(privatePick(c.id, "p2", 2), "utf8"));
     const [first] = published.split("\n");
     expect(JSON.parse(first)).toMatchObject({ comparison: c.id, pair: "p1", pass: 1, choice: "A" });
     expect(["left", "right"]).toContain(JSON.parse(first).outcome);
 
     // Closed: no late pick, and a second reveal rewrites nothing.
     expect(() => bench.judge(dirs, c.id, "p1", 2, "B")).toThrow(/this comparison is closed/);
-    writeFileSync(privatePicks(c.id), "");
+    rmSync(privatePicks(c.id), { recursive: true });
     expect(bench.tallyComparison(dirs, c.id, true).lines).toEqual(shown.lines);
     expect(readFileSync(publicPicks(c.id), "utf8")).toBe(published);
     // A fresh clone has the results and no out/.
     rmSync(dirs.out, { recursive: true });
     for (const reveal of [false, true]) expect(bench.tallyComparison(dirs, c.id, reveal).lines).toEqual(shown.lines);
     expect(() => bench.judge(dirs, c.id, "p2", 1, "A")).toThrow(/closed/);
+  });
+
+  it("credits each pick to the run whose video was picked, in a random order", () => {
+    fresh("credit");
+    const briefs = Array.from({ length: 40 }, (_, i) => `b${i + 1}`);
+    writeRun(A, briefs.map((b) => [b, "red"]));
+    writeRun(B, briefs.map((b) => [b, "blue"]));
+    const { comparison: c } = bench.compare(dirs, A, B, copyFileSync);
+    const shows = (pair: string, pass: number, letter: string) => readFileSync(pack(c.id, pair, pass, letter), "utf8");
+    // Run A is not always shown first: all forty alike by chance is 1 in 2^39.
+    expect(new Set(c.pairs.map((p) => shows(p.id, 1, "A")))).toEqual(new Set(["red video", "blue video"]));
+    for (const p of c.pairs) for (const pass of [1, 2]) bench.judge(dirs, c.id, p.id, pass, shows(p.id, pass, "A") === "red video" ? "A" : "B");
+    const { data } = bench.tallyComparison(dirs, c.id, true);
+    expect(data).toMatchObject({ leftRun: A, rightRun: B, tally: { judged: 40, left: 40, right: 0, ties: 0, decision: "left is better" } });
   });
 
   it("refuses to copy a render that no longer matches its recorded digest", () => {
@@ -222,6 +244,71 @@ describe("compare, judge, tally", () => {
     const { comparison: c } = bench.compare(dirs, A, B, copyFileSync);
     expect(c.kind).toBe("same");
     expect(c.pairs.map((p) => [p.brief, p.trial, p.missing])).toEqual([["one", 1, undefined], ["two", 1, undefined], ["one", 2, "right"]]);
+  });
+
+  it("counts every result, a repeated trial and a trial only the right run has included", () => {
+    fresh("repeats");
+    writeRun(A, [["one", "red"]]);
+    writeRun(B, [["one"], ["one", "blue"], ["one", "blue"], ["two", "blue"]]);
+    // The right run's file repeats a trial: the failed result must not be hidden by the later one.
+    const file = join(dirs.results, `${B}.json`);
+    const results = JSON.parse(readFileSync(file, "utf8")) as Record<string, unknown>[];
+    for (const [i, trial] of [1, 1, 2, 1].entries()) results[i].trial = trial;
+    writeFileSync(file, JSON.stringify(results));
+    const { comparison: c } = bench.compare(dirs, A, B, copyFileSync);
+    expect(c.pairs.map((p) => [p.brief, p.trial, p.missing])).toEqual([["one", 1, "right"], ["one", 1, "left"], ["one", 2, "left"], ["two", 1, "left"]]);
+  });
+
+  it("will not compare a run with itself as if it were a change", () => {
+    fresh("itself");
+    writeRun(A, [["one", "red"]]);
+    expect(() => bench.compare(dirs, A, A, copyFileSync)).toThrow(/compare .* --self/);
+    expect(readdirSync(dirs.results)).toEqual([`${A}.json`]);
+  });
+
+  it("takes one pick when several processes judge the same pass at once", async () => {
+    fresh("parallel");
+    // Large enough that checking the pack takes a while, so the judges overlap.
+    for (const name of ["big-red", "big-blue"]) writeFileSync(join(tmp, `${name}.mp4`), Buffer.alloc(16 << 20, name));
+    writeRun(A, [["one", "big-red"]]);
+    writeRun(B, [["one", "big-blue"]]);
+    const id = bench.compare(dirs, A, B, copyFileSync).comparison.id;
+    const script = `const { judge } = await import(${JSON.stringify(pathToFileURL(join(PKG_ROOT, "bench/judge.ts")).href)});
+      process.stdout.write("ready");
+      process.stdin.once("data", () => {
+        try { judge(${JSON.stringify(dirs)}, ${JSON.stringify(id)}, "p1", 1, process.argv[1]); }
+        catch (e) { process.stderr.write(e.message); process.exitCode = 1; }
+        process.stdin.destroy();
+      });`;
+    const judges = ["A", "B", "tie", "neither", "A", "B"].map((pick) => {
+      const child = spawn(process.execPath, ["--import", "tsx", "--input-type=module", "-e", script, pick], { cwd: PKG_ROOT });
+      let stderr = "";
+      child.stderr.on("data", (d: Buffer) => (stderr += d.toString()));
+      const ready = new Promise((done) => child.stdout.once("data", done));
+      const ended = new Promise<{ status: number | null; stderr: string }>((done) => child.on("close", (status) => done({ status, stderr })));
+      return { child, ready, ended };
+    });
+    // All wait at the line, then go at once.
+    await Promise.all(judges.map((j) => j.ready));
+    for (const j of judges) j.child.stdin.write("go");
+    const all = await Promise.all(judges.map((j) => j.ended));
+    expect(all.filter((r) => r.status === 0)).toHaveLength(1);
+    for (const r of all.filter((r) => r.status !== 0)) expect(r).toMatchObject({ status: 1, stderr: expect.stringContaining("a pick is final") });
+  });
+
+  it("names the file when a stored pick is corrupted", () => {
+    fresh("corrupt");
+    writeRun(A, [["one", "red"]]);
+    writeRun(B, [["one", "blue"]]);
+    const id = bench.compare(dirs, A, B, copyFileSync).comparison.id;
+    bench.judge(dirs, id, "p1", 1, "A");
+    for (const text of ['{"pair":', "null\n"]) {
+      writeFileSync(privatePick(id, "p1", 1), text);
+      for (const reveal of [false, true]) expect(() => bench.tallyComparison(dirs, id, reveal)).toThrow(`${privatePick(id, "p1", 1)} is not a stored pick`);
+      writeFileSync(publicPicks(id), text);
+      expect(() => bench.tallyComparison(dirs, id)).toThrow(`${publicPicks(id)} is not a stored pick`);
+      rmSync(publicPicks(id));
+    }
   });
 
   it("pairs a run with itself and reports the odd one out", () => {
@@ -307,16 +394,21 @@ describe("compare, judge, tally", () => {
 
   it.skipIf(!slow)("packs with ffmpeg from the command line: metadata gone, streams unchanged", () => {
     fresh("real");
-    for (const [name, colour, run] of [["real-red", "red", A], ["real-blue", "blue", B]]) {
-      const r = spawnSync("ffmpeg", ["-v", "error", "-f", "lavfi", "-i", `color=${colour}:s=64x64:d=0.2:r=10`,
-        "-metadata", `title=bench-${run}`, "-metadata:s:v:0", `handler_name=bench-${run}`, "-pix_fmt", "yuv420p", join(tmp, `${name}.mp4`)]);
+    for (const [name, source, run] of [["real-red", "testsrc", A], ["real-blue", "testsrc2", B]]) {
+      const chapters = join(tmp, `${name}.txt`);
+      writeFileSync(chapters, `;FFMETADATA1\ntitle=bench-${run}\n[CHAPTER]\nTIMEBASE=1/1000\nSTART=0\nEND=500\ntitle=bench-${run}\n`);
+      // A busy picture at low quality: encoding it again would not give the same stream.
+      const r = spawnSync("ffmpeg", ["-v", "error", "-f", "lavfi", "-i", `${source}=s=160x120:d=0.5:r=10`, "-i", chapters,
+        "-map", "0", "-map_metadata", "1", "-map_chapters", "1", "-metadata:s:v:0", `handler_name=bench-${run}`, "-crf", "40", "-pix_fmt", "yuv420p", join(tmp, `${name}.mp4`)]);
       expect(r.status).toBe(0);
     }
-    const streams = (f: string) => spawnSync("ffmpeg", ["-v", "error", "-i", f, "-map", "0", "-c", "copy", "-f", "streamhash", "-"], { encoding: "utf8" }).stdout;
+    const streams = (f: string) => spawnSync("ffmpeg", ["-v", "error", "-i", f, "-map", "0:v", "-map", "0:a?", "-c", "copy", "-f", "streamhash", "-"], { encoding: "utf8" }).stdout;
     writeRun(A, [["one", "real-red"]]);
     writeRun(B, [["one", "real-blue"]]);
     // The originals do name their run in the container; the packed copies must not.
     expect(readFileSync(join(tmp, "real-red.mp4")).includes(`bench-${A}`)).toBe(true);
+    const chapters = (f: string) => (JSON.parse(spawnSync("ffprobe", ["-v", "error", "-show_chapters", "-of", "json", f], { encoding: "utf8" }).stdout) as { chapters: unknown[] }).chapters;
+    expect(chapters(join(tmp, "real-red.mp4"))).toHaveLength(1);
     const resultFile = join(tmp, "real", "result.json");
     const made = cli(["compare", A, B], { CT_RESULT_FILE: resultFile });
     expect(made.status).toBe(0);
@@ -328,6 +420,7 @@ describe("compare, judge, tally", () => {
       const probe = spawnSync("ffprobe", ["-v", "error", "-show_format", "-show_streams", f], { encoding: "utf8" });
       expect(probe.status).toBe(0);
       expect(probe.stdout).not.toContain("bench-");
+      expect(chapters(f)).toEqual([]);
       expect(readFileSync(f).includes("bench-")).toBe(false);
     }
     expect(packed.map(streams).sort()).toEqual([streams(join(tmp, "real-red.mp4")), streams(join(tmp, "real-blue.mp4"))].sort());

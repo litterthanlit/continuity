@@ -28,7 +28,8 @@ pnpm bench tally <cmp> --reveal   # the result, once
 ```
 
 A pick is final. Two passes that disagree make the pair a tie. Until the reveal, picks live only
-in `out/judge-keys/<cmp>/picks.jsonl`, so nothing shared or committed says who is winning.
+in `out/judge-keys/<cmp>/picks/` (one file per pair and pass), so nothing shared or committed says
+who is winning.
 `--reveal` is refused until every pair with both videos has a pick. It then writes
 `bench/results/<cmp>.picks.jsonl` (commit it with the comparison), prints which run is which and
 closes the comparison: no further pick is taken, and `tally` prints the same result from that
@@ -40,7 +41,8 @@ repository is public. `out/judge/<cmp>/` holds only videos.
 ### Four steps
 1. **Same against same.** `pnpm bench run --repeat 2`, then `compare <run> --self` pairs trial 1
    with 2 and 3 with 4 of each brief. It shows how much two videos of one harness differ, and how
-   often the judge prefers one anyway. It never decides anything.
+   often the judge prefers one anyway. It never decides anything. (`compare <run> <run>` is
+   refused.)
 2. **Four briefs, as a process check.** Run and judge four pairs to find broken runs and unclear
    questions. It proves nothing: two identical systems win three of four 31% of the time.
 3. **Ten pairs, to decide.** A side is better only with at least 10 judged pairs of which it wins
