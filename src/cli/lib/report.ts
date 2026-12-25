@@ -99,6 +99,8 @@ export interface PrivateWords {
   iteration: number;
   note?: string;
   critique?: string;
+  /** The iteration has scores, so a missing critique is worth saying. */
+  scored?: boolean;
   justification?: string;
   directionReason?: string;
   verdicts: { label: string; reason: string }[];
@@ -113,7 +115,7 @@ export function privateReview(w: PrivateWords): string {
   section("Note", w.note);
   section("Release justification", w.justification);
   section("Verdicts", w.verdicts.map((v) => `- ${v.label} — ${v.reason}`).join("\n"));
-  section("Critique", w.critique);
+  section("Critique", w.critique || (w.scored ? "No critique was saved with this review." : undefined));
   if (lines.length === 2) lines.push("No private notes on this iteration.", "");
   return lines.join("\n");
 }

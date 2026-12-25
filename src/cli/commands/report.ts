@@ -70,6 +70,7 @@ export const reportCmd: Command = {
       iteration: it.n,
       note: it.note,
       critique: latestCritique(slug, it.n),
+      scored: Boolean(it.scores),
       justification: it.release?.justification,
       directionReason: d?.reason,
       // A verdict without a reason has no words to keep; the shared history already lists it.

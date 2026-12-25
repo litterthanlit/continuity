@@ -75,6 +75,18 @@ export function readReviews(slug: string, n: number): { records: ReviewRecord[];
   return { records, damaged, latest };
 }
 
+const TIMECODE = /\b\d{1,2}:\d{2}(\.\d+)?\b|@\s*\d+(\.\d+)?s\b/;
+
+/** What a critique lacks to be worth keeping. A warning, never a refusal. */
+export function critiqueGaps(markdown: string | undefined): string[] {
+  if (!markdown?.trim()) return ["no critique"];
+  const gaps: string[] = [];
+  if (!TIMECODE.test(markdown)) gaps.push("no timecodes");
+  if (!/^[ \t#*-]*strongest/im.test(markdown)) gaps.push("no strongest moment");
+  if (!/^[ \t#*-]*keep/im.test(markdown)) gaps.push("nothing to keep");
+  return gaps;
+}
+
 export const listReviews = (slug: string, n: number): ReviewRecord[] => readReviews(slug, n).records;
 
 /** The newest review's critique, never an older one's. Iterations scored by older versions have only `critique.md`. */
