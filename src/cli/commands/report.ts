@@ -13,7 +13,7 @@ import { iterationDir, readFindings, readState } from "../lib/store.js";
 import { emitResult } from "../lib/result.js";
 import { productProof } from "../lib/proof.js";
 import { privateReview, sharedReport, type PrivateWords, type SharedFacts } from "../lib/report.js";
-import { latestCritique, readReviews } from "../lib/reviews.js";
+import { findLatestCritique, readReviews } from "../lib/reviews.js";
 import { AXES } from "./iterate.js";
 
 const MARKER = ".continuity-review-stage";
@@ -101,11 +101,13 @@ export const reportCmd: Command = {
     const sheets = existsSync(dir) ? readdirSync(dir).filter((f) => /^sheet(-1)?\.png$/.test(f)) : [];
 
     const { damaged, latest } = readReviews(slug, it.n);
+    const critique = findLatestCritique(slug, it.n);
     const words: PrivateWords = {
       slug,
       iteration: it.n,
       note: it.note,
-      critique: latestCritique(slug, it.n),
+      critique: critique.text,
+      lost: critique.problem && { problem: critique.problem, review: critique.review },
       scored: Boolean(it.scores),
       unreadable: latest ? undefined : damaged.at(-1),
       justification: it.release?.justification,

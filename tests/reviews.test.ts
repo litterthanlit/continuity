@@ -353,6 +353,30 @@ describe("ct score", () => {
     }
   });
 
+  it("status and private notes distinguish unreadable and missing critique files", async () => {
+    const slug = "problems";
+    project(slug);
+    const { addReview, findLatestCritique } = await reviews();
+    const [it] = store.readState(slug).iterations;
+    const record = { at: it.createdAt, iteration: it.n, hash: it.hash, scores: { mean: 4 } };
+    addReview(slug, 1, record, "older");
+    addReview(slug, 1, record, "newer");
+    const dir = join(store.iterationDir(slug, 1), "reviews");
+    rmSync(join(dir, "001.md"));
+    rmSync(join(dir, "002.md"));
+    mkdirSync(join(dir, "002.md"));
+    const status = await ct(["status", slug]);
+    expect(status.code, status.out).toBe(0);
+    expect(status.out).toContain("review 001: its critique file is missing");
+    expect(status.out).toContain("review 002: its critique cannot be read");
+    const { privateReview } = await import("../src/cli/lib/report.js");
+    const lost = findLatestCritique(slug, 1);
+    expect(lost).toEqual({ review: "002", problem: "unreadable" });
+    const text = privateReview({ slug, iteration: 1, verdicts: [], lost: { review: lost.review, problem: lost.problem! } });
+    expect(text).toContain("The critique of the latest review (002) cannot be read");
+    expect(text).not.toContain("No critique was saved");
+  }, 90_000);
+
   it("a temp file left by a killed process is neither counted nor listed", async () => {
     project("leftover");
     const dir = join(store.iterationDir("leftover", 1), "reviews");
