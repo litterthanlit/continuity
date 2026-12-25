@@ -149,9 +149,14 @@ describe("ct report", () => {
     const dir = store.iterationDir("demo", 2);
     writeFileSync(join(dir, "critique.md"), `${MARKERS.critique}\n`);
     mkdirSync(join(dir, "reviews"));
-    writeFileSync(join(dir, "reviews", "001.json"), '{ "id": "0');
+    for (const id of ["001", "002"]) writeFileSync(join(dir, "reviews", id + ".json"), '{ "id": "0');
     report();
     expect(state("review.md")).not.toContain(MARKERS.critique);
+    expect(state("review.md")).toContain("## Critique\n\nThe latest review (002) is unreadable, so its critique is not shown.\n");
+    expect(state("review.md")).not.toContain("No critique was saved");
+    // The tests below are about an iteration without reviews.
+    rmSync(join(dir, "reviews"), { recursive: true });
+    rmSync(join(dir, "critique.md"));
   });
 
   it("a blank justification and a reasonless verdict are no private words", () => {

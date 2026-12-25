@@ -12,7 +12,7 @@ import { iterationDir, readFindings, readState } from "../lib/store.js";
 import { emitResult } from "../lib/result.js";
 import { productProof } from "../lib/proof.js";
 import { privateReview, sharedReport, type PrivateWords, type SharedFacts } from "../lib/report.js";
-import { latestCritique } from "../lib/reviews.js";
+import { latestCritique, readReviews } from "../lib/reviews.js";
 import { AXES } from "./iterate.js";
 
 export const reportCmd: Command = {
@@ -65,12 +65,14 @@ export const reportCmd: Command = {
     const sheets = existsSync(dir) ? readdirSync(dir).filter((f) => /^sheet(-1)?\.png$/.test(f)) : [];
     if (sheets.length) copyFileSync(join(dir, sheets[0]), join(stateDir(slug), "sheet.png"));
 
+    const { damaged, latest } = readReviews(slug, it.n);
     const words: PrivateWords = {
       slug,
       iteration: it.n,
       note: it.note,
       critique: latestCritique(slug, it.n),
       scored: Boolean(it.scores),
+      unreadable: latest ? undefined : damaged.at(-1),
       justification: it.release?.justification,
       directionReason: d?.reason,
       // A verdict without a reason has no words to keep; the shared history already lists it.

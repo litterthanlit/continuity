@@ -101,6 +101,8 @@ export interface PrivateWords {
   critique?: string;
   /** The iteration has scores, so a missing critique is worth saying. */
   scored?: boolean;
+  /** The id of the newest review, when its record cannot be read. */
+  unreadable?: string;
   justification?: string;
   directionReason?: string;
   verdicts: { label: string; reason: string }[];
@@ -115,7 +117,10 @@ export function privateReview(w: PrivateWords): string {
   section("Note", w.note);
   section("Release justification", w.justification);
   section("Verdicts", w.verdicts.map((v) => `- ${v.label} — ${v.reason}`).join("\n"));
-  section("Critique", w.critique || (w.scored ? "No critique was saved with this review." : undefined));
+  const gap = w.unreadable
+    ? `The latest review (${w.unreadable}) is unreadable, so its critique is not shown.`
+    : w.scored ? "No critique was saved with this review." : undefined;
+  section("Critique", w.critique || gap);
   if (lines.length === 2) lines.push("No private notes on this iteration.", "");
   return lines.join("\n");
 }

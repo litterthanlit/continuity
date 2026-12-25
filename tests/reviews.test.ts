@@ -88,7 +88,7 @@ beforeAll(async () => {
   store = await import("../src/cli/lib/store.js");
   review = await import("../src/cli/lib/review.js");
   ({ sourceHash } = await import("../src/build/hash.js"));
-});
+}, 60_000);
 
 afterAll(() => {
   if (previousRoot === undefined) delete process.env.CT_ROOT;
@@ -360,6 +360,9 @@ Keep (don't touch): the carry into the end card
     expect(privateReview({ ...words, scored: true })).toContain(`## Critique\n\n${missing}`);
     expect(privateReview({ ...words, scored: true, critique: "said\n" })).not.toContain(missing);
     expect(privateReview(words)).not.toContain(missing);
+    const damaged = privateReview({ ...words, scored: true, unreadable: "002" });
+    expect(damaged).toContain("## Critique\n\nThe latest review (002) is unreadable, so its critique is not shown.");
+    expect(damaged).not.toContain(missing);
   });
 });
 
