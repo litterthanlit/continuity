@@ -3,14 +3,15 @@
  * `| jq` and CI read it.
  */
 import { spawn } from "node:child_process";
-import { existsSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { buildDir, PKG_ROOT } from "../src/paths.js";
 
-function ct(args: string[]): Promise<{ code: number | null; stdout: string }> {
+function ct(args: string[], root = PKG_ROOT): Promise<{ code: number | null; stdout: string }> {
   return new Promise((resolve, reject) => {
-    const child = spawn(process.execPath, [join(PKG_ROOT, "bin", "ct.mjs"), ...args], { cwd: PKG_ROOT, stdio: ["ignore", "pipe", "pipe"] });
+    const child = spawn(process.execPath, [join(PKG_ROOT, "bin", "ct.mjs"), ...args], { cwd: root, env: { ...process.env, CT_ROOT: root }, stdio: ["ignore", "pipe", "pipe"] });
     let stdout = "";
     child.stdout.on("data", (d: Buffer) => (stdout += d.toString("utf8")));
     child.stderr.resume();
@@ -37,6 +38,25 @@ describe("ct with stdout on a pipe", () => {
     const r = await ct(["lint", "_kit", "--storyboard", "--sceen", "hook"]);
     expect(r.code).toBe(2);
     expect(r.stdout).toContain("unknown flag --sceen (did you mean --scene?)");
+  });
+});
+
+describe("ct render", () => {
+  it.each([["--quality", "draf"], ["--format", "mp5"]])("rejects invalid %s before building or recording an iteration", async (flag, value) => {
+    const root = mkdtempSync(join(tmpdir(), "ct-render-args-"));
+    try {
+      writeFileSync(join(root, "package.json"), '{"type":"module"}');
+      cpSync(join(PKG_ROOT, "templates", "project"), join(root, "projects", "demo"), { recursive: true });
+      const r = await ct(["render", "demo", flag, value], root);
+      expect(r.code).toBe(2);
+      expect(r.stdout).toContain("usage: ct render");
+      expect(r.stdout).toContain(flag);
+      expect(existsSync(join(root, "build", "demo"))).toBe(false);
+      expect(existsSync(join(root, "out", "demo"))).toBe(false);
+      expect(existsSync(join(root, "projects", "demo", ".continuity"))).toBe(false);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
   });
 });
 
