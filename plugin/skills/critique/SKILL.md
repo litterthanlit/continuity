@@ -86,11 +86,13 @@ Mark each ✅ / ❌ / n/a; every ❌ names an element and goes into the fixes.
   glass bends type, neon glows) and the light comes from above. Type drawn inside a GL shot is
   invisible to the probe: read it in the stills.
 
-## Output format (write to the iteration as critique.md, and report)
+## Output format (save it with ct score, and report)
 ```
 Scores: intent 4 · composition 3 · typography 4 · temporal 3 · craft 3   (mean 3.4)
 litt: ✅ P1 P2 P3 P4 P5 P6 P9 P11 P12 · ❌ P7 (hook.headline centered) · motion ❌ (proof: two expressive moments)
 energetic (if any): ✅ E1 E2 E4 E5 E6 · ❌ E3 (montage: 6s burst, no hold) E7 (collage used once)
+
+Strongest moment: <element or join> @<time> — <what it does and why it works>
 
 Top fixes (max 5, highest impact first):
 1. [composition] hook.headline @00:01.20 — centered with the label floating 40px above it.

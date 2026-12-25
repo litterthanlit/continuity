@@ -407,7 +407,7 @@ export function registerTools(server: McpServer, ws: Workspace) {
     "score",
     {
       title: "Record critique scores",
-      description: "Record 1–5 scores on the five axes (and the critique) for the current iteration. The bar to ship: every axis ≥ 4 with a clean gate.",
+      description: "Record 1–5 scores on the five axes (and the critique) for the current iteration. The bar to ship: every axis ≥ 4 with a clean gate. The critique is optional but should be the whole review: timecodes (00:01.20), a `Strongest moment:` line and a `Keep` line, or the result lists what it lacks in critiqueGaps.",
       inputSchema: z.object({ slug, intent: axis, composition: axis, typography: axis, temporal: axis, craft: axis, iteration: z.number().int().min(1).optional().describe("Score this recorded iteration when the sources have changed since it"), playback: z.enum(["full", "muted", "sampled"]).optional(), note: z.string().max(300).optional(), critique: z.string().max(60_000).optional().describe("Full critique markdown") }),
     },
     async ({ slug, intent, composition, typography, temporal, craft, iteration, playback, note, critique }, ctx) =>

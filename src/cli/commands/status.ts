@@ -7,7 +7,9 @@ import type { Command } from "../lib/command.js";
 import { color, log } from "../lib/log.js";
 import { iterationDir, iterationForHash, readState } from "../lib/store.js";
 import { emitResult } from "../lib/result.js";
-import { readReviews, reviewsDir, standing } from "../lib/reviews.js";
+import { critiqueGaps, readCritique, readReviews, reviewsDir, standing } from "../lib/reviews.js";
+
+const PROBLEM = { missing: "file is missing", unreadable: "cannot be read" };
 
 export const status: Command = {
   name: "status",
@@ -21,7 +23,11 @@ export const status: Command = {
     const { combined } = sourceHash(slug);
     const iterations = s.iterations.map((it) => {
       const { records, damaged, latest } = readReviews(slug, it.n, it.hash);
-      const reviews = records.map((r) => ({ ...r, standing: standing(slug, r, it, r === latest, combined), file: r.critique && join(reviewsDir(slug, it.n), r.critique) }));
+      const reviews = records.map((r) => {
+        const file = r.critique && join(reviewsDir(slug, it.n), r.critique);
+        const { text, problem } = file ? readCritique(file) : {};
+        return { ...r, standing: standing(slug, r, it, r === latest, combined), file, critiqueGaps: critiqueGaps(text), critiqueProblem: problem };
+      });
       return { ...it, dir: iterationDir(slug, it.n), reviews, damagedReviews: damaged };
     });
     emitResult({
@@ -53,7 +59,8 @@ export const status: Command = {
       if (it.note) log(color.dim(`    ${it.note}`));
       for (const r of it.reviews) {
         const video = r.cut && (r.cut.draft ? "draft" : "final");
-        log(color.dim(`    ${["review " + r.id, "mean " + r.scores.mean, video, r.standing].filter(Boolean).join(" · ")}`));
+        log(color.dim(`    ${["review " + r.id, "mean " + r.scores.mean, video, r.standing, r.critiqueGaps[0] === "no critique" && "critique missing"].filter(Boolean).join(" · ")}`));
+        if (r.critiqueProblem) log(color.yellow(`    review ${r.id}: its critique ${PROBLEM[r.critiqueProblem]}`));
       }
       for (const id of it.damagedReviews) log(color.yellow(`    review ${id} is unreadable and was left out`));
     }

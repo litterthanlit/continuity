@@ -1,6 +1,7 @@
 import { validReview } from "../lib/review.js";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
+import { buffer } from "node:stream/consumers";
 import { buildProject } from "../../build/build.js";
 import { sourceHash } from "../../build/hash.js";
 import { BUILD_DIR, rel } from "../../paths.js";
@@ -11,7 +12,7 @@ import { captureFrames } from "../lib/frames.js";
 import { fail, log, ok, step, warn } from "../lib/log.js";
 import { report } from "../lib/project.js";
 import { emitResult } from "../lib/result.js";
-import { addReview, reviewsDir } from "../lib/reviews.js";
+import { addReview, critiqueGaps, reviewsDir } from "../lib/reviews.js";
 import { defaultCols, sheetHtml, type SheetCell } from "../lib/sheet.js";
 import { iterationDir, iterationForHash, readState, restoreIteration, updateState, writeState } from "../lib/store.js";
 
@@ -20,7 +21,7 @@ export const AXES = ["intent", "composition", "typography", "temporal", "craft"]
 export const score: Command = {
   name: "score",
   summary: "Record critique scores (1–5 per axis) and an optional critique as a new review of a checked iteration.",
-  usage: "ct score <project> --intent N --composition N --typography N --temporal N --craft N [--iteration N] [--playback sampled|muted|full] [--note \"…\"] [--file critique.md | --critique \"markdown\"]",
+  usage: "ct score <project> --intent N --composition N --typography N --temporal N --craft N [--iteration N] [--playback sampled|muted|full] [--note \"…\"] [--file critique.md|- | --critique \"markdown\"]",
   flags: { intent: "number", composition: "number", typography: "number", temporal: "number", craft: "number", iteration: "number", playback: "string", note: "string", file: "string", critique: "string" },
   positionals: 1,
   async run(a) {
@@ -35,7 +36,7 @@ export const score: Command = {
     const playback = a.flags.playback;
     if (playback !== undefined && playback !== "sampled" && playback !== "muted" && playback !== "full") throw new UsageError("Invalid playback mode");
     // Everything that can be refused is refused before anything is saved.
-    const critique = critiqueInput(flagStr(a, "file"), flagStr(a, "critique"));
+    const critique = await critiqueInput(flagStr(a, "file"), flagStr(a, "critique"));
     const it = reviewedIteration(slug, flagNum(a, "iteration"));
     const evidence = validReview(slug, iterationDir(slug, it.n), it.hash);
     if (playback && (!evidence || evidence.digest !== it.render?.digest)) throw new UsageError("Run ct review on this cut and brief before recording playback");
@@ -58,24 +59,29 @@ export const score: Command = {
     const critiqueFile = saved.record.critique && join(reviewsDir(slug, it.n), saved.record.critique);
     ok(`iteration ${it.n}, review ${saved.record.id}: ${AXES.map((k) => `${k} ${scores[k]}`).join(" · ")} (mean ${mean})`);
     if (saved.promoted) ok(`iteration ${it.n} is the first scored iteration with a clean gate — marked best`);
-    emitResult({ iteration: it.n, review: saved.record.id, critique: critiqueFile, scores: { ...scores, mean }, passesBar: pass, best: saved.best });
+    const gaps = critiqueGaps(critique);
+    if (gaps.length) warn(`critique is incomplete: ${gaps.join(", ")}`);
+    emitResult({ iteration: it.n, review: saved.record.id, critique: critiqueFile, critiqueGaps: gaps, scores: { ...scores, mean }, passesBar: pass, best: saved.best });
     const next = saved.last === it.n ? "Run ct release to verify delivery readiness." : `ct release signs off only the latest iteration (#${saved.last}), not this one.`;
     log(pass ? `Creative scores pass. ${next}` : "below the bar (every axis must be ≥ 4) — fix the top issues and iterate.");
     return 0;
   },
 };
 
-/** The critique's text from `--file` or `--critique`; undefined when there is none. */
-function critiqueInput(file: string | undefined, text: string | undefined): string | undefined {
+/** The critique's text from `--file` (`-` is stdin) or `--critique`; undefined when there is none. */
+async function critiqueInput(file: string | undefined, text: string | undefined): Promise<string | undefined> {
   if (file === undefined) {
     if (text === undefined) return;
     if (!text.trim()) throw new UsageError("--critique is blank");
     return text.endsWith("\n") ? text : text + "\n";
   }
   if (text !== undefined) throw new UsageError("give --file or --critique, not both");
+  if (file === "-" && process.stdin.isTTY) throw new UsageError("--file - reads the critique from a pipe or heredoc, and stdin is a terminal");
   let read: string;
   try {
-    read = readFileSync(file, "utf8");
+    // The stream, not readFileSync(0): something loaded at startup touches process.stdin, which makes a
+    // pipe non-blocking, and a synchronous read of one still being written fails with EAGAIN.
+    read = file === "-" ? (await buffer(process.stdin)).toString("utf8") : readFileSync(file, "utf8");
   } catch (e) {
     throw new UsageError(`cannot read --file ${file}: ${(e as Error).message}`);
   }

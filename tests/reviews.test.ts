@@ -40,11 +40,12 @@ interface Result {
   iteration: number;
   review: string;
   critique: string | null;
-  iterations: { reviews: { id: string; standing: string; file: string | null }[]; damagedReviews: string[] }[];
+  critiqueGaps: string[];
+  iterations: { reviews: { id: string; standing: string; file: string | null; critiqueGaps: string[] }[]; damagedReviews: string[] }[];
 }
 
 let runs = 0;
-function ct(args: string[], env: NodeJS.ProcessEnv = {}): Promise<{ code: number | null; out: string; result: Result }> {
+function ct(args: string[], { env, stdin }: { env?: NodeJS.ProcessEnv; stdin?: { text: string; after?: number } } = {}): Promise<{ code: number | null; out: string; result: Result }> {
   const resultFile = join(root, `result-${++runs}.json`);
   return new Promise((resolve, reject) => {
     const child = spawn(process.execPath, [join(pkg, "bin", "ct.mjs"), ...args], { cwd: root, env: { ...process.env, CT_ROOT: root, CT_RESULT_FILE: resultFile, ...env } });
@@ -52,11 +53,16 @@ function ct(args: string[], env: NodeJS.ProcessEnv = {}): Promise<{ code: number
     child.stdout.on("data", (d: Buffer) => (out += d.toString("utf8")));
     child.stderr.on("data", (d: Buffer) => (out += d.toString("utf8")));
     child.on("error", reject);
+    if (stdin) {
+      child.stdin.on("error", () => {});
+      setTimeout(() => child.stdin.end(stdin.text), stdin.after ?? 0);
+    }
     child.on("close", (code) => resolve({ code, out, result: existsSync(resultFile) ? JSON.parse(readFileSync(resultFile, "utf8")) : undefined }));
   });
 }
 const marks = (slug: string, n: number) => ["score", slug, ...["intent", "composition", "typography", "temporal", "craft"].map((a) => `--${a}=${n}`)];
 const score = (slug: string, n: number, ...more: string[]) => ct([...marks(slug, n), ...more]);
+const pipe = (slug: string, text: string, after?: number) => ct([...marks(slug, 4), "--file", "-"], { stdin: { text, after } });
 
 /** Preloaded into a child: it leaves a file named after its pid once it has found the state lock taken. */
 const LOCK_WITNESS = `
@@ -285,7 +291,7 @@ describe("ct score", () => {
     writeFileSync(lock, "", { flag: "wx" });
     let exited = 0;
     const running = Array.from({ length: 8 }, (_, i) =>
-      ct([...marks("parallel", 4), "--critique", `critique ${i}`], { NODE_OPTIONS: `--require=${hook}`, CT_WAITING: waiting }).finally(() => exited++),
+      ct([...marks("parallel", 4), "--critique", `critique ${i}`], { env: { NODE_OPTIONS: `--require=${hook}`, CT_WAITING: waiting } }).finally(() => exited++),
     );
     try {
       // Until all eight are queued on the lock, or one got past it.
@@ -346,6 +352,30 @@ describe("ct score", () => {
       vi.resetModules();
     }
   });
+
+  it("status and private notes distinguish unreadable and missing critique files", async () => {
+    const slug = "problems";
+    project(slug);
+    const { addReview, findLatestCritique } = await reviews();
+    const [it] = store.readState(slug).iterations;
+    const record = { at: it.createdAt, iteration: it.n, hash: it.hash, scores: { mean: 4 } };
+    addReview(slug, 1, record, "older");
+    addReview(slug, 1, record, "newer");
+    const dir = join(store.iterationDir(slug, 1), "reviews");
+    rmSync(join(dir, "001.md"));
+    rmSync(join(dir, "002.md"));
+    mkdirSync(join(dir, "002.md"));
+    const status = await ct(["status", slug]);
+    expect(status.code, status.out).toBe(0);
+    expect(status.out).toContain("review 001: its critique file is missing");
+    expect(status.out).toContain("review 002: its critique cannot be read");
+    const { privateReview } = await import("../src/cli/lib/report.js");
+    const lost = findLatestCritique(slug, 1);
+    expect(lost).toEqual({ review: "002", problem: "unreadable" });
+    const text = privateReview({ slug, iteration: 1, verdicts: [], lost: { review: lost.review, problem: lost.problem! } });
+    expect(text).toContain("The critique of the latest review (002) cannot be read");
+    expect(text).not.toContain("No critique was saved");
+  }, 90_000);
 
   it("a temp file left by a killed process is neither counted nor listed", async () => {
     project("leftover");
@@ -490,4 +520,89 @@ describe("ct score", () => {
     expect(stateText("spaces")).toBe(before);
     expect(reviewNames("spaces")).toEqual([]);
   }, 60_000);
+
+  it("a critique piped in is stored exactly", async () => {
+    project("piped");
+    const body = "Scores: intent 4\r\n\nRun `npx ct check` in $HOME/$(pwd) — \"quoted\" and 'single'.\n\n  indented\\n stays\n\n";
+    // Written late, so the command is already waiting when the words arrive.
+    const r = await pipe("piped", body, 3000);
+    expect(r.code, r.out).toBe(0);
+    expect(readFileSync(r.result.critique!).equals(Buffer.from(body, "utf8"))).toBe(true);
+  }, 60_000);
+
+  it("blank stdin is refused and changes nothing", async () => {
+    project("silent");
+    const before = stateText("silent");
+    for (const text of ["", " \n\t\n"]) {
+      const r = await pipe("silent", text);
+      expect(r.code, r.out).toBe(2);
+      expect(r.out).toContain("--file - is blank");
+    }
+    expect(stateText("silent")).toBe(before);
+    expect(reviewNames("silent")).toEqual([]);
+  }, 60_000);
+
+  it("gaps name what a thin critique lacks", async () => {
+    const { critiqueGaps } = await reviews();
+    const all = ["no timecodes", "no strongest moment", "nothing to keep"];
+    const full = `Scores: intent 4 · composition 3 · typography 4 · temporal 3 · craft 3   (mean 3.4)
+Strongest moment: hook.headline @00:01.20 — lands alone, so the line is read once.
+Top fixes:
+1. [temporal] proof @00:06.10 — two springs.
+Keep (don't touch): the carry into the end card
+`;
+    const table: [string | undefined, string[]][] = [
+      [undefined, ["no critique"]],
+      [" \n\t", ["no critique"]],
+      ["Looks good.", all],
+      ["the hook at 1:05 drags", ["no strongest moment", "nothing to keep"]],
+      ["toast @ 6.1s pops", ["no strongest moment", "nothing to keep"]],
+      ["scale 1.2s, a 16:9 frame", all],
+      ["## Strongest moment: the portal\n- **keep**: the carry", ["no timecodes"]],
+      ["The strongest part is one I would keep at 0:03.", ["no strongest moment", "nothing to keep"]],
+      [full, []],
+      [full.replace(/\n/g, "\r\n"), []],
+    ];
+    for (const [markdown, gaps] of table) expect(critiqueGaps(markdown), JSON.stringify(markdown)).toEqual(gaps);
+  });
+
+  it("status says when a critique is missing", async () => {
+    project("unsaid");
+    const bare = await score("unsaid", 4);
+    expect(bare.code, bare.out).toBe(0);
+    expect(bare.out).toContain("critique is incomplete: no critique");
+    expect(bare.result.critiqueGaps).toEqual(["no critique"]);
+    expect((await ct(["status", "unsaid"])).out).toContain("review 001 · mean 4 · no video reviewed · critique missing");
+
+    const thin = await score("unsaid", 4, "--critique", "Looks good at 0:02.");
+    expect(thin.out).toContain("critique is incomplete: no strongest moment, nothing to keep");
+    expect(thin.result.critiqueGaps).toEqual(["no strongest moment", "nothing to keep"]);
+    const status = await ct(["status", "unsaid"]);
+    expect(status.out.match(/critique missing/g)).toHaveLength(1);
+    expect(status.result.iterations[0].reviews.map((r) => r.critiqueGaps)).toEqual([["no critique"], ["no strongest moment", "nothing to keep"]]);
+
+    const whole = await score("unsaid", 4, "--critique", "Strongest moment: the carry @00:02.00\nKeep: it");
+    expect(whole.out).not.toContain("incomplete");
+    expect(whole.result.critiqueGaps).toEqual([]);
+  }, 90_000);
+
+  it("the private review says when no critique was saved", async () => {
+    const { privateReview } = await import("../src/cli/lib/report.js");
+    const words = { slug: "s", iteration: 1, verdicts: [] };
+    const missing = "No critique was saved with this review.";
+    expect(privateReview({ ...words, scored: true })).toContain(`## Critique\n\n${missing}`);
+    expect(privateReview({ ...words, scored: true, critique: "said\n" })).not.toContain(missing);
+    expect(privateReview(words)).not.toContain(missing);
+    const damaged = privateReview({ ...words, scored: true, unreadable: "002" });
+    expect(damaged).toContain("## Critique\n\nThe latest review (002) is unreadable, so its critique is not shown.");
+    expect(damaged).not.toContain(missing);
+  });
+});
+
+describe("the critic's instructions", () => {
+  it("the critic is told to save the whole critique", () => {
+    const critic = readFileSync(join(pkg, "plugin", "agents", "critic.md"), "utf8");
+    expect(critic).toContain("--file -");
+    expect(critic).toMatch(/--file - <<'CRITIQUE'\n[\s\S]*?\nCRITIQUE\n/);
+  });
 });
