@@ -327,6 +327,23 @@ describe("the instructions", () => {
     expect(text).toContain("pick another");
   });
 
+  it("only the agent talking with the user saves feedback, wherever a subagent could read otherwise", async () => {
+    const rule = "Only the agent talking with the user saves feedback; a subagent never does, even for notes passed on from the user.";
+    const { INSTRUCTIONS, makeVideoPrompt, reviewPrompt } = await import("../src/mcp/prompts.js");
+    const texts: Record<string, string> = {
+      skill: read("skills", "continuity", "SKILL.md"),
+      "scene-builder": read("agents", "scene-builder.md"),
+      director: read("agents", "director.md"),
+      critic: read("agents", "critic.md"),
+      iterate: read("commands", "iterate.md"),
+      instructions: INSTRUCTIONS,
+      "make-video": makeVideoPrompt({ brief: "b" }),
+      review: reviewPrompt({ slug: "s" }),
+      tool: readFileSync(join(pkg, "src", "mcp", "tools.ts"), "utf8"),
+    };
+    for (const [name, text] of Object.entries(texts)) expect(text.replace(/\s+/g, " "), name).toContain(rule);
+  });
+
   it("the studio skill keeps what was said about the film, and nothing else", () => {
     const text = read("skills", "continuity", "SKILL.md");
     expect(text).toMatch(heredoc);

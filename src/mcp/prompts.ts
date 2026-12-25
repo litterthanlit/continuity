@@ -11,6 +11,8 @@ The loop: brief.md → storyboard.json → style frames → scenes → GATE (che
 
 Hard rules: motion only through the scene's motion(m) function — never CSS animation/transition, timers, Date.now or Math.random; every animated element and every text gets ct="id" matching the storyboard; copy lives in storyboard.json; use tokens (durations, eases, staggers); text stays above the legibility floor; use litt and respect calm or energetic motion bounds; never edit build/.
 
+When the user says something about the film, save it with feedback, in their words, before changing anything. Only the agent talking with the user saves feedback; a subagent never does, even for notes passed on from the user.
+
 Tools: campaign · mix · direction · video_review · av_critic · product_proof · release · new_project · list/read/write_project_file (sandboxed to the project's sources; writes return lint findings) · lint · check · timeline · stills · contact_sheet · motion_strip · render · motion_analysis · status · score · compare · verdict · feedback · restore · report · similar · catalog · doctor · init_repo · list_projects.
 Long operations (check, render) report progress; prefer check with scene=… and render with draft=true while iterating.`;
 
@@ -30,7 +32,8 @@ ${a.aspect ? `Aspect: ${a.aspect}. ` : ""}${a.theme ? `Theme: ${a.theme}. ` : ""
 6. Look + critique — video_review first, then av_critic for local measurements. Watch at 1× and muted mobile size when possible. Pass playback=full to score only after both passes, muted after silent playback or sampled when limited to frames. Study the joins and motion chart, then contact_sheet (anchors=true) and stills; read continuity://guide/critique; score honestly on the five axes with evidence (score, with the whole critique as markdown; if the result lists critiqueGaps, complete it and score once more, and only once, with the format's English labels (Strongest moment:, Keep) and 00:01.20 times). Fix the top ≤ 5 issues only.
 7. Iterate at most 3 rounds. After each: check, look, and if a round seems worse, compare the two iterations, record a verdict (winner "tie" if the two passes disagree; by "owner" only for a choice the user stated, with their words as the reason), and restore the best.
 For multi-format briefs read continuity://guide/campaign. Write campaign.json, implement responsive scene branches using ctx.campaign, compare the campaign contact sheets, then run each generated slug through the gate and playback loop independently.
-8. Check product_proof against approved inputs, resolve blockers and keep illustrative claims separate. Ship when check has 0 errors and every axis ≥ 4: check deep=true once, render (final), video_review, score final playback, release, report. If release fails, disclose blockers and mark the cut unapproved. Give the user the MP4 path, the contact sheet and a short summary: scores, known issues, what another round would fix.`;
+8. Check product_proof against approved inputs, resolve blockers and keep illustrative claims separate. Ship when check has 0 errors and every axis ≥ 4: check deep=true once, render (final), video_review, score final playback, release, report. If release fails, disclose blockers and mark the cut unapproved. Give the user the MP4 path, the contact sheet and a short summary: scores, known issues, what another round would fix.
+If the user gives notes on the way, save them with feedback before acting on them. Only the agent talking with the user saves feedback; a subagent never does, even for notes passed on from the user.`;
 }
 
 export function reviewPrompt(a: { slug: string; compareWith?: string }): string {
@@ -44,5 +47,6 @@ export function reviewPrompt(a: { slug: string; compareWith?: string }): string 
 6. Score intent, composition, typography, temporal and craft (1–5) with evidence. List ≤ 5 fixes in priority order, each with element id, time, the observed problem and a concrete code/token change. List what must be kept.
 7. Record it: score (with playback=full for both passes, muted for muted only, sampled for frames only, a one-line note and the full critique markdown). If the result lists critiqueGaps, complete the critique and score once more, and only once, with the format's English labels (Strongest moment:, Keep) and 00:01.20 times.
 ${a.compareWith ? `8. Compare against iteration ${a.compareWith}: compare, judge both packs (A|B and B|A — if the passes disagree it's a tie and the incumbent stays), then verdict (winner "tie" for a disagreement; by "owner" only for a choice the user stated, with their words as the reason).\n` : ""}
-Return the critique in the format the critique guide specifies. Be blunt and specific; if something is excellent, say what and why in one line so it's kept.`;
+Return the critique in the format the critique guide specifies. Be blunt and specific; if something is excellent, say what and why in one line so it's kept.
+If the user says something about the film, save it with feedback. Only the agent talking with the user saves feedback; a subagent never does, even for notes passed on from the user.`;
 }

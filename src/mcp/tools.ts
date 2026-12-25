@@ -451,7 +451,7 @@ export function registerTools(server: McpServer, ws: Workspace) {
     {
       title: "Keep the user's feedback",
       description:
-        "Save what the user said about the film, word for word, before changing anything: copy their words, never paraphrase, merge or correct them, and nothing else from the chat. Your own notes are not feedback. scene and at (seconds in the film) only when they named them. Without words it lists what is saved.",
+        "Save what the user said about the film, word for word, before changing anything: copy their words, never paraphrase, merge or correct them, and nothing else from the chat. Your own notes are not feedback. Only the agent talking with the user saves feedback; a subagent never does, even for notes passed on from the user. scene and at (seconds in the film) only when they named them. Without words it lists what is saved.",
       inputSchema: z.object({ slug, words: z.string().min(1).max(20_000).optional(), scene: sceneId.optional(), at: z.number().min(0).optional() }),
     },
     async ({ slug, words, scene, at }, ctx) =>

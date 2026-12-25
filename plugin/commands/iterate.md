@@ -25,10 +25,12 @@ OWNER_WORDS
    points: then one call per point. Keep the closing `OWNER_WORDS` at the start of its line; if
    their words have that line in them, pick another closing word. Add `--scene <id>` or
    `--at <seconds>` only when they named it. Notes an agent wrote are not feedback.
+   Only the agent talking with the user saves feedback; a subagent never does, even for notes
+   passed on from the user.
 2. `npx ct status <slug>` — note the current and best iterations.
 3. Apply the notes — only what they ask, one change per issue, preserving what
    the critique said to keep. Scene-local work can go to `scene-builder`
-   subagents in parallel.
+   subagents in parallel. You saved the notes in step 1: they save no feedback.
 4. `npx ct check <slug>` → 0 errors.
 5. Look: `npx ct review <slug>`, `npx ct sheet <slug>` and `npx ct stills <slug>`; read them.
    For an isolated automatic trial on a deep-checked draft, use `npx ct critic <slug> --rounds 1`.

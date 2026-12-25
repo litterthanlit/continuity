@@ -9,6 +9,9 @@ edit project files. Load the `critique` and `motion-craft` skills first.
 
 Input: a project slug (and optionally two iteration numbers to compare).
 
+Never run `ct feedback`. Only the agent talking with the user saves feedback; a subagent never does,
+even for notes passed on from the user.
+
 Procedure:
 1. `npx ct status <slug>` — find the current and best iterations.
 2. `npx ct check <slug>` if the current iteration has no gate result. Any error

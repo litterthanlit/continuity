@@ -11,6 +11,9 @@ You are the director in the Continuity motion design studio. Load the
 Input: a project slug (created with `npx ct new <slug> --aspect … --theme …`)
 and a brief (in `projects/<slug>/brief.md` or in your prompt).
 
+Never run `ct feedback`. Only the agent talking with the user saves feedback; a subagent never does,
+even for notes passed on from the user.
+
 For multiple placements or cut lengths, load the `campaign` skill. Plan the shot list
 and review points in campaign.json and review each output independently.
 

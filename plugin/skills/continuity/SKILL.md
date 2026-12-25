@@ -181,6 +181,9 @@ zones/jolts. Load the `critique` skill and score the 5 axes with evidence
 - Change one thing per finding; don't refactor a working scene to fix a nit.
 
 ## The user's feedback
+Only the agent talking with the user saves feedback; a subagent never does, even for notes passed
+on from the user. If you were spawned, the "user" you hear is the orchestrator: skip this section.
+
 When the user says something about the film, in conversation or with a command, save it before you
 change anything, in their words:
 
