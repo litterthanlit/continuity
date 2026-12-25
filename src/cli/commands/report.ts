@@ -1,5 +1,5 @@
-import { spawnSync } from "node:child_process";
-import { copyFileSync, existsSync, lstatSync, mkdtempSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { verifyPrivateFile } from "../lib/private-files.js";
+import { copyFileSync, existsSync, lstatSync, mkdtempSync, readdirSync, readFileSync, realpathSync, renameSync, rmdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { buildProject } from "../../build/build.js";
 import { digest, editorialHash, validReview } from "../lib/review.js";
@@ -15,49 +15,24 @@ import { productProof } from "../lib/proof.js";
 import { privateReview, sharedReport, type PrivateWords, type SharedFacts } from "../lib/report.js";
 import { AXES } from "./iterate.js";
 
-// Looks for .git on disk only: a workspace versioned just through GIT_DIR/GIT_WORK_TREE counts as
-// outside Git and is not checked.
-function inGitWorkspace(dir: string): boolean {
-  for (let root = dir; ; root = dirname(root)) {
-    const marker = join(root, ".git");
-    // Linked worktrees have a gitfile. An empty .git directory alone is not a repository.
-    if (statSync(marker, { throwIfNoEntry: false })?.isFile() || existsSync(join(marker, "HEAD"))) return true;
-    if (dirname(root) === root) return false;
-  }
-}
+const MARKER = ".continuity-review-stage";
 
-// A commit hook hands down variables that point Git at another repository or index (`git rev-parse --local-env-vars`).
-function ownGitEnv(): NodeJS.ProcessEnv {
-  const env = { ...process.env };
-  for (const name of ["GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR", "GIT_PREFIX"]) delete env[name];
-  return env;
-}
-
-// A worktree may override the template ignores, or already track review.md.
-// Check the actual index (no --no-index) before writing any private text.
-function verifyIgnored(dir: string, paths: string[], file: string) {
-  for (const path of paths) {
-    const check = spawnSync("git", ["check-ignore", "--quiet", "--", path], { cwd: dir, env: ownGitEnv(), encoding: "utf8" });
-    if (check.status === 0) continue;
-    const why = check.status === 1
-      ? `${rel(file)} must be untracked and ignored by Git (ct init adds the rule)`
-      : `git check-ignore failed: ${(check.error?.message ?? (check.stderr || `signal ${check.signal}`)).trim().replace(/\s+/g, " ")}`;
-    throw new Error(`Cannot verify that review.md stays private: ${why}.`);
-  }
-}
-
-// What a killed run left behind. A run holds its folder for seconds, so only hour-old ones go: never one in use.
+// An old directory with a matching name alone could be somebody's backup. Reclaim only a
+// marked stage with its expected files, never a directory tree or a link.
 function removeStale(dir: string) {
   for (const e of readdirSync(dir, { withFileTypes: true })) {
-    // isDirectory is false for a link, so none is followed.
     if (!e.isDirectory() || !/^\.review-[A-Za-z0-9]{6}$/.test(e.name)) continue;
     const path = join(dir, e.name);
-    const age = Date.now() - (lstatSync(path, { throwIfNoEntry: false })?.mtimeMs ?? Date.now());
-    if (age <= 3_600_000) continue;
     try {
-      rmSync(path, { recursive: true, force: true });
+      const info = lstatSync(path);
+      if (!info.isDirectory() || Date.now() - info.mtimeMs <= 3_600_000) continue;
+      const files = readdirSync(path, { withFileTypes: true });
+      if (!files.some((f) => f.name === MARKER) || files.some((f) => !f.isFile() || (f.name !== MARKER && f.name !== "review.md"))) continue;
+      rmSync(join(path, "review.md"), { force: true });
+      rmSync(join(path, MARKER));
+      rmdirSync(path);
     } catch {
-      /* e.g. another user's folder: it stays, and the report goes on */
+      /* A changed or inaccessible stage stays, and the report goes on. */
     }
   }
 }
@@ -67,12 +42,15 @@ function writePrivateReview(file: string, text: string, secret: boolean) {
   const stage = mkdtempSync(join(dir, ".review-"));
   const temp = join(stage, "review.md");
   try {
-    if (secret && inGitWorkspace(dir)) verifyIgnored(dir, [join(dir, "review.md"), temp], file);
+    if (secret) verifyPrivateFile(file, temp);
+    writeFileSync(join(stage, MARKER), "", { flag: "wx" });
     // Replace the directory entry, never follow an existing link or reuse its permissions.
     writeFileSync(temp, text, { mode: 0o600, flag: "wx" });
     renameSync(temp, file);
   } finally {
-    rmSync(stage, { recursive: true, force: true });
+    rmSync(temp, { force: true });
+    rmSync(join(stage, MARKER), { force: true });
+    rmdirSync(stage);
   }
   removeStale(dir);
 }

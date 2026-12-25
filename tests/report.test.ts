@@ -212,6 +212,18 @@ describe("ct report", () => {
     }
   });
 
+  it("does not rely on a temporary Git exclusion to keep private words out of the index", () => {
+    const ignore = join(root, ".gitignore");
+    const global = join(root, "temporary-excludes");
+    renameSync(ignore, global);
+    try {
+      expectPrivateWriteRefused({ GIT_CONFIG_COUNT: "1", GIT_CONFIG_KEY_0: "core.excludesFile", GIT_CONFIG_VALUE_0: global });
+      expectPrivateWriteRefused({ GIT_CONFIG_PARAMETERS: `'core.excludesFile'='${global}'` });
+    } finally {
+      renameSync(global, ignore);
+    }
+  });
+
   it("checks the temporary file as well as review.md", () => {
     withIgnored("!projects/demo/.continuity/.review-*", () => expectPrivateWriteRefused());
   });
@@ -254,16 +266,24 @@ describe("ct report", () => {
     const outside = join(root, "outside");
     mkdirSync(outside);
     writeFileSync(join(outside, "review.md"), "keep");
-    for (const name of [".review-oldOne", ".review-in-use", ".review-newOne"]) {
+    for (const name of [".review-oldOne", ".review-in-use", ".review-newOne", ".review-backup", ".review-extra1", ".review-oldTwo"]) {
       mkdirSync(at(name));
       writeFileSync(join(at(name), "review.md"), "left behind");
+      if (name !== ".review-backup" && name !== ".review-oldTwo") writeFileSync(join(at(name), ".continuity-review-stage"), "");
+    }
+    for (const name of [".review-backup", ".review-extra1"]) {
+      writeFileSync(join(at(name), "keep.txt"), "keep");
     }
     writeFileSync(at(".review-aFile0"), "a file");
     symlinkSync(outside, at(".review-aLink0"), "dir");
-    for (const name of [".review-oldOne", ".review-in-use", ".review-aFile0"]) utimesSync(at(name), old, old);
+    for (const name of [".review-oldOne", ".review-in-use", ".review-aFile0", ".review-backup", ".review-extra1", ".review-oldTwo"]) utimesSync(at(name), old, old);
     lutimesSync(at(".review-aLink0"), old, old);
     report();
     expect(existsSync(at(".review-oldOne"))).toBe(false);
+    for (const name of [".review-backup", ".review-extra1", ".review-oldTwo"]) {
+      expect(readFileSync(join(at(name), "review.md"), "utf8")).toBe("left behind");
+      if (name !== ".review-oldTwo") expect(readFileSync(join(at(name), "keep.txt"), "utf8")).toBe("keep");
+    }
     for (const name of [".review-newOne", ".review-in-use", ".review-aFile0", ".review-aLink0"]) expect(existsSync(at(name)), name).toBe(true);
     expect(readFileSync(join(outside, "review.md"), "utf8")).toBe("keep");
     for (const name of [".review-newOne", ".review-in-use", ".review-aFile0", ".review-aLink0"]) rmSync(at(name), { recursive: true });
