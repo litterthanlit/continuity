@@ -435,11 +435,15 @@ export function registerTools(server: McpServer, ws: Workspace) {
     "verdict",
     {
       title: "Record verdict",
-      description: "Record a pairwise judgement between two iterations; promotes the winner to best when its gate is clean.",
-      inputSchema: z.object({ slug, a: iter, b: iter, winner: iter, reason: z.string().min(3).max(2000) }),
+      description:
+        'Record a pairwise decision between two iterations: a winner, "tie" (the two judging passes disagree), "neither" or "later". Promotes a winner to best when it earns it. by is "agent" for your own judgement; use by: "owner" only to report a choice the user made in their own words, with those words as the reason. Set no_reason instead of reason when none was given.',
+      inputSchema: z.object({ slug, a: iter, b: iter, winner: z.union([iter, z.enum(["tie", "neither", "later"])]), by: z.enum(["owner", "agent"]).default("agent"), reason: z.string().max(2000).optional(), no_reason: z.boolean().optional() }),
     },
-    async ({ slug, a, b, winner, reason }, ctx) =>
-      ct(ws, ctx, ["verdict", slug, String(a), String(b), `--winner=${winner}`, `--reason=${reason}`], { key: slug, headline: (r) => `verdict recorded · best is #${String(r.best ?? "?")}` }),
+    async ({ slug, a, b, winner, by, reason, no_reason }, ctx) =>
+      ct(ws, ctx, ["verdict", slug, String(a), String(b), `--winner=${winner}`, `--by=${by}`, ...(reason === undefined ? [] : [`--reason=${reason}`]), ...(no_reason ? ["--no-reason"] : [])], {
+        key: slug,
+        headline: (r) => `verdict recorded (${String(r.outcome)}, by ${String(r.by)}) · best is #${String(r.best ?? "?")}`,
+      }),
   );
 
   server.registerTool(

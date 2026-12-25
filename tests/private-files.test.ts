@@ -60,3 +60,32 @@ it("refuses a tracked state even if the rules match, then stores private reviews
   ignore();
   expect(() => store.writeState("demo", store.readState("demo"))).toThrow("state.json stays private");
 });
+
+it("a verdict cannot append to an exposed or tracked log, or through another link", async () => {
+  const { appendDecision } = await import("../src/cli/lib/decisions.js");
+  const { linkSync } = await import("node:fs");
+  const path = `${folder}/decisions.jsonl`;
+  const file = join(root, path);
+  const savePick = () => appendDecision("demo", {
+    kind: "pick", by: "owner", words: "PRIVATE VERDICT", outcome: "b",
+    options: [{ iteration: 1, hash: "a" }, { iteration: 2, hash: "b" }],
+  });
+  ignore();
+  expect(savePick).toThrow("decisions.jsonl stays private");
+  expect(existsSync(file)).toBe(false);
+  ignore(`${folder}/*`, `!${path}`);
+  expect(savePick).toThrow("decisions.jsonl stays private");
+  writeFileSync(file, "previous\n");
+  git("add", "-f", path);
+  ignore(`${folder}/*`);
+  expect(savePick).toThrow("decisions.jsonl stays private");
+  expect(readFileSync(file, "utf8")).toBe("previous\n");
+  git("rm", "--cached", "-q", path);
+  const other = join(root, "other.txt");
+  linkSync(file, other);
+  expect(savePick).toThrow("links");
+  expect(readFileSync(other, "utf8")).toBe("previous\n");
+  rmSync(other);
+  savePick();
+  expect(readFileSync(file, "utf8")).toContain("PRIVATE VERDICT");
+});

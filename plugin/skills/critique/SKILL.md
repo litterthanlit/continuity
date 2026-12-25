@@ -115,5 +115,8 @@ anti-pattern from `motion-craft` §11 (§12's list for energetic scenes). Otherw
 Use `npx ct compare <slug> <a> <b>` — it builds a side-by-side pack in both orders. Judge each
 axis A vs B, then overall. To counter position bias, judge the pack twice (A|B and B|A); if
 your verdicts disagree, call it a tie and keep the incumbent. Record with
-`npx ct verdict <slug> <a> <b> --winner <n> --reason "…"`. A new iteration replaces the best
-only if it wins overall AND has no more gate errors than the best.
+`npx ct verdict <slug> <a> <b> --winner <n|tie|neither|later> --reason "…"` (or `--no-reason`):
+a disagreement between the two packs is `--winner tie`, `neither` rejects both, `later` defers.
+The record says an agent chose. Pass `--by owner` only when the user stated the choice, with their
+words as the reason. A new iteration replaces the best only if it wins overall, meets the creative
+bar AND has no more gate errors than the best.

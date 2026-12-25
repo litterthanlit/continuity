@@ -1,0 +1,272 @@
+/**
+ * `ct verdict` and the decision log against a throwaway git repo. The work root is fixed when
+ * src/paths.ts is first imported, so CT_ROOT is set before the store is imported: do not add a
+ * static import of anything under src/ that reaches paths.ts.
+ */
+import { execFileSync, spawn } from "node:child_process";
+import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+
+const pkg = join(dirname(fileURLToPath(import.meta.url)), "..");
+let root: string;
+let store: typeof import("../src/cli/lib/store.js");
+let decisions: typeof import("../src/cli/lib/decisions.js");
+const previousRoot = process.env.CT_ROOT;
+
+const file = (slug: string, ...p: string[]) => join(root, "projects", slug, ...p);
+const logFile = (slug: string) => file(slug, ".continuity", "decisions.jsonl");
+const logText = (slug: string) => (existsSync(logFile(slug)) ? readFileSync(logFile(slug), "utf8") : "");
+const stateText = (slug: string) => readFileSync(file(slug, ".continuity", "state.json"), "utf8");
+const marks = (n: number) => ({ intent: n, composition: n, typography: n, temporal: n, craft: n, mean: n });
+
+/** A project with two checked iterations: #1 is best, and #2 earns the place if it wins. */
+function project(slug: string) {
+  mkdirSync(file(slug), { recursive: true });
+  writeFileSync(file(slug, "storyboard.json"), "{}");
+  mkdirSync(file(slug, ".continuity"), { recursive: true });
+  const gate = { ok: true, errors: 0, warnings: 0, at: "" };
+  const it = (n: number) => ({ n, hash: `hash${n}`, createdAt: "", gate, scores: marks(4) });
+  writeFileSync(file(slug, ".continuity", "state.json"), JSON.stringify({ iterations: [it(1), it(2)], best: 1, verdicts: [] }));
+}
+
+/** The fields of a command's result these tests read. */
+interface Result {
+  id: string;
+  outcome: string;
+  winner: number | null;
+  by: string;
+  best: number | null;
+  verdicts: number & { a: number; b: number; winner: number | null; outcome: string; by: string; reason: string | null; at: string }[];
+  markdown: string;
+}
+
+let runs = 0;
+function ct(args: string[], cwd = root): Promise<{ code: number | null; out: string; result: Result }> {
+  const resultFile = join(cwd, `result-${++runs}.json`);
+  return new Promise((resolve, reject) => {
+    const child = spawn(process.execPath, [join(pkg, "bin", "ct.mjs"), ...args], { cwd, env: { ...process.env, CT_ROOT: cwd, CT_RESULT_FILE: resultFile }, stdio: ["ignore", "pipe", "pipe"] });
+    let out = "";
+    child.stdout.on("data", (d: Buffer) => (out += d.toString("utf8")));
+    child.stderr.on("data", (d: Buffer) => (out += d.toString("utf8")));
+    child.on("error", reject);
+    child.on("close", (code) => resolve({ code, out, result: existsSync(resultFile) ? JSON.parse(readFileSync(resultFile, "utf8")) : undefined }));
+  });
+}
+const verdict = (slug: string, winner: string, ...more: string[]) => ct(["verdict", slug, "1", "2", "--winner", winner, ...more]);
+const read = (slug: string) => decisions.readDecisions(slug);
+
+beforeAll(async () => {
+  root = mkdtempSync(join(tmpdir(), "ct-decisions-"));
+  writeFileSync(join(root, "continuity.json"), "{}");
+  const ignore = readFileSync(join(pkg, "templates", "init", "gitignore"), "utf8")
+    .replaceAll("{{projects}}", "projects")
+    .replaceAll("{{build}}", "build")
+    .replaceAll("{{out}}", "out");
+  writeFileSync(join(root, ".gitignore"), ignore);
+  execFileSync("git", ["init", "-q"], { cwd: root });
+  process.env.CT_ROOT = root;
+  const paths = await import("../src/paths.js");
+  expect(paths.PROJECTS_DIR).toBe(join(root, "projects"));
+  store = await import("../src/cli/lib/store.js");
+  decisions = await import("../src/cli/lib/decisions.js");
+}, 60_000);
+
+afterAll(() => {
+  if (previousRoot === undefined) delete process.env.CT_ROOT;
+  else process.env.CT_ROOT = previousRoot;
+  rmSync(root, { recursive: true, force: true });
+});
+
+describe("ct verdict", () => {
+  it("a tie, a rejection and a deferral leave the best alone", async () => {
+    project("tie");
+    for (const [i, outcome] of ["tie", "neither", "later"].entries()) {
+      const r = await verdict("tie", outcome, "--reason", "not yet");
+      expect(r.code, r.out).toBe(0);
+      expect(r.result).toEqual({ id: `d${i + 1}`, outcome, winner: null, by: "agent", best: 1, verdicts: i + 1 });
+    }
+    expect(store.readState("tie").best).toBe(1);
+    expect(read("tie").decisions.map((d) => d.outcome)).toEqual(["tie", "neither", "later"]);
+  });
+
+  it("a winner that earns it becomes best", async () => {
+    project("win");
+    const r = await verdict("win", "2", "--reason", "clearer");
+    expect(r.code, r.out).toBe(0);
+    expect(r.result).toEqual({ id: "d1", outcome: "b", winner: 2, by: "agent", best: 2, verdicts: 1 });
+    expect(store.readState("win").best).toBe(2);
+    const [d] = read("win").decisions;
+    expect(d).toMatchObject({ kind: "pick", options: [{ iteration: 1, hash: "hash1" }, { iteration: 2, hash: "hash2" }], words: "clearer" });
+    expect(Number.isNaN(Date.parse(d.at))).toBe(false);
+    // Below the creative bar, the pick is kept and the best is not moved.
+    store.updateIteration("win", 1, { scores: marks(3) });
+    expect((await verdict("win", "1", "--reason", "older")).result).toMatchObject({ outcome: "a", winner: 1, best: 2 });
+  });
+
+  it("a reason is required or marked as not given", async () => {
+    project("why");
+    for (const more of [[], ["--reason", "  \n "], ["--reason="]]) {
+      const r = await verdict("why", "2", ...more);
+      expect(r.code, r.out).toBe(2);
+      expect(r.out).toContain("say why with --reason, or --no-reason if none was given");
+    }
+    expect((await verdict("why", "2", "--reason", "x", "--no-reason")).code).toBe(2);
+    expect(logText("why")).toBe("");
+    expect((await verdict("why", "2", "--no-reason")).code).toBe(0);
+    const words = 'first line\n## second "line"\r\nthird\u2028fourth\u2029';
+    expect((await verdict("why", "tie", "--reason", words)).code).toBe(0);
+    // One line each, whatever splits on: U+2028 and U+2029 are escaped too.
+    expect(logText("why").split(/\r\n|[\n\r\u2028\u2029]/)).toHaveLength(3);
+    expect(read("why").decisions.map((d) => d.words)).toEqual([null, words]);
+  });
+
+  it("an agent's pick is never recorded as the owner's", async () => {
+    project("who");
+    expect((await verdict("who", "2", "--no-reason")).result.by).toBe("agent");
+    for (const by of ["someone", "unknown", "Owner", ""]) {
+      const r = await verdict("who", "2", "--no-reason", `--by=${by}`);
+      expect(r.code, r.out).toBe(2);
+    }
+    expect((await verdict("who", "tie", "--by", "owner", "--reason", "I cannot choose")).result.by).toBe("owner");
+    expect(read("who").decisions.map((d) => d.by)).toEqual(["agent", "owner"]);
+    const s = await ct(["status", "who"]);
+    expect(s.result.verdicts).toMatchObject([
+      { a: 1, b: 2, winner: 2, outcome: "b", by: "agent", reason: null },
+      { a: 1, b: 2, winner: null, outcome: "tie", by: "owner", reason: "I cannot choose" },
+    ]);
+    expect(s.out).toContain("verdict: #1 vs #2 → #2 · agent\n");
+    expect(s.out).toContain("verdict: #1 vs #2 → tie · owner — I cannot choose\n");
+  });
+
+  it("decisions made before the log are still read", async () => {
+    project("old");
+    const s = store.readState("old");
+    s.verdicts = [
+      { a: 1, b: 2, winner: 2, reason: "", at: "2026-01-01T00:00:00Z" },
+      { a: 1, b: 7, winner: 1, reason: "kept the old one", at: "2026-01-02T00:00:00Z" },
+    ];
+    store.writeState("old", s);
+    expect(read("old").decisions).toEqual([
+      { id: "v1", at: "2026-01-01T00:00:00Z", kind: "pick", by: "unknown", outcome: "b", words: null, options: [{ iteration: 1, hash: "hash1" }, { iteration: 2, hash: "hash2" }] },
+      { id: "v2", at: "2026-01-02T00:00:00Z", kind: "pick", by: "unknown", outcome: "a", words: "kept the old one", options: [{ iteration: 1, hash: "hash1" }, { iteration: 7, hash: "" }] },
+    ]);
+    const r = await verdict("old", "tie", "--no-reason");
+    expect(r.result).toMatchObject({ id: "d1", verdicts: 3 });
+    expect(read("old").decisions.map((d) => d.id)).toEqual(["v1", "v2", "d1"]);
+    expect(store.readState("old").verdicts).toEqual(s.verdicts);
+    expect((await ct(["status", "old"])).out).toContain("verdict: #1 vs #7 → #1 · unknown — kept the old one\n");
+  });
+
+  it("an append waits for the state lock", async () => {
+    project("held");
+    const lock = file("held", ".continuity", "state.lock");
+    writeFileSync(lock, "", { flag: "wx" });
+    let done = false;
+    const run = verdict("held", "2", "--no-reason").then((r) => ((done = true), r));
+    // Longer than a whole verdict takes, and well short of the 30 s after which a lock is stale.
+    await new Promise((r) => setTimeout(r, 8_000));
+    expect(done).toBe(false);
+    expect(logText("held")).toBe("");
+    rmSync(lock);
+    expect((await run).code).toBe(0);
+    expect(read("held").decisions).toHaveLength(1);
+  });
+
+  it("twenty at once are all kept", async () => {
+    project("many");
+    const all = await Promise.all(Array.from({ length: 20 }, (_, i) => verdict("many", ["1", "2", "tie", "later"][i % 4], "--reason", `run ${i}`)));
+    for (const r of all) expect(r.code, r.out).toBe(0);
+    const { decisions: kept, damaged } = read("many");
+    expect(damaged).toEqual([]);
+    const ids = Array.from({ length: 20 }, (_, i) => `d${i + 1}`);
+    expect(kept.map((d) => d.id)).toEqual(ids);
+    expect(all.map((r) => r.result.id).sort()).toEqual([...ids].sort());
+    expect(new Set(kept.map((d) => d.words)).size).toBe(20);
+  });
+
+  it("a damaged line is reported, not fatal", async () => {
+    project("torn");
+    await verdict("torn", "2", "--reason", "first");
+    const whole = logText("torn");
+    const other = (patch: object) => JSON.stringify({ ...JSON.parse(whole), ...patch }) + "\n";
+    // Not a kind, not someone who can decide, not a decision at all; then a write cut short.
+    const bad = other({ id: "d2", kind: "mood" }) + other({ id: "d3", by: "nobody" }) + "null\n" + other({ id: "d5", options: [] }) + '{"id":"d6","kind":"pi';
+    appendFileSync(logFile("torn"), bad);
+    expect(read("torn").damaged).toEqual([2, 3, 4, 5, 6]);
+    const r = await verdict("torn", "tie", "--reason", "after the crash");
+    expect(r.code, r.out).toBe(0);
+    expect(r.result).toMatchObject({ id: "d7", verdicts: 2 });
+    expect(logText("torn").startsWith(whole + bad + "\n")).toBe(true);
+    expect(read("torn").decisions.map((d) => [d.id, d.words])).toEqual([["d1", "first"], ["d7", "after the crash"]]);
+    const s = await ct(["status", "torn"]);
+    expect(s.code, s.out).toBe(0);
+    for (const line of [2, 3, 4, 5, 6]) expect(s.out).toContain(`decisions.jsonl: line ${line} is unreadable and was left out`);
+  });
+
+  it("a refused verdict writes nothing", async () => {
+    project("no");
+    const before = stateText("no");
+    for (const args of [
+      ["1", "2", "--winner", "3"],
+      ["1", "2", "--winner", "draw"],
+      ["1", "2", "--winner="],
+      ["1", "2"],
+      ["2", "2", "--winner", "2"],
+      ["1", "9", "--winner", "9"],
+      ["1", "9", "--winner", "tie"],
+    ]) {
+      const r = await ct(["verdict", "no", ...args, "--reason", "because"]);
+      expect(r.code, `${args.join(" ")}: ${r.out}`).toBe(2);
+    }
+    expect(stateText("no")).toBe(before);
+    expect(existsSync(logFile("no"))).toBe(false);
+    expect((await ct(["verdict", "nosuch", "1", "2", "--winner", "2", "--no-reason"])).code).toBe(2);
+    expect(existsSync(file("nosuch"))).toBe(false);
+  });
+
+  it("the log is ignored by Git", async () => {
+    project("git");
+    await verdict("git", "2", "--no-reason");
+    expect(existsSync(logFile("git"))).toBe(true);
+    const out = execFileSync("git", ["check-ignore", "projects/git/.continuity/decisions.jsonl"], { cwd: root, encoding: "utf8", env: { ...process.env, GIT_CONFIG_GLOBAL: "/dev/null" } });
+    expect(out.trim()).toBe("projects/git/.continuity/decisions.jsonl");
+  });
+});
+
+describe("ct report with decisions", () => {
+  const slug = "told";
+  let result: Result;
+  let shared: string;
+  let kept: string;
+
+  beforeAll(async () => {
+    mkdirSync(file(slug, "scenes"), { recursive: true });
+    writeFileSync(join(root, "projects", "package.json"), '{ "type": "module" }');
+    for (const f of ["brief.md", "storyboard.json", "scenes/hook.tsx"]) writeFileSync(file(slug, f), readFileSync(join(pkg, "templates", "project", f)));
+    store.currentIteration(slug);
+    writeFileSync(file(slug, "scenes", "hook.tsx"), readFileSync(file(slug, "scenes", "hook.tsx"), "utf8") + "\n// second\n");
+    store.currentIteration(slug);
+    for (const args of [["2", "--reason", "ZZ-AGENT\n## ZZ-HEADING"], ["tie", "--by", "owner", "--reason", "ZZ-OWNER"], ["later", "--no-reason"]]) {
+      expect((await verdict(slug, args[0], ...args.slice(1))).code).toBe(0);
+    }
+    const r = await ct(["report", slug]);
+    expect(r.code, r.out).toBe(0);
+    result = r.result;
+    shared = readFileSync(file(slug, ".continuity", "report.md"), "utf8");
+    kept = readFileSync(file(slug, ".continuity", "review.md"), "utf8");
+  }, 60_000);
+
+  it("the shared history says who chose, and no reason reaches it", () => {
+    expect(shared).toContain("## History\n\n- #1 vs #2 → **#2** (agent)\n- #1 vs #2 → tie (owner)\n- #1 vs #2 → later (agent)\n");
+    expect(shared).toContain("Review notes are kept locally");
+    for (const text of [shared, JSON.stringify(result)]) expect(text).not.toContain("ZZ-");
+  });
+
+  it("the reasons stay in review.md, and a pick without one adds nothing there", () => {
+    expect(kept).toContain("## Verdicts\n\n- #1 vs #2 → #2 (agent) — ZZ-AGENT\n## ZZ-HEADING\n- #1 vs #2 → tie (owner) — ZZ-OWNER\n");
+    expect(kept).not.toContain("later");
+  });
+});

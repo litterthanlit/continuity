@@ -37,8 +37,21 @@ export interface SharedFacts {
   errors: number;
   warnings: number;
   sheet: boolean;
-  history: { a: number; b: number; winner: number }[];
+  history: PickFacts[];
   privateNotes: boolean;
+}
+
+/** A decision without its words. `by` is absent for one recorded before that was kept. */
+export interface PickFacts {
+  a: number;
+  b: number;
+  winner: number | "tie" | "neither" | "later";
+  by?: "owner" | "agent";
+}
+
+export function pickLabel(p: PickFacts, mark = ""): string {
+  const winner = typeof p.winner === "number" ? `${mark}#${p.winner}${mark}` : p.winner;
+  return `#${p.a} vs #${p.b} → ${winner}${p.by ? ` (${p.by})` : ""}`;
 }
 
 export function sharedReport(f: SharedFacts): string {
@@ -87,7 +100,7 @@ export function sharedReport(f: SharedFacts): string {
   if (f.sheet) lines.push("![contact sheet](sheet.png)", "");
   if (f.history.length) {
     lines.push("## History", "");
-    for (const v of f.history) lines.push(`- #${v.a} vs #${v.b} → **#${v.winner}**`);
+    for (const v of f.history) lines.push(`- ${pickLabel(v, "**")}`);
     lines.push("");
   }
   if (f.privateNotes) lines.push("Review notes are kept locally in .continuity/review.md and are not shared.", "");

@@ -9,5 +9,7 @@ export default defineConfig({
   test: {
     include: ["tests/**/*.test.ts"],
     testTimeout: 120_000,
+    // Setup hooks start git and `ct` too, and beside other files can pass the 10 s default.
+    hookTimeout: 60_000,
   },
 });

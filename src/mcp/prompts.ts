@@ -28,7 +28,7 @@ ${a.aspect ? `Aspect: ${a.aspect}. ` : ""}${a.theme ? `Theme: ${a.theme}. ` : ""
 4. Motion — read continuity://guide/motion-craft. Add motion with presets and tokens: one focal point at a time, lead → follow, everything eases and settles. Check numbers with timeline.
 5. Gate — check (use scene=<id> while working on one scene; finish with a full check). Fix every error; treat warnings as defects unless the craft is right anyway.
 6. Look + critique — video_review first, then av_critic for local measurements. Watch at 1× and muted mobile size when possible. Pass playback=full to score only after both passes, muted after silent playback or sampled when limited to frames. Study the joins and motion chart, then contact_sheet (anchors=true) and stills; read continuity://guide/critique; score honestly on the five axes with evidence (score, with the whole critique as markdown; if the result lists critiqueGaps, complete it and score again). Fix the top ≤ 5 issues only.
-7. Iterate at most 3 rounds. After each: check, look, and if a round seems worse, compare the two iterations, record a verdict, and restore the best.
+7. Iterate at most 3 rounds. After each: check, look, and if a round seems worse, compare the two iterations, record a verdict (winner "tie" if the two passes disagree; by "owner" only for a choice the user stated, with their words as the reason), and restore the best.
 For multi-format briefs read continuity://guide/campaign. Write campaign.json, implement responsive scene branches using ctx.campaign, compare the campaign contact sheets, then run each generated slug through the gate and playback loop independently.
 8. Check product_proof against approved inputs, resolve blockers and keep illustrative claims separate. Ship when check has 0 errors and every axis ≥ 4: check deep=true once, render (final), video_review, score final playback, release, report. If release fails, disclose blockers and mark the cut unapproved. Give the user the MP4 path, the contact sheet and a short summary: scores, known issues, what another round would fix.`;
 }
@@ -43,6 +43,6 @@ export function reviewPrompt(a: { slug: string; compareWith?: string }): string 
 5. read_project_file brief.md and storyboard.json to judge intent.
 6. Score intent, composition, typography, temporal and craft (1–5) with evidence. List ≤ 5 fixes in priority order, each with element id, time, the observed problem and a concrete code/token change. List what must be kept.
 7. Record it: score (with playback=full for both passes, muted for muted only, sampled for frames only, a one-line note and the full critique markdown). If the result lists critiqueGaps, complete the critique and score again.
-${a.compareWith ? `8. Compare against iteration ${a.compareWith}: compare, judge both packs (A|B and B|A — if the passes disagree it's a tie and the incumbent stays), then verdict.\n` : ""}
+${a.compareWith ? `8. Compare against iteration ${a.compareWith}: compare, judge both packs (A|B and B|A — if the passes disagree it's a tie and the incumbent stays), then verdict (winner "tie" for a disagreement; by "owner" only for a choice the user stated, with their words as the reason).\n` : ""}
 Return the critique in the format the critique guide specifies. Be blunt and specific; if something is excellent, say what and why in one line so it's kept.`;
 }
