@@ -30,7 +30,7 @@ export const printable = (s: string) =>
 export function excerpt(text: string): string {
   // By code point, so that a cut never splits an emoji.
   const line = Array.from(text.split(LINE_BREAK).find((l) => l.trim()) ?? "");
-  return printable(line.slice(0, 100).join("")) + (line.length > 100 ? "…" : "");
+  return printable(line.slice(0, 100).join("").replace(/\t/g, " ")) + (line.length > 100 ? "…" : "");
 }
 
 export function secs(ms: number) {
