@@ -408,13 +408,13 @@ export function registerTools(server: McpServer, ws: Workspace) {
     {
       title: "Record critique scores",
       description: "Record 1–5 scores on the five axes (and the critique) for the current iteration. The bar to ship: every axis ≥ 4 with a clean gate.",
-      inputSchema: z.object({ slug, intent: axis, composition: axis, typography: axis, temporal: axis, craft: axis, playback: z.enum(["full", "muted", "sampled"]).optional(), note: z.string().max(300).optional(), critique: z.string().max(60_000).optional().describe("Full critique markdown") }),
+      inputSchema: z.object({ slug, intent: axis, composition: axis, typography: axis, temporal: axis, craft: axis, iteration: z.number().int().min(1).optional().describe("Score this recorded iteration when the sources have changed since it"), playback: z.enum(["full", "muted", "sampled"]).optional(), note: z.string().max(300).optional(), critique: z.string().max(60_000).optional().describe("Full critique markdown") }),
     },
-    async ({ slug, intent, composition, typography, temporal, craft, playback, note, critique }, ctx) =>
+    async ({ slug, intent, composition, typography, temporal, craft, iteration, playback, note, critique }, ctx) =>
       ct(
         ws,
         ctx,
-        ["score", slug, `--intent=${intent}`, `--composition=${composition}`, `--typography=${typography}`, `--temporal=${temporal}`, `--craft=${craft}`, ...flag("playback", playback), ...flag("note", note), ...flag("critique", critique)],
+        ["score", slug, `--intent=${intent}`, `--composition=${composition}`, `--typography=${typography}`, `--temporal=${temporal}`, `--craft=${craft}`, ...flag("iteration", iteration), ...flag("playback", playback), ...flag("note", note), ...flag("critique", critique)],
         { key: slug, headline: (r) => `iteration ${String(r.iteration ?? "?")} scored · mean ${String((r.scores as { mean?: number } | undefined)?.mean ?? "?")}${r.passesBar ? " · passes the bar" : " · below the bar"}` },
       ),
   );
