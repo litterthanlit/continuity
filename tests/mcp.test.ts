@@ -52,7 +52,7 @@ describe("MCP server (stdio)", () => {
   it("lists the studio's tools with input schemas", async () => {
     const { tools } = await client.listTools();
     const names = tools.map((t) => t.name);
-    for (const n of ["doctor", "init_repo", "new_project", "write_project_file", "lint", "check", "stills", "contact_sheet", "render", "direction", "mix", "video_review", "av_critic", "campaign", "product_proof", "release", "score", "compare", "verdict", "restore", "catalog"]) {
+    for (const n of ["doctor", "init_repo", "new_project", "write_project_file", "lint", "check", "stills", "contact_sheet", "render", "direction", "mix", "video_review", "av_critic", "campaign", "product_proof", "release", "score", "compare", "verdict", "restore", "similar", "catalog"]) {
       expect(names).toContain(n);
     }
     expect(tools.find((t) => t.name === "check")?.inputSchema.properties).toHaveProperty("deep");
@@ -71,6 +71,15 @@ describe("MCP server (stdio)", () => {
     expect((tl.structuredContent?.timeline as { scenes: unknown[] }).scenes.length).toBeGreaterThan(0);
     const list = await call("list_projects");
     expect(list.structuredContent?.projects).toEqual([expect.objectContaining({ slug: "demo", aspect: "9:16" })]);
+  }, 120_000);
+
+  it("compares a project's structure with the others", async () => {
+    for (const slug of ["twin", "third", "spare"]) expect((await call("new_project", { slug, aspect: "9:16" })).isError).toBeFalsy();
+    const r = await call("similar", { slug: "demo", against: ["twin", "third"], top: 1 });
+    expect(r.isError).toBeFalsy();
+    expect(r.structuredContent).toMatchObject({ slug: "demo", compared: ["twin", "third"], skipped: [] });
+    expect(r.structuredContent?.matches).toEqual([expect.objectContaining({ overall: 1, joins: null })]);
+    expect(r.content[0].text).toContain("compared with 2 film(s)");
   }, 120_000);
 
   it("writes sources through the sandbox and returns lint findings", async () => {
