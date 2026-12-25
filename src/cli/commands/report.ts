@@ -8,7 +8,7 @@ import { countBySeverity } from "../../spec/findings.js";
 import { requireSlug } from "../lib/args.js";
 import type { Command } from "../lib/command.js";
 import { feedbackOf, picksOf, readDecisions, winnerOf } from "../lib/decisions.js";
-import { log, ok } from "../lib/log.js";
+import { log, ok, warn } from "../lib/log.js";
 import { iterationDir, readFindings, readState } from "../lib/store.js";
 import { fmtTime } from "../lib/times.js";
 import { emitResult } from "../lib/result.js";
@@ -69,7 +69,9 @@ export const reportCmd: Command = {
 
     const { damaged, latest } = readReviews(slug, it.n);
     // Who chose is left off a verdict from before the log: nobody recorded it.
-    const { decisions } = readDecisions(slug);
+    const { decisions, damaged: damagedDecisions } = readDecisions(slug);
+    // Said here, not in report.md.
+    for (const line of damagedDecisions) warn(`decisions.jsonl: line ${line} is unreadable and was left out`);
     const picks = picksOf(decisions).map((d) => ({
       a: d.options[0].iteration,
       b: d.options[1].iteration,

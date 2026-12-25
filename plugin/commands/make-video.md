@@ -44,6 +44,15 @@ a plugin they are namespaced (`continuity:director`, `continuity:scene-builder`,
    choice the user stated, with their words as the reason), and `npx ct restore <slug> best` if needed.
    Proceed to final review when the gate has 0 errors, the litt warnings are fixed or justified, and
    every axis ≥ 4.
+   Pass their words this way, so the shell leaves them as typed (keep `OWNER_WORDS` alone on its
+   line, or pick another closing word if their words have that line):
+
+```
+npx ct verdict <slug> <a> <b> --winner <n|tie|neither|later> --by owner --reason="$(cat <<'OWNER_WORDS'
+<their words>
+OWNER_WORDS
+)"
+```
 7. **Deliver.** Run `npx ct check <slug> --deep` and `npx ct render <slug>`.
    Ask the critic to review and score this final encode, preserving the deep gate.
    Run `npx ct release <slug>` then `npx ct report <slug>`. If playback is unavailable

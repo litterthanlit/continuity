@@ -39,6 +39,7 @@ interface Result {
   winner: number | null;
   by: string;
   best: number | null;
+  damagedDecisions: number[];
   verdicts: number & { a: number; b: number; winner: number | null; outcome: string; by: string; reason: string | null; at: string }[];
   markdown: string;
 }
@@ -104,6 +105,78 @@ describe("ct verdict", () => {
     // Below the creative bar, the pick is kept and the best is not moved.
     store.updateIteration("win", 1, { scores: marks(3) });
     expect((await verdict("win", "1", "--reason", "older")).result).toMatchObject({ outcome: "a", winner: 1, best: 2 });
+  });
+
+  it("a winner without a passing gate is not promoted", async () => {
+    for (const [slug, gate] of [["failed", { ok: false, errors: 1, warnings: 0, at: "" }], ["unchecked", undefined]] as const) {
+      project(slug);
+      store.updateIteration(slug, 2, { gate });
+      const r = await verdict(slug, "2", "--no-reason");
+      expect(r.code, r.out).toBe(0);
+      expect(r.out).toContain("#2 has no passing gate");
+      expect(r.result).toMatchObject({ winner: 2, best: 1 });
+      expect(store.readState(slug).best).toBe(1);
+      // With no best at all it is still not one.
+      const s = store.readState(slug);
+      delete s.best;
+      store.writeState(slug, s);
+      expect((await verdict(slug, "2", "--no-reason")).result.best).toBeNull();
+    }
+  });
+
+  it("a winner with more gate errors than the best is not promoted", async () => {
+    project("errors");
+    store.updateIteration("errors", 2, { gate: { ok: true, errors: 2, warnings: 0, at: "" } });
+    store.updateIteration("errors", 1, { gate: { ok: true, errors: 1, warnings: 0, at: "" } });
+    const r = await verdict("errors", "2", "--no-reason");
+    expect(r.result, r.out).toMatchObject({ winner: 2, best: 1 });
+    expect(r.out).toContain("best stays #1");
+    expect(store.readState("errors").best).toBe(1);
+  });
+
+  it("a pick keeps the render each side was judged on", async () => {
+    project("digests");
+    store.updateIteration("digests", 1, { render: { file: "a.mp4", draft: true, at: "", digest: "one" } });
+    store.updateIteration("digests", 2, { render: { file: "b.mp4", draft: false, at: "", digest: "two" } });
+    expect((await verdict("digests", "tie", "--no-reason")).code).toBe(0);
+    expect(read("digests").decisions).toMatchObject([{ options: [{ iteration: 1, hash: "hash1", digest: "one" }, { iteration: 2, hash: "hash2", digest: "two" }] }]);
+  });
+
+  it("who was recorded is printed for a winner as for a tie, before what became of the best", async () => {
+    project("printed");
+    const won = await verdict("printed", "2", "--no-reason");
+    expect(won.out).toContain("recorded: #1 vs #2 → #2 (agent)\n");
+    expect(won.out.indexOf("recorded:")).toBeLessThan(won.out.indexOf("#2 is now the best"));
+    expect((await verdict("printed", "1", "--by", "owner", "--no-reason")).out).toContain("recorded: #1 vs #2 → #1 (owner)\n");
+    expect((await verdict("printed", "tie", "--no-reason")).out).toContain("recorded: #1 vs #2 → tie (agent)\n");
+  });
+
+  it("the documented form keeps the owner's words through the shell", async () => {
+    // What "--reason \"…\"" would have changed, and words that look like a flag.
+    const words = "--keep #2: I'd pay $50 for it, not $HOME or $(date).\n\n  The `calm` one says \"go\" \\o/ \\n";
+    for (const [i, path] of ["commands/iterate.md", "commands/make-video.md", "agents/critic.md", "skills/critique/SKILL.md"].entries()) {
+      const slug = `shell${i}`;
+      project(slug);
+      const doc = readFileSync(join(pkg, "plugin", path), "utf8");
+      const form = /^npx ct verdict <slug> .* --by owner --reason="\$\(cat <<'OWNER_WORDS'\n<their words>\nOWNER_WORDS\n\)"$/m.exec(doc)?.[0];
+      expect(form, path).toBeDefined();
+      const command = form!
+        .replace("npx ct", () => `"${process.execPath}" "${join(pkg, "bin", "ct.mjs")}"`)
+        .replace("<slug>", slug)
+        .replace(/<(a|best)>/, "1")
+        .replace(/<(b|new)>/, "2")
+        .replace(/<n\|[^>]*>/, "2")
+        .replace("<their words>", () => words + "\n\n");
+      execFileSync("bash", ["-c", command], { cwd: root, env: { ...process.env, CT_ROOT: root }, stdio: "pipe" });
+      // $( ) drops the newlines at the end, and nothing else.
+      expect(read(slug).decisions.map((d) => d.kind === "pick" && [d.by, d.words]), path).toEqual([["owner", words]]);
+    }
+  }, 120_000);
+
+  it("iterate says what follows neither and later", () => {
+    const text = readFileSync(join(pkg, "plugin", "commands", "iterate.md"), "utf8").replace(/\s+/g, " ");
+    expect(text).toContain("After `neither`, restore the best (`npx ct restore <slug> best`) and ask the user for direction.");
+    expect(text).toContain("After `later`, keep the best and say the choice is still open.");
   });
 
   it("a reason is required or marked as not given", async () => {
@@ -204,6 +277,7 @@ describe("ct verdict", () => {
     const s = await ct(["status", "torn"]);
     expect(s.code, s.out).toBe(0);
     for (const line of [2, 3, 4, 5, 6]) expect(s.out).toContain(`decisions.jsonl: line ${line} is unreadable and was left out`);
+    expect(s.result.damagedDecisions).toEqual([2, 3, 4, 5, 6]);
   });
 
   it("a refused verdict writes nothing", async () => {
@@ -266,7 +340,7 @@ describe("ct report with decisions", () => {
   });
 
   it("the reasons stay in review.md, and a pick without one adds nothing there", () => {
-    expect(kept).toContain("## Verdicts\n\n- #1 vs #2 → #2 (agent) — ZZ-AGENT\n## ZZ-HEADING\n- #1 vs #2 → tie (owner) — ZZ-OWNER\n");
+    expect(kept).toContain("## Verdicts\n\n- #1 vs #2 → #2 (agent) — ZZ-AGENT\n      ## ZZ-HEADING\n- #1 vs #2 → tie (owner) — ZZ-OWNER\n");
     expect(kept).not.toContain("later");
   });
 });

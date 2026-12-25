@@ -125,16 +125,19 @@ export interface PrivateWords {
   feedback?: { label: string; words: string }[];
 }
 
+/** `text` as typed, with every line after its first indented: none of them can pass for an entry of its own. */
+const indented = (text: string, by: string) => text.replace(/\r\n|[\r\n\u2028\u2029]/g, (end) => end + by);
+
 export function privateReview(w: PrivateWords): string {
   const lines = [`# Private review · ${w.slug} · iteration #${w.iteration}`, ""];
   const section = (title: string, text?: string) => {
     if (text) lines.push(`## ${title}`, "", text, "");
   };
-  section("Feedback", w.feedback?.map((f) => `### ${f.label}\n\n${f.words}`).join("\n\n"));
+  section("Feedback", w.feedback?.map((f) => `### ${f.label}\n\n    ${indented(f.words, "    ")}`).join("\n\n"));
   section("Direction", w.directionReason);
   section("Note", w.note);
   section("Release justification", w.justification);
-  section("Verdicts", w.verdicts.map((v) => `- ${v.label} — ${v.reason}`).join("\n"));
+  section("Verdicts", w.verdicts.map((v) => `- ${v.label} — ${indented(v.reason, "      ")}`).join("\n"));
   const lost = w.lost && (w.lost.problem === "missing"
     ? `The latest review (${w.lost.review}) names a critique file that is missing, so it is not shown.`
     : `${w.lost.review ? `The critique of the latest review (${w.lost.review})` : "critique.md"} cannot be read, so it is not shown.`);

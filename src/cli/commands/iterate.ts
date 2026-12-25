@@ -124,8 +124,8 @@ export const verdict: Command = {
       const cutOf = (n: number) => ({ iteration: n, hash: get(n).hash, digest: get(n).render?.digest });
       const record = appendDecision(slug, { kind: "pick", by, options: [cutOf(na), cutOf(nb)], outcome, words: reason ?? null });
       const winner = winnerOf(record);
-      if (winner === null) log(`recorded: #${na} vs #${nb} → ${outcome} (${by})`);
-      else {
+      log(`recorded: #${na} vs #${nb} → ${winner === null ? outcome : "#" + winner} (${by})`);
+      if (winner !== null) {
         const w = get(winner);
         const best = s.best ? get(s.best) : undefined;
         if (!w.gate?.ok) warn(`#${winner} has no passing gate — not promoting to best`);

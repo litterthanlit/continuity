@@ -266,8 +266,8 @@ describe("ct feedback", () => {
     expect(JSON.stringify({ ...after.r.result, file: "", privateFile: "" })).not.toMatch(/ZZ-|feedback/i);
     expect(after.r.out).not.toMatch(/ZZ-|feedback/i);
     expect(after.kept).toContain("## Feedback\n");
-    expect(after.kept).toContain("ZZ-FIRST\n## ZZ-HEADING");
-    expect(after.kept).toContain("\n  ZZ-SECOND  \n");
+    expect(after.kept).toContain("\n    ZZ-FIRST\n    ## ZZ-HEADING\n");
+    expect(after.kept).toContain("\n      ZZ-SECOND  \n");
     expect(after.kept).toMatch(/d1 · .* · iteration #1 · hook · 00:01\.25/);
     expect(after.kept).not.toContain("No private notes");
   }, 240_000);

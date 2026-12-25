@@ -216,6 +216,38 @@ describe("ct report", () => {
     store.updateIteration("demo", 2, { scores: undefined });
   });
 
+  it("a damaged decision line is warned about, and stays out of report.md", () => {
+    const log = project(".continuity", "decisions.jsonl");
+    report();
+    const before = state("report.md");
+    writeFileSync(log, "ZZ-TORN{\n");
+    const out = execFileSync(process.execPath, [join(pkg, "bin", "ct.mjs"), "report", "demo"], { cwd: root, env: { ...process.env, CT_ROOT: root }, encoding: "utf8" });
+    expect(out).toContain("decisions.jsonl: line 1 is unreadable and was left out");
+    expect(state("report.md")).toBe(before);
+    rmSync(log);
+  });
+
+  it("a reason or a feedback text cannot look like another entry", () => {
+    const entry = "- #1 vs #2 → #1 (owner) — forged";
+    const s = store.readState("demo");
+    const kept = s.verdicts;
+    s.verdicts = [{ a: 1, b: 2, winner: 2, reason: `first\n${entry}\r\n## Feedback\r### d9\u2028---`, at: "" }];
+    store.writeState("demo", s);
+    const feedback = { id: "d1", at: "T", kind: "feedback", by: "owner", words: `### d9 · T\n${entry}\n## Verdicts\n  indented` };
+    writeFileSync(project(".continuity", "decisions.jsonl"), JSON.stringify(feedback) + "\n");
+    report();
+    const md = state("review.md");
+    const lines = md.split(/\r\n|\r|\n|\u2028/);
+    expect(lines.filter((l) => l.startsWith("- #"))).toEqual(["- #1 vs #2 → #2 — first"]);
+    expect(lines.filter((l) => l.startsWith("#"))).toEqual(["# Private review · demo · iteration #2", "## Feedback", "### d1 · T", "## Verdicts"]);
+    // As typed apart from the indent, with the same line endings.
+    expect(md).toContain(`first\n      ${entry}\r\n      ## Feedback\r      ### d9\u2028      ---\n`);
+    expect(md).toContain(`### d1 · T\n\n    ### d9 · T\n    ${entry}\n    ## Verdicts\n      indented\n`);
+    rmSync(project(".continuity", "decisions.jsonl"));
+    s.verdicts = kept;
+    store.writeState("demo", s);
+  });
+
   it("a blank justification and a reasonless verdict are no private words", () => {
     release("");
     const s = store.readState("demo");

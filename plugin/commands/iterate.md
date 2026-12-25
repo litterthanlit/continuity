@@ -39,7 +39,18 @@ OWNER_WORDS
 7. `npx ct compare <slug> <best> <new>`; read both packs (A|B and B|A);
    `npx ct verdict <slug> <best> <new> --winner <n|tie|neither|later> --reason "…"` (`tie` if the
    packs disagree; `--by owner` only when the user stated the choice, with their words as the reason).
+   Pass their words this way, so the shell leaves `$`, backticks and quotes as typed:
+
+```
+npx ct verdict <slug> <best> <new> --winner <n|tie|neither|later> --by owner --reason="$(cat <<'OWNER_WORDS'
+<their words>
+OWNER_WORDS
+)"
+```
+
+   Keep `OWNER_WORDS` alone on its line; if their words have that line, pick another closing word.
    If the new one lost or tied, `npx ct restore <slug> best` and tell the user
-   why the change didn't land.
+   why the change didn't land. After `neither`, restore the best (`npx ct restore <slug> best`) and
+   ask the user for direction. After `later`, keep the best and say the choice is still open.
 8. Summarize: what changed, scores before → after, the verdict, and the next
    most valuable fix.

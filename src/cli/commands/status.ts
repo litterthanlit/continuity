@@ -41,6 +41,7 @@ export const status: Command = {
       iterations,
       verdicts,
       feedback,
+      damagedDecisions: damaged,
     });
     for (const line of damaged) warn(`decisions.jsonl: line ${line} is unreadable and was left out`);
     if (!s.iterations.length) {
