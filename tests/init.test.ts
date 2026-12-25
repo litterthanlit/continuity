@@ -54,4 +54,67 @@ describe("ct init", () => {
     expect(existsSync(join(root, "CLAUDE.md"))).toBe(false);
     expect(existsSync(join(root, ".claude", "settings.json"))).toBe(false);
   });
+
+  /** What Git, with no personal excludes, says of a path. */
+  const ignored = (root: string, path: string) => {
+    const r = spawnSync("git", ["check-ignore", "-q", "--", path], { cwd: root, env: { ...process.env, GIT_CONFIG_GLOBAL: "/dev/null", XDG_CONFIG_HOME: join(root, ".none") } });
+    expect([0, 1], path).toContain(r.status);
+    return r.status === 0;
+  };
+
+  function expectRules(root: string, projects: string, build: string, out: string) {
+    for (const path of [`${projects}/demo/.continuity/review.md`, `${projects}/demo/.continuity/state.json`, `${build}/x.html`, `${out}/x.mp4`]) {
+      expect(ignored(root, path), path).toBe(true);
+    }
+    expect(ignored(root, `${projects}/demo/.continuity/report.md`)).toBe(false);
+  }
+
+  it.each([
+    ["a leading ./", () => ({ projectsDir: "./videos", buildDir: "./work/build", outDir: "./work/out" })],
+    ["a trailing slash", () => ({ projectsDir: "videos/", buildDir: "work/build/", outDir: "work/out/" })],
+    ["an absolute path inside the repo", (root: string) => ({ projectsDir: join(root, "videos"), buildDir: join(root, "work", "build"), outDir: join(root, "work", "out") })],
+  ])("writes rules Git can match for folders set with %s", (_, config) => {
+    const root = repo({ "package.json": "{}\n" });
+    expect(spawnSync("git", ["init", "-q"], { cwd: root }).status).toBe(0);
+    writeFileSync(join(root, "continuity.json"), JSON.stringify(config(root)));
+    expect(init(root, "--no-claude").status).toBe(0);
+    expectRules(root, "videos", "work/build", "work/out");
+  });
+
+  it("repairs the broken lines of an earlier run, once, and leaves the user's own", () => {
+    const broken = "# continuity:begin\n/./work/build/\n/./work/out/\n./videos/*/.continuity/*\n!./videos/*/.continuity/report.md\n# continuity:end";
+    const root = repo({ "package.json": "{}\n", "continuity.json": '{ "projectsDir": "./videos", "buildDir": "./work/build", "outDir": "./work/out" }\n', ".gitignore": `mine/\n${broken}\n./also-mine\n` });
+    expect(spawnSync("git", ["init", "-q"], { cwd: root }).status).toBe(0);
+    expect(init(root, "--no-claude").status).toBe(0);
+    const once = readFileSync(join(root, ".gitignore"), "utf8");
+    expect(once.startsWith("mine/\n# continuity:begin\n")).toBe(true);
+    expect(once.endsWith("# continuity:end\n./also-mine\n")).toBe(true);
+    expect(once.match(/continuity:begin/g)).toHaveLength(1);
+    expect(once).not.toMatch(/^[!/]*\.\/(videos|work)/m);
+    expectRules(root, "videos", "work/build", "work/out");
+    expect(init(root, "--no-claude").status).toBe(0);
+    expect(readFileSync(join(root, ".gitignore"), "utf8")).toBe(once);
+  });
+
+  it("writes no rule for a folder outside the repo, and says so", () => {
+    const outside = repo({});
+    const root = repo({ "package.json": "{}\n", "continuity.json": JSON.stringify({ projectsDir: join(outside, "videos"), outDir: "../renders-elsewhere" }) });
+    made.push(join(root, "..", "renders-elsewhere"));
+    const r = init(root, "--no-claude");
+    expect(r.status).toBe(0);
+    const text = readFileSync(join(root, ".gitignore"), "utf8");
+    expect(text).not.toContain("..");
+    expect(text).not.toContain("videos");
+    expect(text).toContain("\n/build/\n");
+    expect(r.stdout).toContain(`no .gitignore rules for ${join(outside, "videos")}, `);
+    expect(r.stdout).toContain("outside this repo");
+  });
+
+  it("handles a projects dir that is the repo itself", () => {
+    const root = repo({ "package.json": '{ "type": "module" }\n', "continuity.json": '{ "projectsDir": "." }\n' });
+    expect(spawnSync("git", ["init", "-q"], { cwd: root }).status).toBe(0);
+    expect(init(root, "--no-claude").status).toBe(0);
+    expect(ignored(root, "demo/.continuity/review.md")).toBe(true);
+    expect(ignored(root, "demo/.continuity/report.md")).toBe(false);
+  });
 });

@@ -60,3 +60,31 @@ it("refuses a tracked state even if the rules match, then stores private reviews
   ignore();
   expect(() => store.writeState("demo", store.readState("demo"))).toThrow("state.json stays private");
 });
+
+const scene = (name: string) => join(root, "projects/demo/scenes", name);
+const snapshot = (n: string, name: string) => join(files, "iterations", n, "src/scenes", name);
+
+it("copies no sources into a snapshot it then refuses to record", () => {
+  ignore(`${folder}/*`);
+  const state = store.readState("demo");
+  state.iterations[0].note = "PRIVATE NOTE";
+  store.writeState("demo", state);
+  mkdirSync(join(root, "projects/demo/scenes"), { recursive: true });
+  writeFileSync(scene("deleted-later.tsx"), "export default 1;\n");
+  ignore();
+  expect(() => store.currentIteration("demo")).toThrow("state.json stays private");
+  expect(existsSync(join(files, "iterations/002"))).toBe(false);
+  rmSync(scene("deleted-later.tsx"));
+});
+
+it("a snapshot left by a killed run adds no file to the next one", () => {
+  ignore(`${folder}/*`);
+  mkdirSync(join(files, "iterations/002/src/scenes"), { recursive: true });
+  writeFileSync(snapshot("002", "stale.tsx"), "left behind");
+  writeFileSync(scene("kept.tsx"), "export default 2;\n");
+  expect(store.currentIteration("demo").n).toBe(2);
+  expect(existsSync(snapshot("002", "kept.tsx"))).toBe(true);
+  expect(existsSync(snapshot("002", "stale.tsx"))).toBe(false);
+  store.restoreIteration("demo", 2);
+  expect(existsSync(scene("stale.tsx"))).toBe(false);
+});
