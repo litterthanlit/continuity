@@ -64,9 +64,10 @@ function stateWriter(slug: string, privateWords: boolean) {
   };
 }
 
+const hasPrivateWords = (s: ProjectState) => s.iterations.some((it) => it.note || it.release?.justification) || s.verdicts.some((v) => v.reason);
+
 export function writeState(slug: string, s: ProjectState) {
-  const privateWords = s.iterations.some((it) => it.note || it.release?.justification) || s.verdicts.some((v) => v.reason);
-  stateWriter(slug, privateWords)(s);
+  stateWriter(slug, Boolean(hasPrivateWords(s)))(s);
 }
 
 const sleeper = new Int32Array(new SharedArrayBuffer(4));
@@ -132,13 +133,17 @@ function currentIterationUnlocked(slug: string): { n: number; dir: string; recor
   }
   const n = (last?.n ?? 0) + 1;
   const dir = iterationDir(slug, n);
+  // A write of state.json that would be refused is refused here, before any source is copied.
+  const save = stateWriter(slug, Boolean(hasPrivateWords(state)));
+  // Nothing records this number yet: a snapshot under it was left by a run that died.
+  rmSync(join(dir, "src"), { recursive: true, force: true });
   mkdirSync(join(dir, "src"), { recursive: true });
   for (const name of sourceEntries(projectDir(slug))) {
     cpSync(join(projectDir(slug), name), join(dir, "src", name), { recursive: true });
   }
   const record: IterationRecord = { n, hash: combined, createdAt: new Date().toISOString(), complete: true };
   state.iterations.push(record);
-  writeState(slug, state);
+  save(state);
   return { n, dir, record, isNew: true };
 }
 
