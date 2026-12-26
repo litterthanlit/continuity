@@ -10,8 +10,8 @@ $ARGUMENTS
 You are the orchestrator (only you can spawn subagents). Load the `continuity`
 skill first and follow its loop exactly.
 
-Agent names: `director`, `scene-builder`, `critic` — when Continuity is installed as
-a plugin they are namespaced (`continuity:director`, `continuity:scene-builder`,
+Agent names: `director`, `board-critic`, `scene-builder`, `critic` — when Continuity is installed as
+a plugin they are namespaced (`continuity:director`, `continuity:board-critic`, `continuity:scene-builder`,
 `continuity:critic`); use whichever form your agent list shows.
 
 0. **Toolchain.** If `npx ct doctor` fails because `ct` isn't installed, run the
@@ -27,7 +27,9 @@ a plugin they are namespaced (`continuity:director`, `continuity:scene-builder`,
 3. **Pilot first.** Dispatch one builder for the key interaction with the two proposed
    profiles. Run `npx ct direction <slug> --scene <id> --a <profile> --b <profile>`.
    Compare both clips and the sheet, record the winner and reason in direction.json.
-   Give all builders that file. For the remaining scenes, spawn one `scene-builder` per scene in a single message
+   Give all builders that file.
+   **When planning review is requested**, follow the skill's storyboard review steps before dispatching more work. For each requested cut and shape, spawn a fresh `board-critic`, resolve blockers, and run `npx ct animatic <slug>`. Present the board and animatic together for a standard review. Flagship reviews may split look, composition and timing. Wait for the owner's own interactive decision. Never enter a challenge or approve for them. Confirm `npx ct board-review <slug> --require` succeeds before proceeding. Give builders the approved board digest, panel IDs, neighbouring states, timings, cues and permitted variations.
+   For the remaining scenes, spawn one `scene-builder` per scene in a single message
    (they work on separate files and queue for the browser automatically). Give each:
    slug, scene id, the storyboard entry, and the shared-layout rule ("put shared
    components in projects/<slug>/lib/ — only the first builder creates them; others

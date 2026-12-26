@@ -52,10 +52,20 @@ describe("MCP server (stdio)", () => {
   it("lists the studio's tools with input schemas", async () => {
     const { tools } = await client.listTools();
     const names = tools.map((t) => t.name);
-    for (const n of ["doctor", "init_repo", "new_project", "write_project_file", "lint", "check", "stills", "board", "contact_sheet", "render", "direction", "mix", "video_review", "av_critic", "campaign", "product_proof", "release", "score", "compare", "verdict", "feedback", "restore", "similar", "catalog"]) {
+    for (const n of ["doctor", "init_repo", "new_project", "write_project_file", "lint", "check", "stills", "board", "board_critique", "animatic", "board_review", "contact_sheet", "render", "direction", "mix", "video_review", "av_critic", "campaign", "product_proof", "release", "score", "compare", "verdict", "feedback", "restore", "similar", "catalog"]) {
       expect(names).toContain(n);
     }
     expect(tools.find((t) => t.name === "check")?.inputSchema.properties).toHaveProperty("deep");
+  });
+
+  it("exposes a separate critic prompt and no decision or local file input", async () => {
+    const prompt = await client.getPrompt({ name: "board-critique", arguments: { slug: "demo", cut: "15", aspect: "9:16" } });
+    expect((prompt.messages[0].content as { text: string }).text).toContain("demo · 15s · 9:16");
+    const { tools } = await client.listTools();
+    expect(tools.find(t => t.name === "board_review")?.inputSchema.properties).not.toHaveProperty("decision");
+    expect(tools.find(t => t.name === "board_critique")?.inputSchema.properties).not.toHaveProperty("file");
+    expect((await call("board_review", { slug: "demo", decision: "approve" })).isError).toBe(true);
+    expect((await call("board_critique", { slug: "demo", file: "brief.md" })).isError).toBe(true);
   });
 
   it("similar refuses an empty list before running any projects", async () => {
@@ -191,6 +201,35 @@ describe("MCP server (stdio)", () => {
       expect(Math.max(meta.width!, meta.height!)).toBeLessThanOrEqual(1568);
     }
   }, 180_000);
+
+  it("reviews a scene-free board, keeps private feedback and exposes no planning approval", async () => {
+    const slug = "planning";
+    cpSync(join(PKG_ROOT, "tests/fixtures/ledgerly"), join(repo, "projects", slug), { recursive: true });
+    const first = await call("board_critique", { slug });
+    const packet = first.structuredContent!;
+    expect(packet, first.content[0].text).toMatchObject({ status: { ready: false }, frames: 420 });
+    expect(first.content.filter(c => c.type === "image")).toHaveLength(6);
+    const template = packet.template as { panels: Record<string, unknown>[] };
+    const marker = "PRIVATE PLANNING SENTINEL";
+    const critique = {
+      ...template, viewed: true, independent: true, disposition: "present", story: marker, originality: "test", keep: "test",
+      panels: template.panels.map(p => ({ ...p, observation: marker, severity: "keep" })),
+    };
+    const result = await call("board_critique", { slug, critique });
+    expect(result.structuredContent, result.content[0].text).toMatchObject({ status: { ready: true } });
+    expect(JSON.stringify(result)).not.toContain(marker);
+    const plan = await call("animatic", { slug });
+    expect(plan.structuredContent, plan.content[0].text).toMatchObject({ silent: true, frames: 420, boardDigest: packet.digest });
+    const timing = plan.structuredContent?.digest;
+    const note = await call("feedback", { slug, words: marker, animatic: timing, at: 5 });
+    expect(note.structuredContent).toMatchObject({ iteration: null, planning: { board: packet.digest, animatic: timing } });
+    expect(JSON.stringify(await call("feedback", { slug }))).not.toContain(marker);
+    const review = await call("board_review", { slug, require: true });
+    expect(review.structuredContent).toMatchObject({
+      exitCode: 1, approved: false, timing: { state: "pending" }, animatic: { digest: timing }, history: [],
+    });
+    expect(JSON.stringify(review)).not.toContain(marker);
+  }, 300_000);
 
   it("renders a draft with clean QC", async () => {
     const r = await call("render", { slug: "demo", draft: true });

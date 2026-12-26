@@ -1,3 +1,6 @@
+import { animatic } from "./animatic.js";
+import { boardReview } from "./board-review.js";
+import { boardCritique } from "./board-critique.js";
 import { board } from "./board.js";
 import type { Command } from "../lib/command.js";
 import { campaign } from "./campaign.js";
@@ -34,6 +37,9 @@ export const COMMANDS: Command[] = [
   init,
   newProject,
   board,
+  boardCritique,
+  animatic,
+  boardReview,
   campaign,
   direction,
   mix,

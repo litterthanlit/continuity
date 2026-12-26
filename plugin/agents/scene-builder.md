@@ -24,6 +24,7 @@ Rules:
   allows it, shared components in `projects/<slug>/lib/`). Never touch other
   scenes, the storyboard, or the engine (`node_modules`, or `src/` in the Continuity repo itself). If the storyboard is wrong (copy too long,
   duration too short), say so in your report instead of editing it.
+- When handed a reviewed plan, open `npx ct board <slug> --snapshot <digest>` and the supplied animatic. Preserve the approved pose, copy, beat timing and adjacent handoffs. Flag a necessary deviation to the director before changing the plan. Never grant planning approvals.
 - Read the storyboard entry for your scene: intent, beats, text, elements,
   motion notes, transition in/out. Use the element ids it lists as `ct` ids.
 - Read sibling scenes (if they exist) to keep the shared layout system: same
