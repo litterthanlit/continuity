@@ -1,5 +1,6 @@
-import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
-import { basename, join, relative } from "node:path";
+import { build, type BuildFailure } from "esbuild";
+import { realpathSync, existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { dirname, resolve, basename, join, relative } from "node:path";
 import type { Finding } from "../spec/findings.js";
 
 /**
@@ -88,13 +89,13 @@ function stripComments(src: string): string {
     .replace(/(^|[^:"'`\\])\/\/.*$/gm, (_, pre: string) => pre);
 }
 
-function walk(dir: string, out: string[]) {
+function walk(dir: string, out: string[], scan = false, root = true) {
   if (!existsSync(dir)) return;
   for (const name of readdirSync(dir).sort()) {
-    if (name === ".continuity" || name === "node_modules" || name === "assets") continue;
+    if (name === ".continuity" || name === "node_modules" || (!scan && name === "assets") || (root && name === "board")) continue;
     const p = join(dir, name);
-    if (statSync(p).isDirectory()) walk(p, out);
-    else if (/\.(tsx?|jsx?|mjs|css)$/.test(name)) out.push(p);
+    if (statSync(p).isDirectory()) walk(p, out, scan, false);
+    else if (scan ? /\.[cm]?[jt]sx?$/.test(name) : /\.(tsx?|jsx?|mjs|css)$/.test(name)) out.push(p);
   }
 }
 
@@ -141,4 +142,57 @@ export function lintSources(projectDir: string): Finding[] {
     });
   }
   return findings;
+}
+
+// Resolve the dependency graph without loading project code. Literal paths also
+// cover URLs and data passed to helpers that aren't module imports.
+export async function boardRefs(root: string): Promise<Finding[]> {
+  const files:string[] = [];
+  walk(root,files,true);
+  const out:Finding[] = [];
+  const board = resolve(root,"board").toLowerCase();
+  const inside = (p:string) => p.toLowerCase()===board || p.toLowerCase().startsWith(board+"/");
+  const report = (file:string, line:number, dep:string) => {
+    const message = relative(root,file)+":"+line+" cannot use "+dep+" from board/; put it in assets/";
+    if (!out.some(f=>f.message===message)) out.push({source:"build",severity:"error",rule:"board-in-film",message});
+  };
+  for (const file of files) {
+    const src = stripComments(readFileSync(file,"utf8"));
+    for (const match of src.matchAll(/(["'\x60])([^\n]*?)\1/g)) {
+      const dep = match[2];
+      if (!dep.includes("/")) continue;
+      if (inside(resolve(dirname(file),dep)) || inside(resolve(root,dep)) ||
+        (match[1]==="\x60" && /\$\{[^}]*\}\/?board\//i.test(dep)))
+        report(file,src.slice(0,match.index).split("\n").length,dep);
+    }
+  }
+  const entryPoints = files.filter(f=>/^(theme\.ts|scenes\/[^/]+\.tsx)$/.test(relative(root,f))).map(f=>resolve(f));
+  if (!entryPoints.length || out.length) return out;
+  try {
+    await build({entryPoints, bundle:true, write:false, outdir:"out", platform:"node", packages:"external",
+      logLevel:"silent",tsconfigRaw:{}, plugins:[{name:"board-boundary",setup(b){
+        b.onResolve({filter:/.*/}, async args=>{
+          if (args.pluginData || (!args.path.startsWith(".") && !args.path.startsWith("/"))) return;
+          const r = await b.resolve(args.path,{kind:args.kind,resolveDir:args.resolveDir,importer:args.importer,pluginData:true});
+          if (!r.path || r.external) return r;
+          if (inside(r.path) || inside(realpathSync(r.path))) {
+            const file=args.importer||args.path;
+            const source=readFileSync(file,"utf8");
+            report(file,source.slice(0,Math.max(0,source.indexOf(args.path))).split("\n").length,args.path);
+            return {external:true};
+          }
+          return r;
+        });
+      }}]});
+  } catch(e) {
+    const errors = (e as BuildFailure).errors;
+    if (!errors) throw e;
+    for (const error of errors) {
+      const loc=error.location, file=loc?.file??"";
+      const scene=/scenes\/([^/]+)\.tsx$/.exec(file)?.[1];
+      out.push({source:"build",severity:"error",rule:file.endsWith("theme.ts")?"theme":"scene-import",scene,
+        message:file+":"+(loc?.line??1)+" "+error.text});
+    }
+  }
+  return out;
 }

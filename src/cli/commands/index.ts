@@ -1,3 +1,4 @@
+import { board } from "./board.js";
 import type { Command } from "../lib/command.js";
 import { campaign } from "./campaign.js";
 import { proof } from "./proof.js";
@@ -32,6 +33,7 @@ import { timeline } from "./timeline.js";
 export const COMMANDS: Command[] = [
   init,
   newProject,
+  board,
   campaign,
   direction,
   mix,

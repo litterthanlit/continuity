@@ -1,3 +1,4 @@
+import { boardRefs } from "../lint/source.js";
 import { copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -187,21 +188,29 @@ export async function buildProject(
     previewDirection?: Direction;
     /** Build only this scene; the others become timed placeholders (isolates parallel scene-builders). */
     only?: string;
+    draft?: { storyboard: Storyboard; music?: Music; scenes: ReadonlyMap<string, SceneDefinition> };
   } = {},
 ): Promise<BuildResult> {
   const write = opts.write ?? true;
   const src = opts.srcDir ?? projectDir(slug);
   const dir = opts.outDir ?? buildDir(slug);
   const findings: Finding[] = [];
-  const hash = sourceHash(slug, src).combined;
+  const draft = opts.draft;
+  if (draft && (!opts.outDir || resolve(dir) === resolve(buildDir(slug)))) throw new Error("a draft needs its own output folder");
+  const hash = draft ? "draft" : sourceHash(slug, src).combined;
   const empty = { ok: false, slug, dir, elements: [], partsEstimate: {}, fields: [], hash };
   if (!existsSync(src)) {
     return { ...empty, findings: [{ source: "build", rule: "project-missing", severity: "error", message: `${rel(src)} does not exist (try: npx ct new ${slug})` }] };
   }
 
-  const { storyboard: sb, music, findings: sbFindings } = await loadStoryboard(slug, src);
+  const { storyboard: sb, music, findings: sbFindings } = draft
+    ? { storyboard: structuredClone(draft.storyboard), music: structuredClone(draft.music), findings: [] }
+    : await loadStoryboard(slug, src);
   findings.push(...sbFindings);
   if (!sb) return { ...empty, findings };
+  findings.push(...await boardRefs(src));
+  if (findings.some(f => !draft || !f.scene || f.rule !== "scene-import")) return { ...empty, findings };
+  const broken = new Set(findings.filter(f => f.rule === "scene-import").map(f => f.scene));
 
   let direction;
   try {
@@ -240,7 +249,7 @@ export async function buildProject(
   // crossfades; a layered push or carry has no elements to layer, so it moves the planes only.
   const transitionOf = (i: number) => {
     const t = sb.scenes[i].transition;
-    if (!t || !opts.only) return t;
+    if (!t || (!opts.only && !draft)) return t;
     if (t.pairs?.length) return { ...t, pairs: [] };
     if (t.layers) return { ...t, layers: false };
     return t;
@@ -282,15 +291,15 @@ export async function buildProject(
     const tl: SceneTimeline = { scene: sc.id, start: timing.start, duration: sc.duration, beats, tweens: [], loops: [] };
     scenes.set(sc.id, tl);
     let inner = `<div class="absolute inset-0 grid place-items-center text-title text-danger">missing scene ${sc.id}</div>`;
-    if (opts.only && opts.only !== sc.id) {
+    if (broken.has(sc.id) || (opts.only && opts.only !== sc.id)) {
       inner = `<div class="absolute inset-0 bg-canvas"></div>`;
-    } else if (!existsSync(file)) {
+    } else if (!draft?.scenes.has(sc.id) && !existsSync(file)) {
       findings.push({ source: "build", rule: "scene-missing", severity: "error", scene: sc.id, message: `scenes/${sc.id}.tsx not found in ${rel(src)}` });
     } else {
       let def: SceneDefinition | undefined;
       let loaded = false;
       try {
-        def = defaultExport<SceneDefinition>(await import(pathToFileURL(file).href));
+        def = draft?.scenes.get(sc.id) ?? defaultExport<SceneDefinition>(await import(pathToFileURL(file).href));
         loaded = true;
       } catch (e) {
         const msg = errMsg(e);

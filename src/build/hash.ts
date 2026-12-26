@@ -15,7 +15,7 @@ export function sourceEntries(dir: string): string[] {
   if (!existsSync(dir)) return [];
   return readdirSync(dir, { withFileTypes: true })
     .filter((e) => {
-      if (SKIP.has(e.name)) return false;
+      if (e.name === "board" || SKIP.has(e.name)) return false;
       if (e.isDirectory()) return hashedFiles(join(dir, e.name)).length > 0;
       if (!e.name.endsWith(".md")) return true;
       // a link to a directory is walked like one; throwIfNoEntry keeps a dangling link quiet
@@ -25,10 +25,10 @@ export function sourceEntries(dir: string): string[] {
     .sort();
 }
 
-function walk(dir: string, out: string[]) {
+function walk(dir: string, out: string[], projectRoot = false) {
   if (!existsSync(dir)) return;
   for (const name of readdirSync(dir).sort()) {
-    if (SKIP.has(name)) continue;
+    if ((projectRoot && name === "board") || SKIP.has(name)) continue;
     const p = join(dir, name);
     if (statSync(p).isDirectory()) walk(p, out);
     else out.push(p);
@@ -36,9 +36,9 @@ function walk(dir: string, out: string[]) {
 }
 
 /** The files under `dir` that count towards a project's identity. */
-function hashedFiles(dir: string): string[] {
+function hashedFiles(dir: string, projectRoot = false): string[] {
   const out: string[] = [];
-  walk(dir, out);
+  walk(dir, out, projectRoot);
   return out.filter((f) => !f.endsWith(".md"));
 }
 
@@ -58,7 +58,7 @@ export function sourceHash(slug: string, dir = projectDir(slug)): { project: str
   const ef: string[] = [];
   for (const d of ["src/motion", "src/runtime", "src/kit", "src/themes", "src/build", "src/audio", "src/gl"]) walk(join(PKG_ROOT, d), ef);
   // Hash paths relative to the project dir so a source snapshot hashes like the original.
-  const project = hashFiles(hashedFiles(dir), dir);
+  const project = hashFiles(hashedFiles(dir, true), dir);
   const engine = hashFiles(ef);
   return { project, engine, combined: createHash("sha256").update(project + engine).digest("hex").slice(0, 12) };
 }

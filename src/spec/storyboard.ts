@@ -1,3 +1,4 @@
+import { posix } from "node:path";
 import { z } from "zod";
 import { musicAt, indexAt, onFrame, pointAt, type MusicGrid, type OnMusic } from "../audio/grid.js";
 import { REGISTERS } from "../motion/register.js";
@@ -15,7 +16,7 @@ export const ASPECTS = {
 export type Aspect = keyof typeof ASPECTS;
 
 /** An object that reports a key it does not know, instead of dropping it and rendering with the default. */
-function strict<S extends z.core.$ZodShape>(shape: S) {
+export function strict<S extends z.core.$ZodShape>(shape: S) {
   const known = Object.keys(shape);
   return z.strictObject(shape, {
     error: (issue) =>
@@ -52,9 +53,13 @@ export const BeatSchema = strict({
  * The soundtrack (docs/decisions/0008). The build analyses it (beats, bars, hits) so scenes can be
  * timed in beats and motion can land on them, and the render mixes it in.
  */
+export function inBoard(path: string) {
+  return /^board(?:\/|$)/.test(posix.normalize(path).toLowerCase());
+}
+
 export const MusicSchema = strict({
   /** Audio file inside the project, e.g. "assets/music.wav" (WAV keeps sample-exact timing). */
-  src: z.string().regex(/^(?!\/)(?!.*\.\.)[\w./ -]+$/, "a path inside the project, e.g. assets/music.wav"),
+  src: z.string().regex(/^(?!\/)(?!.*\.\.)[\w./ -]+$/, "a path inside the project, e.g. assets/music.wav").refine(p => !inBoard(p), { error: issue => String(issue.input) + " cannot come from board/; put it in assets/" }),
   /** Video time (s) where the track starts playing. */
   start: z.number().min(0).default(0),
   /** Track time (s) at that moment — skip an intro. */
@@ -238,7 +243,7 @@ export function musicStop(sb: Storyboard, grid?: MusicGrid): { at: number } | { 
     let t: number | undefined = stop.at === undefined ? landed : sc.start + (typeof stop.at === "number" ? stop.at : 0);
     if (stop.at !== undefined && typeof stop.at !== "number") t = grid ? musicAt(grid, stop.at, sc.start, 60 / grid.bpm) : undefined;
     if (t === undefined) return { issue: `music.stop: ${JSON.stringify(stop.at)} — the music has no such moment in "${stop.scene}"` };
-    at = Math.ceil(t * sb.format.fps - 1e-6) / sb.format.fps;
+    at = firstFrame(t, sb.format.fps) / sb.format.fps;
   }
   if (at <= music.start || at > duration) return { issue: `music.stop: ${round(at)}s is not while the music plays (from ${music.start}s to the video's end at ${duration}s)` };
   return { at: round(at) };
@@ -346,4 +351,8 @@ export function parseStoryboard(raw: unknown, opts: { grid?: MusicGrid } = {}): 
     }
   }
   return issues.length ? { ok: false, issues } : { ok: true, value: r.data };
+}
+
+export function firstFrame(t: number, fps: number) {
+  return Math.ceil(t * fps - 1e-6) || 0;
 }

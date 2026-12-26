@@ -1,10 +1,12 @@
 import { z } from "zod";
-import { ASPECTS, BeatSchema, MusicSchema, SceneSchema, StoryboardSchema, parseStoryboard, type Aspect } from "./storyboard.js";
+import type { MusicGrid } from "../audio/grid.js";
+import { inBoard, ASPECTS, BeatSchema, MusicSchema, SceneSchema, StoryboardSchema, parseStoryboard, type Aspect } from "./storyboard.js";
 
 const aspect = z.enum(Object.keys(ASPECTS) as [Aspect, ...Aspect[]]);
 const soundSheet = z
   .string()
-  .regex(/^(?!\/)(?!.*\.\.)[\w./ -]+\.json$/, "a JSON cue sheet path inside the project, e.g. sound-6s.json");
+  .regex(/^(?!\/)(?!.*\.\.)[\w./ -]+\.json$/, "a JSON cue sheet path inside the project, e.g. sound-6s.json")
+  .refine(p => !inBoard(p), { error: issue => String(issue.input) + " cannot come from board/; keep it beside storyboard.json" });
 const shot = z.object({
   id: SceneSchema.shape.id,
   duration: z.number().positive().max(60).optional(),
@@ -28,7 +30,7 @@ export const campaignSchema = z.object({
   }).strict()).min(1).max(12),
 }).strict();
 
-export function campaignPlans(board: unknown, manifest: unknown) {
+export function campaignPlans(board: unknown, manifest: unknown, grids?: ReadonlyMap<number, MusicGrid>) {
   const base = StoryboardSchema.parse(board);
   const campaign = campaignSchema.parse(manifest);
   const pool = [...base.scenes, ...campaign.extraScenes];
@@ -53,9 +55,9 @@ export function campaignPlans(board: unknown, manifest: unknown) {
       // Never carry master music or bpm; only opt-in per-cut sound enters the variant storyboard.
       const storyboard = { ...base, scenes, music, bpm: undefined,
         format: { ...base.format, aspect, campaign: { seconds, intent, reviews } } };
-      const parsed = parseStoryboard(storyboard);
+      const parsed = parseStoryboard(storyboard,{grid:grids?.get(seconds)});
       if (!parsed.ok) throw new Error(`${seconds}s: ${parsed.issues.join(", ")}`);
-      return { seconds, aspect, storyboard, sound };
+      return { seconds, aspect, storyboard, sound, resolved: parsed.value };
     });
   });
 }

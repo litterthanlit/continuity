@@ -164,7 +164,7 @@ export function registerTools(server: McpServer, ws: Workspace) {
     "read_project_file",
     {
       title: "Read project file",
-      description: "Read one source file of a project. Paths are relative to the project: brief.md, treatment.md, campaign.json, direction.json, sound.json, storyboard.json, theme.ts, scenes/<id>.tsx, lib/…, assets/….",
+      description: "Read one source file of a project. Paths are relative to the project: brief.md, treatment.md, campaign.json, direction.json, sound.json, board/board.json, board/art/<name>.svg, storyboard.json, theme.ts, scenes/<id>.tsx, lib/…, assets/….",
       inputSchema: z.object({ slug, path: z.string().max(200) }),
       annotations: { readOnlyHint: true },
     },
@@ -182,7 +182,7 @@ export function registerTools(server: McpServer, ws: Workspace) {
     {
       title: "Write project file",
       description:
-        "Create or overwrite one source file of a project (brief.md, treatment.md, campaign.json, direction.json, sound.json, storyboard.json, theme.ts, scenes/<id>.tsx, lib/**/*.ts(x)|json, assets/**/*.svg|json|css|txt). Code and storyboard writes run the fast lint and return its findings — fix errors before moving on.",
+        "Create or overwrite one source file of a project (brief.md, treatment.md, campaign.json, direction.json, sound.json, board/board.json, board/art/<name>.svg, storyboard.json, theme.ts, scenes/<id>.tsx, lib/**/*.ts(x)|json, assets/**/*.svg|json|css|txt). Code and storyboard writes run the fast lint and return its findings — fix errors before moving on.",
       inputSchema: z.object({ slug, path: z.string().max(200), content: z.string() }),
       annotations: { destructiveHint: true, idempotentHint: true },
     },
@@ -206,7 +206,7 @@ export function registerTools(server: McpServer, ws: Workspace) {
     "lint",
     {
       title: "Lint (fast static gate)",
-      description: "Storyboard schema, build, timeline motion lint, determinism lint and HyperFrames lint. No browser; seconds. storyboardOnly validates storyboard.json before scenes exist.",
+      description: "Storyboard schema, build, timeline motion lint, determinism lint and HyperFrames lint. No browser; seconds. storyboardOnly validates storyboard.json and board/board.json before scenes exist.",
       inputSchema: z.object({ slug, scene: sceneId.optional(), storyboardOnly: z.boolean().optional(), fast: z.boolean().optional().describe("skip HyperFrames lint") }),
     },
     async ({ slug, scene, storyboardOnly, fast }, ctx) =>
@@ -249,6 +249,20 @@ export function registerTools(server: McpServer, ws: Workspace) {
         key: slug,
         images: (r) => (Array.isArray(r.frames) ? (r.frames as Array<{ file: string }>).map((f) => f.file) : []),
         headline: (r) => `stills · iteration ${String(r.iteration ?? "?")} · ${Array.isArray(r.frames) ? r.frames.length : 0} frame(s)`,
+      }),
+  );
+
+  server.registerTool(
+    "board",
+    {
+      title: "Visual storyboard",
+      description: "Preview framing and compare shot poses before production. No finished scenes needed. A board is not a check.",
+      inputSchema: z.object({ slug, cut:z.number().int().positive().optional(), aspect:z.enum(["16:9","9:16","1:1","4:5"]).optional() }),
+    },
+    async ({ slug, cut, aspect }, ctx) =>
+      ct(ws, ctx, ["board", slug, ...flag("cut", cut), ...flag("aspect", aspect)], {
+        key:slug,
+        images:r=>typeof r.image==="string"?[r.image,...(Array.isArray(r.panels)?r.panels.flatMap(p=>strs(p,"images")):[])]:[],
       }),
   );
 

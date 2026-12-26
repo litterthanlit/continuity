@@ -286,3 +286,36 @@ It applies whatever the storyboard's `type` says (`ct new` writes `"type": "litt
 `type` still overrides it for that scene. Families come from the registry: keep Geist and Geist
 Mono for litt. For an approved external identity only, a project theme can use `fonts.fraunces`
 or `fonts.fredoka` for display.
+
+## Visual storyboard
+
+Write `board/board.json` beside the film sources. Validate with `ct lint <slug> --storyboard`.
+
+
+```jsonc
+{ "version": 1,
+  "draw": { "decision.track": "track.svg" },          // "scene.element" → a file in board/art/
+  "panels": [{
+    "id": "move-the-date", "scene": "decision",       // panel ids are unique in the file, same rule as scene ids
+    "focus": "runway",
+    "frames": [                                        // the film's own shape, 1 to 4
+      { "at": "start", "place": { "runway": { "box": [8,22,62,24], "text": "before" }, "track": [8,72,84,8] } },
+      { "at": "settle", "place": { "runway": { "box": [8,22,62,24], "text": "after" } } } ],
+    "layouts": { "9:16": [ /* frames */ ], "15s 9:16": [ /* frames */ ] },
+    "camera": { "move": "hold", "to": "runway", "why": "…" },   // to and why optional
+    "sound": [{ "at": "settle", "cue": "one soft click" }],
+    "question": "Can you tell what changed the number?" }] }
+```
+
+- Every object uses `strict()`. `version` is `z.literal(1)`; a larger number says `made by a newer Continuity; update to read it`.
+- `at`: `"start"`, `"end"`, a beat id, or seconds into the scene. A beat named `start` or `end` is an error when a panel uses that word.
+- `box`: `[x, y, w, h]` in percent of the frame, finite; `w` and `h` above 0. It may run past the frame.
+- `place` values: a box, `{ box, text? }`, or `null` (gone). `text` names a key in the scene's `text`; without it the element's own id is used
+  if that key exists. The copy itself never appears in `board.json`.
+- A frame may instead have `"sketch": "file.png"` (from `board/art/`: svg, png, jpg, webp), with `place` optional.
+- `camera.move`: `hold | push | pull | pan | tilt | orbit | handheld`.
+- `frames` may be missing only if `layouts` has an entry. Layout keys: a shape, or `"<seconds>s <shape>"`. The film's own shape alone is
+  an error (`put these in "frames"`).
+
+
+Use one panel per shot in scene order. Poses advance strictly in time. Missing items carry through a panel, null removes an item, and each panel starts fresh. Copy paints above other items. Start and end are inside transition overlaps on the clear side. A cut-specific layout wins over an aspect layout. Other shapes need their own drawings. Keep film assets outside the planning folder.

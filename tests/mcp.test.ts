@@ -3,7 +3,7 @@
  * `node bin/ct.mjs mcp` with CT_ROOT pointing at a throwaway repo.
  * Browser-backed tools (images, check, render) run with CT_SLOW=1.
  */
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Client } from "@modelcontextprotocol/client";
@@ -52,7 +52,7 @@ describe("MCP server (stdio)", () => {
   it("lists the studio's tools with input schemas", async () => {
     const { tools } = await client.listTools();
     const names = tools.map((t) => t.name);
-    for (const n of ["doctor", "init_repo", "new_project", "write_project_file", "lint", "check", "stills", "contact_sheet", "render", "direction", "mix", "video_review", "av_critic", "campaign", "product_proof", "release", "score", "compare", "verdict", "feedback", "restore", "similar", "catalog"]) {
+    for (const n of ["doctor", "init_repo", "new_project", "write_project_file", "lint", "check", "stills", "board", "contact_sheet", "render", "direction", "mix", "video_review", "av_critic", "campaign", "product_proof", "release", "score", "compare", "verdict", "feedback", "restore", "similar", "catalog"]) {
       expect(names).toContain(n);
     }
     expect(tools.find((t) => t.name === "check")?.inputSchema.properties).toHaveProperty("deep");
@@ -90,6 +90,15 @@ describe("MCP server (stdio)", () => {
     expect(r.content[0].text).toContain("compared with 2 film(s)");
   }, 120_000);
 
+  it("edits planning files and reports board problems separately",async()=>{
+    const write=(path:string, content:string)=>call("write_project_file",{slug:"demo",path,content});
+    expect((await write("board/art/x.svg","<svg/>")).isError).toBeFalsy();
+    expect((await write("board/board.json","{")).isError).toBeFalsy();
+    const result=await call("lint",{slug:"demo",storyboardOnly:true});
+    expect(result.structuredContent?.findings).toContainEqual(expect.objectContaining({rule:"board"}));
+    await write("board/board.json",JSON.stringify({version:1,panels:[]}));
+  });
+
   it("writes sources through the sandbox and returns lint findings", async () => {
     const bad = await call("write_project_file", { slug: "demo", path: "scenes/hook.tsx", content: "export default 1;\n" });
     const lint = bad.structuredContent?.lint as { ok: boolean; findings: Array<{ rule: string; source: string }> };
@@ -101,7 +110,7 @@ describe("MCP server (stdio)", () => {
   }, 120_000);
 
   it("refuses paths outside a project's sources", async () => {
-    for (const path of ["../../package.json", "scenes/../../x.tsx", "/etc/passwd", "build/index.html", ".continuity/state.json", "scenes/x.js"]) {
+    for (const path of ["board/art/x.png", "board/../x", "../../package.json", "scenes/../../x.tsx", "/etc/passwd", "build/index.html", ".continuity/state.json", "scenes/x.js"]) {
       const r = await call("write_project_file", { slug: "demo", path, content: "x" });
       expect(r.isError, path).toBe(true);
       expect((await call("read_project_file", { slug: "demo", path })).isError, path).toBe(true);
@@ -169,6 +178,19 @@ describe("MCP server (stdio)", () => {
       }
     }
   }, 300_000);
+
+  it("returns a storyboard sheet and five poses before any scene exists", async () => {
+    cpSync(join(PKG_ROOT, "tests/fixtures/ledgerly"), join(repo, "projects/ledgerly"), { recursive: true });
+    const r = await call("board", { slug: "ledgerly" });
+    expect(r.structuredContent).toMatchObject({ ok: true, frames: 420 });
+    const images = r.content.filter(c => c.type === "image");
+    expect(images).toHaveLength(6);
+    for (const img of images) {
+      expect(img.mimeType).toBe("image/png");
+      const meta = await sharp(Buffer.from(img.data!, "base64")).metadata();
+      expect(Math.max(meta.width!, meta.height!)).toBeLessThanOrEqual(1568);
+    }
+  }, 180_000);
 
   it("renders a draft with clean QC", async () => {
     const r = await call("render", { slug: "demo", draft: true });

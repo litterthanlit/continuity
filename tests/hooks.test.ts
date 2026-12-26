@@ -228,3 +228,16 @@ describe("ct gate-status", () => {
     expect(r.stdout).toMatch(/usage: ct gate-status/);
   });
 });
+
+it("a board edit reports a mistyped beat without blocking Stop",async({expect})=>{
+  const repo=continuityRepo();
+  commit(repo);
+  await hook(repo,"session-start");
+  const dir=join(repo.root,"projects/demo/board");
+  mkdirSync(dir);
+  const file=join(dir,"board.json");
+  writeFileSync(file,JSON.stringify({version:1,panels:[{id:"first",scene:"hook",frames:[{at:"typo",place:{}}]}]}));
+  const result=await hook(repo,"post-edit",{tool_input:{file_path:file}});
+  expect(result.stderr).toContain("typo");
+  expect(await stop(expect,repo)).toBeNull();
+});

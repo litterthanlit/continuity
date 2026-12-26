@@ -1,13 +1,12 @@
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Browser } from "puppeteer-core";
 import { projectDir, rel, stateDir, WORK_ROOT } from "../../paths.js";
-import { campaignPlans } from "../../spec/campaign.js";
 import { flagBool, flagNum, flagStr, requireSlug, UsageError } from "../lib/args.js";
 import { screenshotHtml, serveDir, withBrowser } from "../lib/browser.js";
 import { sourceHash } from "../../build/hash.js";
 import { campaignViewer } from "../lib/campaign-viewer.js";
-import { fingerprint, inspectCampaign, prepareVariant } from "../lib/campaign.js";
+import { loadCampaign, fingerprint, inspectCampaign, prepareVariant } from "../lib/campaign.js";
 import type { Command } from "../lib/command.js";
 import { ffmpeg, probe } from "../lib/ffmpeg.js";
 import { log, step } from "../lib/log.js";
@@ -69,13 +68,12 @@ export const campaign: Command = {
   positionals: 1,
   async run(a) {
     const master = requireSlug(a);
-    const read = (file: string) => JSON.parse(readFileSync(join(projectDir(master), file), "utf8"));
     const seconds = flagNum(a, "seconds"), aspect = flagStr(a, "aspect");
     const preview = flagBool(a, "preview"), final = flagBool(a, "render");
     if (preview && final) throw new UsageError("Select preview or render");
     if (a.flags.seconds === true || a.flags.aspect === true) throw new UsageError("Specify a cut length or aspect");
     const revision = fingerprint(projectDir(master));
-    const plans = campaignPlans(read("storyboard.json"), read("campaign.json"))
+    const plans = (await loadCampaign(master))
       .filter(p => (seconds === undefined || p.seconds === seconds) && (aspect === undefined || p.aspect === aspect));
     if (!plans.length) throw new UsageError("No matching campaign variants");
     const root = join(stateDir(master), "campaign");
