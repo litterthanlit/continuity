@@ -39,7 +39,7 @@ npm i -D @litterthanlit/continuity     # the ct CLI + engine (pnpm/yarn/bun work
 npx ct init                            # config, projects/, .gitignore + CLAUDE.md blocks, permissions
 ```
 
-Then, in Claude Code, add the agent layer (skills, director / scene-builder / critic
+Then, in Claude Code, add the agent layer (skills, director / board-critic / scene-builder / critic
 agents, commands and gate hooks):
 
 ```
@@ -316,7 +316,7 @@ The plugin (`plugin/`, namespaced `continuity:`) holds:
 - **Skills:** `continuity` (the loop + API), `motion-craft` (timing, easing,
   choreography, composition — with numbers), `kinetic-type`, `product-launch`,
   `critique` (5-axis rubric), `hyperframes-ref`.
-- **Agents:** `director`, `scene-builder`, `critic`.
+- **Agents:** `director`, `board-critic`, `scene-builder`, `critic`.
 - **Commands:** `/continuity:make-video`, `/continuity:iterate`, `/continuity:review`,
   `/continuity:render`, `/continuity:setup`.
 - **Hooks:** every project edit runs `ct lint` and feeds errors back; the agent
@@ -332,7 +332,7 @@ The plugin (`plugin/`, namespaced `continuity:`) holds:
 `ct mcp` is a stdio MCP server with the whole studio as tools. Contact sheets,
 stills, motion strips and compare packs come back **as images**; gate findings come
 back as **structured data**. The guides (motion craft, critique rubric, API) are
-resources, and `make-video` / `review` are prompts.
+resources, and `make-video`, `board-critique` and `review` are prompts.
 
 ```json
 {
@@ -353,7 +353,8 @@ resources, and `make-video` / `review` are prompts.
 | Setup | `doctor` · `init_repo` · `list_projects` · `new_project` |
 | Project files (sandboxed to a project's sources; writes return lint findings) | `list_project_files` · `read_project_file` · `write_project_file` |
 | Gate | `lint` · `check` · `timeline` |
-| Eyes (images) | `board` · `direction` · `product_proof` · `video_review` · `av_critic` · `stills` · `contact_sheet` · `motion_strip` · `motion_analysis` |
+| Storyboards | `board` · `board_critique` · `animatic` · `board_review` (inspect only) |
+| Eyes (images) | `direction` · `product_proof` · `video_review` · `av_critic` · `stills` · `contact_sheet` · `motion_strip` · `motion_analysis` |
 | Campaigns | `campaign` |
 | Ship | `mix` · `render` · `release` · `report` |
 | Bookkeeping | `status` · `score` · `compare` · `verdict` · `feedback` · `restore` |
@@ -365,9 +366,29 @@ send progress notifications; if your client caps tool calls (often 60s), raise t
 timeout or use `check` with `scene` and `render` with `draft` while iterating.
 Claude Code users don't need this: the plugin drives `npx ct` directly.
 
+## Review the story before building the film
+
+Use this optional workflow after choosing a direction. The board and animatic work even if no scene code exists. Add the same `--cut 15 --aspect 9:16` to each command for a campaign variant.
+
+```sh
+npx ct board my-video
+npx ct board-critique my-video --json
+npx ct animatic my-video
+npx ct board-review my-video
+```
+
+1. **Critique.** Give the packet to a fresh visual reviewer. They inspect every picture, challenge the story and originality, identify what to keep, and return a concrete observation for each panel. They submit the completed template with `npx ct board-critique my-video --file -` over stdin. The diagnostics flag missing pictures, phone legibility and timing risks. They cannot substitute for a written review. Independence and viewing are reviewer attestations.
+2. **Watch.** Open the animatic's `index.html` beside `animatic.mp4`. Play, scrub, step with the arrow keys, jump to a shot or cue, or hide the notes. Drawings interpolate between poses, built scenes play actual motion, and missing pictures hold an explicit placeholder. The preview is silent. Sound cues are timing notes. Check the warnings for approximations.
+3. **Decide.** The operator reviews the exact pictures and timing, then runs `npx ct board-review my-video --decision approve` in their own terminal. Type the fresh challenge and optionally a private reason. To decide separately, use `--scope look` (the first panel), `--scope composition`, `--panel <id>` or `--scope timing`. Use `--decision reject` to send work back or `--decision undo` to reverse the latest decision on that board. The challenge guards against accidental automation. It cannot verify the identity of whoever controls the terminal. Never delegate it to an agent.
+4. **Hand off.** `npx ct board-review my-video --require` exits unsuccessfully until a current critique recommends presentation and the selected decisions are approved. Give the builder the accepted board digest, panel IDs, adjacent poses, timings and exceptions. A retime reopens timing. Unchanged panel compositions can carry forward. Production checks and release review remain separate.
+
+Revisit earlier evidence with `ct board my-video --snapshot <board-digest>` or `ct animatic my-video --snapshot <animatic-digest>`. Capture the owner's exact words using `ct feedback my-video --board <board-digest> --panel <id> --file -` or `ct feedback my-video --animatic <animatic-digest> --at 2.5 --file -`. These notes do not change approvals.
+
+By default, the project’s ignored `.continuity/` directory holds snapshots, animatics, private critiques, decisions and feedback. On ephemeral machines, back it up privately. To keep critiques and decisions outside the checkout, set `CT_BOARD_REVIEW_DIR` to an existing absolute private directory dedicated to this workspace. Git must ignore the records if the directory is inside another checkout. This setting does not move earlier records, media or feedback. Keep private records out of shared repositories.
+
 ## CLI
 
-`npx ct <command>` — `init · new · board · build · lint · check · timeline · stills · sheet ·
+`npx ct <command>` — `init · new · board · board-critique · animatic · board-review · build · lint · check · timeline · stills · sheet ·
 strip · campaign · direction · proof · mix · review · critic · release · render · motion · status · score · compare · verdict · feedback · restore · report ·
 docs · licenses · gate-status · doctor · mcp`. `npx ct <command> --help` for options.
 

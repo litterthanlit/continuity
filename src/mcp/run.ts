@@ -21,7 +21,7 @@ const ANSI = /\x1b\[[0-9;]*m/g;
 
 export function runCt(
   args: string[],
-  opts: { root: string; signal?: AbortSignal; onProgress?: (elapsedS: number, lastLine: string) => void; timeoutMs?: number },
+  opts: { root: string; stdin?: string; signal?: AbortSignal; onProgress?: (elapsedS: number, lastLine: string) => void; timeoutMs?: number },
 ): Promise<CtRun> {
   // Cancelled while it waited in the queue: run nothing.
   if (opts.signal?.aborted) return Promise.reject(new Error("cancelled"));
@@ -30,9 +30,13 @@ export function runCt(
   return new Promise((resolve, reject) => {
     const child = spawn(process.execPath, [join(PKG_ROOT, "bin", "ct.mjs"), ...args], {
       cwd: opts.root,
-      env: { ...process.env, CT_ROOT: opts.root, CT_RESULT_FILE: resultFile, NO_COLOR: "1", FORCE_COLOR: "0" },
-      stdio: ["ignore", "pipe", "pipe"],
+      env: { ...process.env, CT_ROOT: opts.root, CT_MCP: "1", CT_RESULT_FILE: resultFile, NO_COLOR: "1", FORCE_COLOR: "0" },
+      stdio: ["pipe", "pipe", "pipe"],
     });
+    // Keep critiques and feedback out of argv and failure headlines. A usage
+    // error may close the pipe before the child reads it.
+    child.stdin.on("error", () => {});
+    child.stdin.end(opts.stdin);
     let log = "";
     let last = "";
     const take = (chunk: Buffer) => {

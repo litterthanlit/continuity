@@ -76,6 +76,16 @@ Then `storyboard.json` (schema: `reference/api.md` → Storyboard; `npx ct lint 
 
 Write `board/board.json` using the Visual storyboard section of `reference/api.md`. Plan the start, change and landing with boxes or sketches. Run `npx ct lint <slug> --storyboard`, then `npx ct board <slug>` (MCP `board`). Review the offline page in notes and phone views. Repeat with `--cut 15 --aspect 9:16` for each requested cut and shape. Supply missing layouts before production. Rough positions come from anchors. Built stills are labelled separately. A board never counts as a check or an approval.
 
+## Storyboard review before production
+
+After the pilot and direction choice, repeat for each cut and aspect. A quick job can skip the planning stop. For a standard review, give the owner the board and silent animatic together. For a flagship, review look, composition and timing separately. Always keep final playback and release review separate.
+
+- Use `npx ct board-critique <slug> --json` with a fresh `board-critic` or the separate MCP `board-critique` prompt. Inspect every image including later poses. Only an independent reviewer who saw them may submit the template with `--file -` or MCP `board_critique` with `critique`. Ask them for prioritized fixes and what to protect. Resolve blockers and repeat on the new digest. If there is no independent reviewer, leave the review pending.
+- Run `npx ct animatic <slug>`. Open the local page beside its MP4. Inspect the joins, step frames, check reading time, cues and narration space. Watch clean at 1×. Treat placeholders, interpolated poses and approximate transitions as planning evidence. Use a real pilot for risky motion. The MP4 is silent.
+- Show the owner the exact board and animatic. A reviewer's recommendation, chat message or feedback entry grants no approval. **Never run or answer an interactive decision for the owner.** The operator uses their own terminal and `npx ct board-review <slug> --decision approve` or `reject`, optionally with `--scope look|composition|timing` or `--panel <id>`. They can undo the latest decision on this board with `--decision undo`.
+- For opted-in review, inspect `npx ct board-review <slug> --require --json` or MCP `board_review` with `require=true`. Proceed only on `approved: true`. Hand off the digest, approved panel IDs, movement, adjacent states, joins, sound windows and open questions. Reopen the accepted pictures with `npx ct board <slug> --snapshot <digest>`. Recheck revisions if the plan changes. Always run production QA on built scenes.
+- For feedback about these pictures, add `--board <digest> --panel <id>` to the feedback command. For timing use `--animatic <digest>` and the owner's optional `--at <seconds>`. Use the version the owner saw even if a newer one exists.
+
 ## Choose a direction before building the full cut
 
 Write a provisional `direction.json` next to storyboard.json. This is optional for existing projects.
@@ -218,6 +228,7 @@ limited number of slots automatically. Always finish with a full `ct check`.
 
 ## Roles (subagents, when available)
 - **director** — brief + storyboard + treatment. Never writes scene code.
+- **board-critic** — independent reviewer of the storyboard pictures. Saves a private recommendation before owner review.
 - **scene-builder** — one scene file each, in parallel; owns its gate.
 - **critic** — read-only; looks at evidence and scores; never edits.
 

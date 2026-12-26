@@ -32,6 +32,13 @@ const feedback = z.object({
   scene: z.string().optional(),
   /** Seconds in the film, as the owner gave them. */
   time: z.number().optional(),
+  /** Planning targets are independent of production iterations, even when both exist. */
+  planning: z.object({
+    board: z.string().regex(/^[0-9a-f]{64}$/),
+    panel: z.string().optional(),
+    rev: z.string().nullable().optional(),
+    animatic: z.string().regex(/^[0-9a-f]{64}$/).optional(),
+  }).optional(),
   /** The iteration whose sources were current, when there was one. */
   cut: cut.optional(),
 });

@@ -35,13 +35,14 @@ async function ct(
   ws: Workspace,
   ctx: ServerContext,
   args: string[],
-  opts: { key?: string; images?: (r: Record<string, unknown>) => string[]; headline?: (r: Record<string, unknown>, run: CtRun) => string; timeoutMs?: number } = {},
+  opts: { key?: string; stdin?: string; images?: (r: Record<string, unknown>) => string[]; headline?: (r: Record<string, unknown>, run: CtRun) => string; timeoutMs?: number } = {},
 ): Promise<CallToolResult> {
   const root = await ws.root();
   const token = ctx.mcpReq._meta?.progressToken;
   const go = () =>
     runCt(args, {
       root,
+      stdin: opts.stdin,
       signal: ctx.mcpReq.signal,
       timeoutMs: opts.timeoutMs,
       onProgress:
@@ -252,18 +253,65 @@ export function registerTools(server: McpServer, ws: Workspace) {
       }),
   );
 
+  const shape = {
+    slug,
+    cut: z.number().int().positive().optional(),
+    aspect: z.enum(["16:9", "9:16", "1:1", "4:5"]).optional(),
+  };
+  const sha = z.string().regex(/^[a-f0-9]{64}$/);
+  const pictures = (r: Record<string, unknown>) => typeof r.image === "string"
+    ? [r.image, ...(Array.isArray(r.panels) ? r.panels.flatMap(p => strs(p, "images")) : [])] : [];
+
   server.registerTool(
     "board",
     {
       title: "Visual storyboard",
-      description: "Preview framing and compare shot poses before production. No finished scenes needed. A board is not a check.",
-      inputSchema: z.object({ slug, cut:z.number().int().positive().optional(), aspect:z.enum(["16:9","9:16","1:1","4:5"]).optional() }),
+      description: "Preview shot poses for a specific cut and aspect. Pass snapshot with an older board digest to revisit its exact pictures.",
+      inputSchema: z.strictObject({ ...shape, snapshot: sha.optional() }),
     },
-    async ({ slug, cut, aspect }, ctx) =>
-      ct(ws, ctx, ["board", slug, ...flag("cut", cut), ...flag("aspect", aspect)], {
-        key:slug,
-        images:r=>typeof r.image==="string"?[r.image,...(Array.isArray(r.panels)?r.panels.flatMap(p=>strs(p,"images")):[])]:[],
+    async ({ slug, cut, aspect, snapshot }, ctx) =>
+      ct(ws, ctx, ["board", slug, ...flag("cut", cut), ...flag("aspect", aspect), ...flag("snapshot", snapshot)], {
+        key: slug, images: pictures,
       }),
+  );
+
+  server.registerTool(
+    "board_critique",
+    {
+      title: "Critique storyboard pictures",
+      description: "Inspect the sheet and every pose. Returns diagnostics and a template. Only a fresh critic who saw the pictures may submit the completed template as critique. A recommendation is never owner approval.",
+      inputSchema: z.strictObject({ ...shape, critique: z.record(z.string(), z.unknown()).optional() }),
+    },
+    async ({ slug, cut, aspect, critique }, ctx) =>
+      ct(ws, ctx, ["board-critique", slug, ...flag("cut", cut), ...flag("aspect", aspect), ...flag("file", critique ? "-" : undefined)], {
+        key: slug, images: critique ? undefined : pictures, stdin: critique ? JSON.stringify(critique) : undefined,
+      }),
+  );
+
+  server.registerTool(
+    "animatic",
+    {
+      title: "Render a silent animatic",
+      description: "Build a timed storyboard MP4 and local frame player. Inspect warnings, cues and missing shots. Review timing only, never release this file.",
+      inputSchema: z.strictObject({ ...shape, snapshot: sha.optional().describe("Reopen the original animatic by digest without rendering") }),
+    },
+    async ({ slug, cut, aspect, snapshot }, ctx) =>
+      ct(ws, ctx, ["animatic", slug, ...flag("cut", cut), ...flag("aspect", aspect), ...flag("snapshot", snapshot)], { key: slug }),
+  );
+
+  server.registerTool(
+    "board_review",
+    {
+      title: "Inspect storyboard approvals",
+      description: "Inspect look, panel and timing decisions. Check approved before planned production. Decisions require the operator's own interactive terminal.",
+      inputSchema: z.strictObject({
+        ...shape, scope: z.enum(["all", "look", "composition", "timing"]).optional(),
+        panel: sceneId.optional(), require: z.boolean().optional(),
+      }),
+    },
+    async ({ slug, cut, aspect, scope, panel, require: required }, ctx) =>
+      ct(ws, ctx, ["board-review", slug, ...flag("cut", cut), ...flag("aspect", aspect), ...flag("scope", scope),
+        ...flag("panel", panel), ...flag("require", required)], { key: slug }),
   );
 
   server.registerTool(
@@ -465,14 +513,17 @@ export function registerTools(server: McpServer, ws: Workspace) {
     {
       title: "Keep the user's feedback",
       description:
-        "Save what the user said about the film, word for word, before changing anything: copy their words, never paraphrase, merge or correct them, and nothing else from the chat. Your own notes are not feedback. Only the agent talking with the user saves feedback; a subagent never does, even for notes passed on from the user. scene and at (seconds in the film) only when they named them. Without words it lists what is saved.",
-      inputSchema: z.object({ slug, words: z.string().min(1).max(20_000).optional(), scene: sceneId.optional(), at: z.number().min(0).optional() }),
+        "Save what the user said about the film, word for word, before changing anything: copy their words, never paraphrase, merge or correct them, and nothing else from the chat. Your own notes are not feedback. Only the agent talking with the user saves feedback; a subagent never does, even for notes passed on from the user. scene and at (seconds in the film) only when they named them. For planning notes use the exact board digest and optional panel, or the animatic digest. Without words it lists feedback with planning words redacted.",
+      inputSchema: z.strictObject({
+        slug, words: z.string().min(1).max(20_000).optional(), scene: sceneId.optional(), at: z.number().min(0).optional(),
+        board: sha.optional(), panel: sceneId.optional(), animatic: sha.optional(),
+      }),
     },
-    async ({ slug, words, scene, at }, ctx) =>
-      // Joined with "=": words that begin with "--" are still words.
-      ct(ws, ctx, ["feedback", slug, ...(words === undefined ? [] : [`--words=${words}`]), ...flag("scene", scene), ...flag("at", at)], {
-        key: slug,
-        headline: (r) => (r.id ? `feedback saved (${String(r.id)}) · ${r.iteration ? `about iteration #${String(r.iteration)}` : "no current iteration"}` : "saved feedback"),
+    async ({ slug, words, scene, at, board, panel, animatic }, ctx) =>
+      ct(ws, ctx, ["feedback", slug, ...flag("file", words === undefined ? undefined : "-"), ...flag("scene", scene),
+        ...flag("at", at), ...flag("board", board), ...flag("panel", panel), ...flag("animatic", animatic)], {
+        key: slug, stdin: words === undefined ? undefined : words + "\n",
+        headline: (r) => (r.id ? `feedback saved (${String(r.id)}) · ${r.planning ? "planning feedback" : r.iteration ? `about iteration #${String(r.iteration)}` : "no current iteration"}` : "saved feedback"),
       }),
   );
 

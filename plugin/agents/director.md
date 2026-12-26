@@ -78,7 +78,7 @@ Deliverables, in `projects/<slug>/`:
      carries it ("the rows exit left into the cut; carry left; the chart's bars rise from the
      left on frame 0"). A `portal` names its `via` element (list it in `elements`, and say
      what it shows: a thumbnail of the next scene, or — dir out — a still of the last one).
-3a. Write `board/board.json` and optional `board/art/` drawings. Run `npx ct board <slug>` and inspect each shot and campaign framing before handing off.
+3a. Write `board/board.json` and optional `board/art/` drawings. Run `npx ct board <slug>` and inspect each shot and campaign framing before handing off. Name the intended focal point, decisive change and open question for each panel. Supply the board digest and the shots that need a motion pilot. Leave independent critique to a fresh reviewer and decisions to the operator.
 4. Optional `theme.ts` only when the brand has its own accent (litt: one accent per
    project): `defineTheme("litt-dark", { colors: { accent, "accent-text", "accent-tint", focus } })`.
    Neutrals, type and material stay litt's.

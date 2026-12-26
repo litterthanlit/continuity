@@ -18,11 +18,11 @@ it("a draft needs its own folder", async () => {
   for (const outDir of [undefined, buildDir("ledgerly")])
     await expect(buildProject("ledgerly", { srcDir, draft, outDir })).rejects.toThrow("own output folder");
 });
-it("only ct board builds a draft", () => {
-  for (const file of readdirSync("src", { recursive: true, encoding: "utf8" })) {
-    if (file.endsWith(".ts") && file !== "cli/commands/board.ts")
-      expect(readFileSync(join("src", file), "utf8")).not.toMatch(/buildProject\([^;]+\bdraft\s*:/);
-  }
+it("only the board and animatic renderers build drafts", () => {
+  const callers = readdirSync("src", { recursive: true, encoding: "utf8" })
+    .filter((file) => /\.tsx?$/.test(file) && /buildProject\([^;]+\bdraft\s*:/.test(readFileSync(join("src", file), "utf8")))
+    .map((file) => file.replaceAll("\\", "/")).sort();
+  expect(callers).toEqual(["cli/lib/animatic-render.tsx", "cli/lib/board-artifact.ts"]);
 });
 it("a draft keeps missing scenes as errors and leaves normal files and inputs alone", async () => {
   const outDir = mkdtempSync(join(tmpdir(), "ct-board-"));

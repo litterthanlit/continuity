@@ -75,7 +75,7 @@ const sleeper = new Int32Array(new SharedArrayBuffer(4));
  * Serialize read-modify-write of state.json across processes (parallel
  * scene-builders all record evidence into the same project).
  */
-function withStateLock<T>(slug: string, fn: () => T): T {
+export function withStateLock<T>(slug: string, fn: () => T): T {
   mkdirSync(stateDir(slug), { recursive: true });
   const lock = join(stateDir(slug), "state.lock");
   const deadline = Date.now() + 60_000;
