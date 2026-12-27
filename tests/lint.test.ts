@@ -154,6 +154,12 @@ describe("launch devices (projects/_launch)", () => {
     const still = { ...b, timeline: { ...b.timeline!, scenes } };
     const found = (bb: typeof b) => lintTimeline(bb).filter((f) => f.rule === "dead-air" && f.scene === "alerts").map((f) => f.severity);
     expect(found(still)).toEqual(["warning"]);
+    const alerts = scenes.find((s) => s.scene === "alerts")!;
+    const fps = still.timeline.fps;
+    const plate = { scene: "alerts", first: Math.ceil(alerts.start * fps), count: Math.ceil(alerts.duration * fps) };
+    expect(found({ ...still, footage: [plate] })).toEqual([]);
+    expect(found({ ...still, footage: [{ ...plate, count: 2 }] })).toEqual(["warning"]);
+    expect(found({ ...still, footage: [{ ...plate, scene: "another" }] })).toEqual(["warning"]);
     expect(found({ ...still, storyboard: { ...still.storyboard!, register: "calm" } })).toEqual(["info"]);
   });
 

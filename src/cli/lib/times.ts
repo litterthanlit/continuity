@@ -112,7 +112,18 @@ export function fieldTimes(build: BuildResult): number[] {
       if (!joins.some(([a, b]) => g >= a - 0.02 && g <= b + 0.02)) out.push(g);
     }
   }
-  return out;
+  // Sample each plate on its actual delivery window, including clips shorter
+  // than the normal cadence. Round up to milliseconds so a 24/60fps boundary
+  // cannot land just before the frame whose background we want to inspect.
+  for (const { first, count } of build.footage ?? []) {
+    const step = Math.max(1, Math.round(tl.fps * FIELD_EVERY));
+    for (let i = 0; i < count; i += step) {
+      const n = first + i + Math.floor(Math.min(step, count - i) / 2);
+      const t = Math.ceil((n * 1000) / tl.fps) / 1000;
+      if (!joins.some(([a, b]) => t >= a - 0.02 && t <= b + 0.02)) out.push(t);
+    }
+  }
+  return [...new Set(out)].sort((a, b) => a - b);
 }
 
 export function fmtTime(t: number): string {

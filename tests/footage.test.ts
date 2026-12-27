@@ -6,11 +6,13 @@ import { buildProject } from "../src/build/build.js";
 import { serveDir, withBrowser } from "../src/cli/lib/browser.js";
 import { ffmpeg } from "../src/cli/lib/ffmpeg.js";
 import { captureFrames } from "../src/cli/lib/frames.js";
+import { fieldTimes } from "../src/cli/lib/times.js";
+import { fieldContrast } from "../src/cli/lib/field-contrast.js";
 import { PKG_ROOT } from "../src/paths.js";
 
 const fixtures: string[] = [];
 afterAll(() => fixtures.forEach(dir => rmSync(dir, { recursive: true, force: true })));
-function fixture(attrs: string, file = "assets/clip.mp4") {
+function fixture(attrs: string, file = "assets/clip.mp4", duration = 1, caption = "") {
   mkdirSync(join(PKG_ROOT, "build"), { recursive: true });
   const dir = mkdtempSync(join(PKG_ROOT, "build", "ct-media-"));
   fixtures.push(dir);
@@ -19,7 +21,7 @@ function fixture(attrs: string, file = "assets/clip.mp4") {
   mkdirSync(join(srcDir, "assets"));
   writeFileSync(join(srcDir, "storyboard.json"), JSON.stringify({
     title: "Test trim", format: { aspect: "16:9", fps: 60 },
-    scenes: [{ id: "lead", duration: 1, intent: "Lead" }, { id: "clip", duration: 1, intent: "Footage" }],
+    scenes: [{ id: "lead", duration: 1, intent: "Lead" }, { id: "clip", duration, intent: "Footage" }],
   }));
   writeFileSync(join(srcDir, "scenes/lead.tsx"), `
     /** @jsxImportSource preact */
@@ -31,6 +33,7 @@ function fixture(attrs: string, file = "assets/clip.mp4") {
     import { scene, Stage, Footage } from "continuity";
     export default scene({view: () => <Stage grain={false}>
       <Footage ct="window" src="${file}" ${attrs}/>
+      ${caption}
     </Stage>});
   `);
   return { srcDir, outDir, media: join(srcDir, file), build: () => buildProject("clip", { srcDir, outDir }) };
@@ -56,6 +59,31 @@ describe.skipIf(process.env.CT_SLOW !== "1")("footage decode and capture", () =>
     expect(r.stderr).toBe("");
     expect(r.code).toBe(0);
   }
+
+  it("detects landed white text that loses contrast halfway through a plate", async () => {
+    const f = fixture("", "assets/clip.mp4", 2,
+      '<div style={{position:"absolute",top:420,left:500,fontSize:100,color:"white"}}>Wave back.</div>');
+    await generate(f.media, "color=black:s=128x72:r=30:d=2,drawbox=color=white:t=fill:enable='gte(n,30)'");
+    const b = await f.build();
+    expect(b.findings).toEqual([]);
+    expect(b.footage).toEqual([{ scene: "clip", first: 60, count: 120 }]);
+    expect(fieldTimes(b)).toEqual([1.25, 1.75, 2.25, 2.75]);
+    const server = await serveDir(b.dir);
+    try {
+      await withBrowser(async browser => {
+        const page = await browser.newPage();
+        await page.setViewport({ width: 1920, height: 1080 });
+        await page.goto(server.url);
+        await page.evaluate(() => window.__ct!.ready);
+        const failures = await fieldContrast(page, b, fieldTimes(b));
+        expect(failures).toMatchObject([{
+          scene: "clip", severity: "error", rule: "contrast_aa_failure",
+          data: { pass: "footage", failedAt: [2.25, 2.75] },
+        }]);
+        await page.close();
+      });
+    } finally { await server.close(); }
+  }, 45_000);
 
   it("holds every 30 fps frame for exactly two ticks at 60 fps", async () => {
     const f = fixture("");

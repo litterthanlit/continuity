@@ -395,6 +395,8 @@ Use `Footage` for pre-cleared video plates, recordings and cutouts. Name the sou
 creator, permitted use, source in-point and any modification in the project notes.
 A recording of a prototype still needs illustrative product bindings.
 
+`ct check` samples text contrast every half second during footage, including one sample for a short clip outside a transition. The timeline treats the clip as authored activity only during its delivery window. Use the encoded motion chart and playback to catch frozen footage, abrupt cuts and legibility problems between samples.
+
 ```tsx
 <Stage>
   <Footage ct="view" src="assets/horizon.mp4" offset={2} at={0.5}

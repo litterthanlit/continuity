@@ -501,7 +501,7 @@ export async function probeProject(build: BuildResult, opts: { scene?: string; d
           }
         }
       }
-      // Contrast over a moving field, sampled through each field scene (HyperFrames' pass takes five frames a film).
+      // Sample moving fields and local footage throughout their actual windows.
       findings.push(...(await fieldContrast(page, build, fieldTimes(build).filter(inWin))));
       await page.close();
     });

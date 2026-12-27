@@ -433,9 +433,14 @@ export function lintTimeline(build: BuildResult): Finding[] {
       });
     }
 
-    // Dead air: windows with no tween in flight and no loop/camera covering them.
+    // Dead air measures authored inactivity. Video can carry a hold between
+    // moves. Whether the footage itself is static is an encoded motion check.
     const active: Array<[number, number]> = ss.map((s) => [s.start, s.lastEnd]);
     for (const l of sc.loops) active.push([l.start, l.end ?? sc.duration]);
+    for (const { scene, first, count } of build.footage ?? []) {
+      if (scene === sc.scene && count > 1)
+        active.push([first / tl.fps - sc.start, (first + count) / tl.fps - sc.start]);
+    }
     active.sort((a, b) => a[0] - b[0]);
     let cursor = 0;
     const gaps: Array<[number, number]> = [];

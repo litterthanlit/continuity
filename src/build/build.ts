@@ -65,6 +65,8 @@ export interface BuildResult {
   partsEstimate: PartCounts;
   /** Scenes whose stage paints a moving gradient field: the contrast audit samples them through time. */
   fields: string[];
+  /** Successfully planned footage intervals on the global delivery clock. */
+  footage?: { scene: string; first: number; count: number }[];
   findings: Finding[];
   hash: string;
 }
@@ -621,9 +623,10 @@ export async function buildProject(
   }
 
   const clips = await planFootage(document, src, timeline, findings);
+  const footage = clips.map(({ scene, strip: { first, count } }) => ({ scene, first, count }));
   const body = document.querySelector("#root")!.outerHTML;
   const ok = !findings.some((f) => f.severity === "error");
-  const result: BuildResult = { ok, slug, dir, storyboard: sb, music, theme, typeKit: kit, timeline, elements, unboundCopy, partsEstimate, fields, findings, hash };
+  const result: BuildResult = { ok, slug, dir, storyboard: sb, music, theme, typeKit: kit, timeline, elements, unboundCopy, partsEstimate, fields, footage, findings, hash };
   if (!write) return result;
 
   // ---- Emit the HyperFrames project.
