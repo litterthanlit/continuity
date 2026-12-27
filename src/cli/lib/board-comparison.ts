@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { depDir, resolveDep } from "../../paths.js";
 import { ASPECTS } from "../../spec/storyboard.js";
 import type { AnimaticPlan } from "./animatic-plan.js";
-import { ffmpeg, probe, run, type ProbeInfo } from "./ffmpeg.js";
+import { ffmpeg, probe, run, selectFrames, type ProbeInfo } from "./ffmpeg.js";
 
 type Plan = Pick<AnimaticPlan, "fps" | "frames" | "aspect">;
 type Chapter = { id: string; from: number; to: number; image: string };
@@ -92,7 +92,7 @@ export async function comparisonPage(
     : ["-c:a", "libopus", "-b:a", "128k", "-c:v", "libvpx-vp9", "-crf", "29", "-b:v", "0", "-row-mt", "1", "-cpu-used", "4", "-avoid_negative_ts", "disabled"];
   const centres = shots.map(({ from, to }) => Math.floor((from + to) / 2));
   const picks = [...new Set(centres)].sort((a, b) => a - b);
-  const select = picks.map((n) => "eq(n," + n + ")").join("+");
+  const select = selectFrames(picks);
   const fit =
     "scale=" +
     width +

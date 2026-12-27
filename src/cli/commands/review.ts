@@ -6,7 +6,7 @@ import { rel } from "../../paths.js";
 import { flagNums, requireSlug, UsageError } from "../lib/args.js";
 import { screenshotHtml, withBrowser } from "../lib/browser.js";
 import type { Command } from "../lib/command.js";
-import { ffmpeg, probe } from "../lib/ffmpeg.js";
+import { ffmpeg, probe, selectFrames } from "../lib/ffmpeg.js";
 import { log } from "../lib/log.js";
 import { emitResult } from "../lib/result.js";
 import { digest, editorialHash, measureAudio, reviewFrames } from "../lib/review.js";
@@ -51,7 +51,7 @@ export const review: Command = {
     }
     const frames = reviewFrames(b.timeline.scenes, info.fps, info.frames || Math.round(info.fps * info.duration), [...extra, ...alerts, ...energy.spikes, ...energy.deadZones.flat()]);
     const dir = mkdtempSync(join(it.dir, "review-"));
-    const filter = frames.map(({ n }) => "eq(n," + n + ")").join("+");
+    const filter = selectFrames(frames.map(f => f.n));
     const r = await ffmpeg(["-v", "error", "-i", file, "-vf", "select='" + filter + "',scale=390:-2", "-fps_mode", "vfr", "-q:v", "2", join(dir, "%d.jpg")]);
     if (r.code || !existsSync(join(dir, frames.length + ".jpg"))) throw new Error("Incomplete frame extraction " + r.stderr);
     const sheets: string[] = [];
