@@ -89,7 +89,7 @@ function timingChanges(previous: Movie, next: Movie) {
       left = shots[i - 1],
       right = shots[i + 1];
     return {
-      motion: hash([fps, s.to - s.from, s.camera, s.poses.map((f) => f - s.from), s.beats.map((b) => [b.label, b.frame - s.from])]),
+      motion: hash([fps, s.to - s.from, s.camera, s.movement, s.poses.map((f) => f - s.from), s.beats.map((b) => [b.label, b.frame - s.from])]),
       joins: hash([left?.id, left?.transition, left?.to, s.from, s.to, s.transition, right?.id, right?.from]),
       cues: hash(s.cues.map((c) => [c, c.frame - s.from])),
     };

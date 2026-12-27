@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { drawItem, drawSketch } from "../../board/draw.js";
 import { buildProject } from "../../build/build.js";
 import { Stage, type SceneDefinition } from "../../index.js";
-import { paintOrder, type Box, type ResolvedPanel } from "../../spec/board.js";
+import { paintOrder, plane, type Box, type ResolvedPanel } from "../../spec/board.js";
 import { formatFindings } from "../../spec/findings.js";
 import { ASPECTS } from "../../spec/storyboard.js";
 import { draftStoryboard, type AnimaticPlan } from "./animatic-plan.js";
@@ -43,13 +43,20 @@ export function poseAt(p: ResolvedPanel, n: number, fps: number) {
     const [left, top, width, height] = item.box.map((v, k) => v + ((other?.box[k] ?? v) - v) * t) as Box;
     const sx = width / w,
       sy = height / h;
-    const transform = "translate(" + (left - x * sx) + "%," + (top - y * sy) + "%) scale(" + sx + "," + sy + ")";
+    // Both sides of a text/art swap follow the destination's curve. Offset
+    // its midpoint in frame units even when the object also changes size.
+    const [dx, dy] = (other && (incoming ? item : other).bend) ?? [0, 0];
+    const arc = 4 * progress * (1 - progress);
+    const transform = "translate(" + (left + arc * dx - x * sx) + "%," + (top + arc * dy - y * sy) + "%) scale(" + sx + "," + sy + ")";
     // Never crossfade a layer with itself. Double compositing causes a
     // brightness dip even where the pose is stationary.
     const same = other && item.copy === other.copy && item.draw === other.draw;
     const blend = same ? 0 : other ? swap : progress;
     const opacity = incoming ? blend : 1 - blend;
-    const zIndex = !id ? 0 : item.copy !== undefined ? 2 : 1;
+    // Keep the full authored range above the sketch. Fractional depth avoids
+    // moving one ordinal step ahead of another until their paths cross.
+    const depth = plane(item) + ((other ? plane(other) : plane(item)) - plane(item)) * t;
+    const zIndex = id ? 1 + Math.round((depth + 1000) * 1000) : 0;
     if (opacity > 0) result.push({ key, transform, opacity, zIndex });
   }
   return result;

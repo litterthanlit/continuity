@@ -6,11 +6,17 @@ import { firstFrame, sceneTimings, SceneSchema, strict, type Aspect, type Elemen
 const box = z.tuple([z.number(), z.number(), z.number().positive(), z.number().positive()]);
 const at = z.union([z.number(), z.string().min(1)]);
 const artName = z.string().regex(/^[a-z0-9][a-z0-9_.-]*\.(svg|png|jpg|webp)$/);
-const item = z.union([box, strict({ box, text: z.string().optional() })]).nullable();
+const item = z.union([box, strict({
+  box,
+  text: z.string().optional(),
+  bend: z.tuple([z.number(), z.number()]).optional(),
+  layer: z.number().int().min(-1000).max(1000).optional(),
+})]).nullable();
 const frames = z
   .array(
     strict({
       at,
+      focus: z.string().min(1).optional(),
       place: z.record(z.string(), item).optional(),
       sketch: artName.optional(),
     }).refine((f) => f.place || f.sketch, "a frame needs place or sketch"),
@@ -53,6 +59,8 @@ export function parseBoard(raw: unknown): { ok: true; value: BoardFile } | { ok:
 export type Box = z.infer<typeof box>;
 export interface Placed {
   box: Box;
+  bend?: [number, number];
+  layer?: number;
   role?: ElementRole;
   key?: string;
   copy?: string;
@@ -60,13 +68,17 @@ export interface Placed {
 }
 export interface Pose {
   at: string | number;
+  focus?: string;
   frame: number;
   time: number;
   items: Record<string, Placed>;
   sketch?: string;
 }
+export function plane(item: Placed) {
+  return item.layer ?? Number(item.copy !== undefined);
+}
 export function paintOrder(pose: Pose): [string, Placed][] {
-  return Object.entries(pose.items).sort(([, a], [, b]) => Number(a.copy !== undefined) - Number(b.copy !== undefined));
+  return Object.entries(pose.items).sort(([, a], [, b]) => plane(a) - plane(b));
 }
 export type PanelStatus = "drawn" | "needs framing" | "rough" | "empty";
 export interface ResolvedPanel {
@@ -106,6 +118,7 @@ function revision(p: ResolvedPanel, aspect: Aspect, art: Art, issue: (s: string)
     camera: p.camera && { move: p.camera.move, to: p.camera.to },
     poses: p.poses.map((f) => ({
       at: f.at,
+      focus: f.focus,
       sketch: image(f.sketch),
       items: paintOrder(f).map(([id, v]) => ({ id, ...v, draw: image(v.draw) })),
     })),
@@ -212,6 +225,9 @@ export function resolveBoard(sb: Storyboard, board: BoardFile | undefined, o: { 
       for (const f of selected ?? []) {
         const frame = moment(f.at);
         if (frame <= (poses.at(-1)?.frame ?? -1)) issue("pose frames must strictly increase");
+        // A bend describes the incoming move alone. Inherit the destination
+        // (including its layer) without modifying the preceding drawing.
+        for (const [id, it] of stack) if (it.bend) stack.set(id, { ...it, bend: undefined });
         for (const [id, v] of Object.entries(f.place ?? {})) {
           check(id, "element");
           if (v === null) {
@@ -220,15 +236,20 @@ export function resolveBoard(sb: Storyboard, board: BoardFile | undefined, o: { 
           }
           const key = (!Array.isArray(v) ? v.text : undefined) ?? (Object.hasOwn(s.text, id) ? id : undefined);
           if (key !== undefined) check(key, "text key", Object.keys(s.text));
+          const options = Array.isArray(v) ? undefined : v;
+          if (options?.bend && !stack.has(id)) issue('bend needs "' + id + '" in the previous pose');
           stack.set(id, {
             box: Array.isArray(v) ? v : v.box,
+            layer: options?.layer ?? stack.get(id)?.layer,
+            bend: options?.bend,
             role: elements.get(id)?.role,
             key,
             copy: key !== undefined && Object.hasOwn(s.text,key) ? s.text[key] : undefined,
             draw: board?.draw?.[s.id + "." + id],
           });
         }
-        poses.push({ at: f.at, frame, time: frame / fps, items: Object.fromEntries(stack), sketch: f.sketch });
+        if (f.focus !== undefined && !stack.has(f.focus)) issue('focus "' + f.focus + '" is not placed at ' + f.at);
+        poses.push({ at: f.at, frame, time: frame / fps, items: Object.fromEntries(stack), sketch: f.sketch, focus: f.focus });
       }
       const first = poses[0]?.frame ?? moment((p.frames ?? Object.values(p.layouts!)[0])[0].at);
       if (first <= previous) issue("panels must begin in increasing order");

@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { resolveDep } from "../../paths.js";
-import { type Pose, type ResolvedBoard, type ResolvedPanel, paintOrder } from "../../spec/board.js";
+import { type Pose, type ResolvedBoard, type ResolvedPanel, paintOrder, plane } from "../../spec/board.js";
 import { ASPECTS, type Aspect } from "../../spec/storyboard.js";
 import { campaignFrame } from "../../spec/campaign.js";
 
@@ -19,11 +19,19 @@ function overlay(aspect: Aspect, cut: boolean, pose?: Pose, prev?: Pose) {
   const safe = cut || aspect === "9:16" ? campaignFrame(aspect) : { left: w * 0.05, top: h * 0.05, width: w * 0.9, height: h * 0.9 };
   const moves: string[] = [],
     arrows: string[] = [];
+  if (pose?.focus) {
+    moves.push("Focus on " + esc(pose.focus));
+    const [x, y, b, d] = pose.items[pose.focus].box;
+    arrows.push(`<rect x="${x*w/100}" y="${y*h/100}" width="${b*w/100}" height="${d*h/100}" rx="14" stroke-width="5"/>`);
+  }
+  if (pose && Object.values(pose.items).some((it) => it.layer !== undefined))
+    moves.push("Back to front · " + paintOrder(pose).map(([id]) => esc(id)).join(" → "));
   if (prev && pose)
     for (const [
       id,
       {
         box: [x, y, b, d],
+        bend,
       },
     ] of paintOrder(pose)) {
       if (!Object.hasOwn(prev.items, id)) continue;
@@ -34,12 +42,17 @@ function overlay(aspect: Aspect, cut: boolean, pose?: Pose, prev?: Pose) {
         y2 = y + d / 2,
         dx = x2 - x1,
         dy = y2 - y1;
-      if (Math.hypot(dx, dy) <= 2) continue;
+      if (plane(prev.items[id]) !== plane(pose.items[id]))
+        moves.push(esc(id) + (plane(prev.items[id]) < plane(pose.items[id]) ? " comes forward" : " moves back"));
+      if (Math.hypot(dx, dy) <= 2 && !bend) continue;
       const dir = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? "right" : "left") : dy > 0 ? "down" : "up";
-      moves.push(esc(id) + " moves " + dir);
-      const angle = (Math.atan2(dy * h, dx * w) * 180) / Math.PI;
+      moves.push(esc(id) + (bend ? (dx || dy ? " curves " + dir : " arcs back") : " moves " + dir));
+      const cx = (x1 + x2) / 2 + 2 * (bend?.[0] ?? 0);
+      const cy = (y1 + y2) / 2 + 2 * (bend?.[1] ?? 0);
+      const angle = (Math.atan2((y2 - cy) * h, (x2 - cx) * w) * 180) / Math.PI;
       const end = `${(x2*w)/100} ${(y2*h)/100}`;
-      arrows.push(`<path d="M${(x1*w)/100} ${(y1*h)/100} L${end}"/><path transform="translate(${end}) rotate(${angle})" d="M-32 -19 L0 0 -32 19"/>`);
+      const curve = bend ? `Q${cx*w/100} ${cy*h/100} ` : "L";
+      arrows.push(`<path d="M${(x1*w)/100} ${(y1*h)/100} ${curve}${end}"/><path transform="translate(${end}) rotate(${angle})" d="M-32 -19 L0 0 -32 19"/>`);
     }
   const svg = `<svg class="notes" aria-hidden="true" viewBox="0 0 ${w} ${h}">
     <rect x="${safe.left}" y="${safe.top}" width="${safe.width}" height="${safe.height}" fill="none" stroke="currentColor" stroke-dasharray="14 14" stroke-width="3"/>

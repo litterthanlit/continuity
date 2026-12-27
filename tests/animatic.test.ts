@@ -93,6 +93,36 @@ it("moves the same layer between poses and holds both endpoints", () => {
   expect(poseAt(p, 44, 30)[0].opacity).toBe(1);
 });
 
+it("follows a curved move through a depth change, then holds without repeating the bend", () => {
+  const sb = film(30);
+  sb.scenes[0].elements = [{ id: "dot", role: "logo" }, { id: "disc", role: "decor" }];
+  const a = fixture(sb, {
+    version: 1,
+    panels: [{
+      id: "cross", scene: "opening",
+      frames: [
+        { at: 0, focus: "dot", place: { dot: { box: [0, 40, 10, 10], layer: -2 }, disc: [40, 30, 20, 20] } },
+        { at: 1, focus: "disc", place: { dot: { box: [80, 40, 10, 10], bend: [3, -15], layer: 2 } } },
+        { at: 2, place: {} },
+      ],
+    }],
+  });
+  expect(a.view.board.issues).toEqual([]);
+  const [p] = a.panels;
+  expect(poseAt(p, 15, 30)[0].transform).toBe("translate(43%,-15%) scale(1,1)");
+  const [behind, ref] = poseAt(p, 5, 30);
+  expect(behind.zIndex).toBeLessThan(ref.zIndex);
+  expect(behind.zIndex).toBeGreaterThan(0);
+  expect(poseAt(p, 25, 30)[0].zIndex).toBeGreaterThan(ref.zIndex);
+  expect(p.poses[2].items.dot.layer).toBe(2);
+  expect(p.poses[2].items.dot.bend).toBeUndefined();
+  expect(poseAt(p, 45, 30)[1].transform).toBe("translate(0%,0%) scale(1,1)");
+  const [shot] = animaticPlan(a).shots;
+  expect(shot.poseLabels?.slice(0, 2)).toEqual(["dot", "disc"]);
+  p.poses[1].items.dot.bend = undefined;
+  expect(animaticPlan(a).shots[0].movement).not.toBe(shot.movement);
+});
+
 it("carries a voice window across an edit and flags fixed cues on retime", () => {
   const dir = join(root, "projects", "speech");
   mkdirSync(dir, { recursive: true });

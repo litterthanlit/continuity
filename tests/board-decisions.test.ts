@@ -29,13 +29,14 @@ let review: string | null;
 let movie: string | undefined;
 let missing: boolean;
 let changed: boolean;
-const fakeMovie = (retime = false) => ({
+const fakeMovie = (retime = false, bend = false) => ({
   fps: 30,
   shots: ["product", "cta"].map((id, i) => ({
     id,
     from: i ? (retime ? 50 : 60) : 0,
     to: i ? 119 : retime ? 49 : 59,
     poses: [],
+    movement: !i && bend ? "another curve" : "straight",
     beats: [],
     cues: i ? [{ frame: 70, label: "accent" }] : [],
     source: missing ? "missing" : "planned",
@@ -51,7 +52,7 @@ vi.mock("../src/cli/lib/board-artifact.js", () => ({
 }));
 vi.mock("../src/cli/commands/animatic.js", () => ({
   pastAnimatic: () => fakeMovie(),
-  readAnimatic: () => movie && { digest: movie, page: "player.html", video: "timing.mp4", ...fakeMovie(movie[0] === "f") },
+  readAnimatic: () => movie && { digest: movie, page: "player.html", video: "timing.mp4", ...fakeMovie(movie[0] === "f", movie[0] === "1") },
 }));
 vi.mock("../src/cli/lib/board-critique.js", () => ({
   critiqueStatus: () => ({ review, ready: !!review, blockers: review ? [] : ["Needs critique"] }),
@@ -162,6 +163,13 @@ it("retains other compositions, binds the built frame bytes, and never crosses c
   a.view.aspect = "9:16";
   expect(status().history).toHaveLength(0);
   expect(() => status({ scope: "composition", panel: "absent" })).toThrow(/panel/);
+});
+
+it("identifies a new path as a motion change without reporting a retime", () => {
+  decide("approve");
+  movie = "1".repeat(64);
+  expect(status().timing.state).toBe("stale");
+  expect(status().timingChanges).toEqual([{ panel: "product", changes: ["motion"] }]);
 });
 
 it("requires a fresh critique, valid playback and an explicit timing decision", () => {

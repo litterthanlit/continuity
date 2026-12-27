@@ -53,6 +53,33 @@ it("splits a scene with no carry between panels", () => {
     expect(resolve().issues.join()).toContain("again");
   }
 });
+it("binds reviews to each arc, depth and focus and requires a real starting position", () => {
+  const { file, resolve } = fixture();
+  const [start, end] = file.panels[0].frames!;
+  const item = { box: [60, 70, 5, 6] as [number, number, number, number], layer: 3, bend: [2, -15] as [number, number] };
+  end.place!.handle = item;
+  end.focus = "handle";
+  expect(parseBoard(file).ok).toBe(true);
+  const panel = () => resolve().panels[0];
+  const v1 = panel().rev;
+  expect(v1).toBeTruthy();
+  expect(paintOrder(panel().poses[1]).at(-1)?.[0]).toBe("handle");
+  item.bend[1]++;
+  const v2 = panel().rev;
+  expect(v2).not.toBe(v1);
+  item.layer++;
+  const v3 = panel().rev;
+  expect(v3).not.toBe(v2);
+  end.focus = "track";
+  expect(panel().rev).not.toBe(v3);
+  start.place!.handle = null;
+  expect(resolve().issues.join()).toContain("previous pose");
+  expect(panel().rev).toBeNull();
+  end.place!.track = null;
+  expect(resolve().issues.join()).toContain("not placed");
+  item.layer = 1.5;
+  expect(parseBoard(file).ok).toBe(false);
+});
 it("never guesses another shape", () => {
   const { sb, resolve } = fixture();
   sb.format.aspect = "9:16";

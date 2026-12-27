@@ -3,7 +3,7 @@
 import { Stage, type SceneDefinition } from "../index.js";
 import { paintOrder, type Pose, type Placed } from "../spec/board.js";
 
-export const DRAW_VERSION = 1;
+export const DRAW_VERSION = 2;
 
 export function fitText(copy: string, w: number, h: number) {
   let best = { size: 0, lines: 1 };

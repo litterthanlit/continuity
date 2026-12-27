@@ -1,6 +1,8 @@
+import { createHash } from "node:crypto";
 import { existsSync, lstatSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { projectDir } from "../../paths.js";
+import { paintOrder, plane } from "../../spec/board.js";
 import { campaignSchema } from "../../spec/campaign.js";
 import { firstFrame, musicStop, sceneTimings, type Storyboard } from "../../spec/storyboard.js";
 import { cueSheet } from "../commands/mix.js";
@@ -17,6 +19,7 @@ export type Shot = {
   camera?: string;
   transition: string;
   poses: number[];
+  movement?: string;
   poseLabels?: string[];
   beats: Cue[];
   cues: Cue[];
@@ -126,8 +129,13 @@ export function animaticPlan(a: BoardArtifact) {
       camera: p.camera?.move,
       beats,
       poses: p.poses.map((f) => f.frame),
-      poseLabels: p.poses.map(({ items }, j) => {
-        const focus = p.focus && Object.hasOwn(items, p.focus) ? items[p.focus].copy : undefined;
+      movement: createHash("sha256").update(JSON.stringify(p.poses.map((pose) => [
+        pose.focus ?? p.focus,
+        paintOrder(pose).map(([id, it]) => [id, it.box, it.bend, plane(it)]),
+      ]))).digest("hex"),
+      poseLabels: p.poses.map(({ items, focus: target }, j) => {
+        const id = target ?? p.focus;
+        const focus = id && Object.hasOwn(items, id) ? items[id].copy ?? target : undefined;
         const copy = focus || Object.values(items).find((it) => it.copy && ["headline", "title", "stat"].includes(it.role ?? ""))?.copy;
         return copy || "Pose " + (j + 1);
       }),

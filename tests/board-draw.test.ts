@@ -83,19 +83,25 @@ it("escapes copy and explains moves offline", () => {
         from: 0,
         to: 149,
         shot: 1,
-        poses: [pose(0), pose(10)],
+        poses: [pose(0), pose(10), { ...pose(20), focus: "handle", items: {
+          handle: { ...pose(20).items.handle, bend: [0, -6], layer: 4 },
+        } }],
         status: "drawn",
         rev: null,
         sound: [],
         question: "<script>",
         picture: "Drawn",
-        images: ["frames/a.png", "frames/b.png"],
+        images: ["frames/a.png", "frames/b.png", "frames/c.png"],
       },
     ],
   });
   const { document } = parseHTML(html);
   expect(document.querySelectorAll("article script")).toHaveLength(0);
   expect(document.querySelector("article")?.textContent).toContain("handle moves right");
+  expect(document.querySelector("article")?.textContent).toContain("Focus on handle");
+  expect(document.querySelector("article")?.textContent).toContain("handle comes forward");
+  expect(document.querySelector("article")?.textContent).toContain("handle curves right");
+  expect(html).toContain("Q384 -64.8 480 64.8");
   expect(html).not.toContain("http");
   expect(html).not.toContain(process.cwd());
 });

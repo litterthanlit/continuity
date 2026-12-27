@@ -310,15 +310,18 @@ Write `board/board.json` beside the film sources. Validate with `ct lint <slug> 
 - Every object uses `strict()`. `version` is `z.literal(1)`; a larger number says `made by a newer Continuity; update to read it`.
 - `at`: `"start"`, `"end"`, a beat id, or seconds into the scene. A beat named `start` or `end` is an error when a panel uses that word.
 - `box`: `[x, y, w, h]` in percent of the frame, finite; `w` and `h` above 0. It may run past the frame.
-- `place` values: a box, `{ box, text? }`, or `null` (gone). `text` names a key in the scene's `text`; without it the element's own id is used
+- `place` values: a box, `{ box, text?, layer?, bend? }`, or `null` (gone). `text` names a key in the scene's `text`; without it the element's own id is used
   if that key exists. The copy itself never appears in `board.json`.
 - A frame may instead have `"sketch": "file.png"` (from `board/art/`: svg, png, jpg, webp), with `place` optional.
+- Give a frame its own `focus` to direct the eye to a placed element. In the annotated view a blue outline marks the target. Clean view hides it.
+- Put `"bend": [0,-12]` on a destination box to arc 12 percentage points above a straight move at its midpoint. Positive Y goes down. Both drawings need the same element. This applies to one incoming move. For production `m.formation` uses pixels, so multiply X by frame width / 100 and Y by height / 100.
+- Use an integer `layer` from −1000 to 1000 for occlusion. Larger numbers sit in front. The default is 0 for art and 1 for copy. The animatic interpolates depth between poses and carries the last explicit layer until changed or removed. Sketches stay behind everything.
 - `camera.move`: `hold | push | pull | pan | tilt | orbit | handheld`.
 - `frames` may be missing only if `layouts` has an entry. Layout keys: a shape, or `"<seconds>s <shape>"`. The film's own shape alone is
   an error (`put these in "frames"`).
 
 
-Use one panel per shot in scene order. Poses advance strictly in time. Missing items carry through a panel, null removes an item, and each panel starts fresh. Copy paints above other items. Start and end are inside transition overlaps on the clear side. A cut-specific layout wins over an aspect layout. Other shapes need their own drawings. Keep film assets outside the planning folder.
+Use one panel per shot in scene order. Poses advance strictly in time. Missing items carry through a panel, null removes an item, and each panel starts fresh. Start and end are inside transition overlaps on the clear side. A cut-specific layout wins over an aspect layout. Other shapes need their own drawings. Keep film assets outside the planning folder.
 
 ## Moving groups and connections
 
