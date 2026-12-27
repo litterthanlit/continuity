@@ -280,6 +280,7 @@ npx ct check my-video   # the gate
 npx ct board my-video   # offline storyboard, even before scene code exists
 npx ct sheet my-video   # look
 npx ct render my-video  # MP4 + QC
+npx ct render my-video --resolution 4k  # 16:9 or 9:16 video at double pixel density
 ```
 
 Layout lives in `continuity.json` (`projectsDir`, `buildDir`, `outDir`; defaults

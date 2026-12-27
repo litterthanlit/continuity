@@ -16,7 +16,7 @@ export interface IterationRecord {
   hash: string;
   createdAt: string;
   gate?: { deep?: boolean; ok: boolean; errors: number; warnings: number; at: string };
-  render?: { file: string; draft: boolean; at: string; digest?: string };
+  render?: { file: string; draft: boolean; width?: number; height?: number; at: string; digest?: string };
   review?: { playback: import("./review.js").Playback; digest: string; editorial: string };
   release?: { digest: string; editorial: string; at: string; justification?: string };
   scores?: Record<string, number>;

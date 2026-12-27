@@ -6,6 +6,7 @@ import { OUT_DIR, buildDir, rel } from "../../paths.js";
 import { countBySeverity, formatFindings } from "../../spec/findings.js";
 import { flagBool, flagNum, flagStr, requireSlug } from "../lib/args.js";
 import type { Command } from "../lib/command.js";
+import { deliverySize, outputResolution } from "../lib/delivery.js";
 import { avSync } from "../lib/beats.js";
 import { probe, qc } from "../lib/ffmpeg.js";
 import { runHf } from "../lib/hf.js";
@@ -20,16 +21,21 @@ export const render: Command = {
   name: "render",
   summary: "Render the video (MP4 by default) and QC the encoded file (duration, resolution, black/frozen segments).",
   usage:
-    "ct render <project> [--draft] [--quality looks|delivery] [--workers N] [--format mp4|webm|mov|gif] [--force]\n" +
+    "ct render <project> [--draft] [--quality looks|delivery] [--resolution native|4k] [--workers N] [--format mp4|webm|mov|gif] [--force]\n" +
+    "  --resolution 4k   3840×2160 or 2160×3840, with the original layout (video only)\n" +
     "  --draft   fast preview quality (use while iterating)\n" +
     "  --force   render even if lint reports errors",
-  flags: { draft: "boolean", force: "boolean", quality: "string", format: "string", workers: "number" },
+  flags: { resolution: "string", draft: "boolean", force: "boolean", quality: "string", format: "string", workers: "number" },
   positionals: 1,
   async run(a) {
     const slug = requireSlug(a);
     const draft = flagBool(a, "draft") || flagStr(a, "quality") === "draft";
     const format = flagStr(a, "format") ?? "mp4";
     if (!FORMATS.has(format)) throw new Error(`--format must be one of ${[...FORMATS].join(", ")}`);
+    const quality = flagStr(a, "quality") ?? (draft ? "draft" : "looks");
+    if (!["looks", "delivery"].includes(quality) && !(draft && quality === "draft")) throw new Error("Use looks or delivery quality, or --draft for previews");
+    const workers = String(flagNum(a, "workers") ?? 4);
+    const resolution = outputResolution(flagStr(a, "resolution"), format);
     const { build, findings } = await buildAndLint(slug, { hf: false });
     log(buildSummary(build));
     const c = countBySeverity(findings);
@@ -39,19 +45,19 @@ export const render: Command = {
       return 1;
     }
     const tl = build.timeline!;
+    const size = deliverySize(tl, resolution);
     const it = currentIteration(slug);
     if (it.record.hash !== build.hash) throw new Error("Sources changed during build");
     const outDir = join(OUT_DIR, slug);
     mkdirSync(outDir, { recursive: true });
-    const name = `${slug}-${build.hash}${draft ? "-draft" : ""}.${format}`;
+    const variant = size.suffix + (draft ? "-draft" : "");
+    const name = `${slug}-${build.hash}${variant}.${format}`;
+    const latest = join(outDir, `latest${variant}.${format}`);
     const file = join(outDir, name);
-    const quality = flagStr(a, "quality") ?? (draft ? "draft" : "looks");
-    if (!["looks", "delivery"].includes(quality) && !(draft && quality === "draft")) throw new Error("Use looks or delivery quality, or --draft for previews");
-    const workers = String(flagNum(a, "workers") ?? 4);
-    step(`rendering ${tl.duration}s @${tl.fps}fps (${quality}, ${workers} workers)…`);
+    step(`rendering ${size.width}×${size.height} · ${tl.duration}s @${tl.fps}fps (${quality}, ${workers} workers)…`);
     const t0 = Date.now();
     let lastPct = -1;
-    const r = await runHf(["render", buildDir(slug), "-o", file, "-q", quality, "-w", workers, "--format", format], {
+    const r = await runHf(["render", buildDir(slug), "-o", file, "-q", quality, "-w", workers, "--format", format, ...size.flags], {
       timeoutMs: 60 * 60_000,
       onLine: (line) => {
         const m = /^@hf-progress (.*)$/.exec(line);
@@ -78,7 +84,7 @@ export const render: Command = {
     const info = await probe(file);
     ok(`${rel(file)} · ${(info.size / 1e6).toFixed(1)} MB · ${info.width}×${info.height} · ${info.duration.toFixed(2)}s · rendered in ${secs(elapsed)}`);
 
-    const qcFindings = format === "mp4" || format === "webm" || format === "mov" ? await qc(file, tl) : [];
+    const qcFindings = format === "mp4" || format === "webm" || format === "mov" ? await qc(file, { ...tl, width: size.width, height: size.height }) : [];
     if (build.music && format !== "gif") qcFindings.push(...(await avSync(file, build)).findings);
     const q = countBySeverity(qcFindings);
     if (sourceHash(slug).combined !== build.hash) throw new Error("Sources changed during render. Output was not promoted.");
@@ -87,10 +93,10 @@ export const render: Command = {
     const primary = !draft || !previous.render || previous.render.draft;
     if (!q.errors) {
       copyFileSync(file, join(it.dir, `render${draft ? "-draft" : ""}.${format}`));
-      copyFileSync(file, join(outDir, `latest${draft ? "-draft" : ""}.${format}`));
+      copyFileSync(file, latest);
       if (primary) {
         writeFindings(it.dir, "render-findings.json", qcFindings);
-        updateIteration(slug, it.n, { release: undefined, render: { file: rel(file), draft, digest: digest(file), at: new Date().toISOString() } });
+        updateIteration(slug, it.n, { release: undefined, render: { file: rel(file), draft, width: info.width, height: info.height, digest: digest(file), at: new Date().toISOString() } });
       }
     }
     writeFindings(it.dir, `qc-${draft ? "draft" : "final"}-${format}.json`, qcFindings);
@@ -98,9 +104,10 @@ export const render: Command = {
       ok: q.errors === 0,
       iteration: it.n,
       output: file,
-      latest: q.errors ? undefined : join(outDir, `latest${draft ? "-draft" : ""}.${format}`),
+      latest: q.errors ? undefined : latest,
       draft,
       format,
+      resolution,
       durationS: info.duration,
       sizeBytes: info.size,
       width: info.width,

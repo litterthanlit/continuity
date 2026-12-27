@@ -32,7 +32,7 @@ export interface SharedFacts {
   deep?: "requested" | "no applicable fade assertions";
   gate?: { ok: boolean; errors: number; warnings: number };
   scores?: { axes: { axis: string; score: number }[]; mean: number };
-  render?: { file: string; draft: boolean };
+  render?: { file: string; draft: boolean; width?: number; height?: number };
   /** Engine findings, already limited to what is listed; the counts cover all of them. */
   findings: { rule: string; element?: string; scene?: string; time?: number; message: string }[];
   errors: number;
@@ -91,7 +91,7 @@ export function sharedReport(f: SharedFacts): string {
   if (f.deep) lines.push("- Deep check " + (f.deep === "requested" ? f.deep : "· " + f.deep));
   if (f.gate) lines.push(`- Gate: ${f.gate.ok ? "✅ pass" : "❌ fail"} — ${f.gate.errors} errors, ${f.gate.warnings} warnings`);
   if (f.scores) lines.push(`- Critique: ${f.scores.axes.map((s) => `${s.axis} ${s.score}`).join(" · ")} (mean ${f.scores.mean})`);
-  if (f.render) lines.push(`- Render: \`${f.render.file}\`${f.render.draft ? " (draft)" : ""}`);
+  if (f.render) lines.push(`- Render: \`${f.render.file}\`${f.render.width && f.render.height ? " · " + f.render.width + "×" + f.render.height : ""}${f.render.draft ? " (draft)" : ""}`);
   lines.push("");
   if (f.findings.length) {
     lines.push(`### Known issues (${f.errors} errors, ${f.warnings} warnings)`, "");

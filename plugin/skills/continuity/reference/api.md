@@ -396,3 +396,16 @@ A recording of a prototype still needs illustrative product bindings.
 - Check a still before, during and after the move. Watch the encoded shot at speed.
   Compare against the source, particularly a retimed action, the first visible frame
   and the last useful frame. Check text against the brightest and darkest frames.
+
+## 4K delivery
+
+`ct render <project> --resolution 4k` (MCP `render` with `resolution: "4k"`) keeps the
+layout at 1920 × 1080 or 1080 × 1920 and captures it at twice the device pixel density
+in Chrome. Supply high-resolution source imagery and footage. Existing raster assets and
+fixed-resolution canvases retain their own detail. Square, 4:5 and GIF use native output.
+
+Look for `out/<project>/latest-4k.mp4` or `latest-4k-draft.mp4`. The unqualified
+`latest.mp4` stays at the original size. The last promoted final is the iteration's
+delivery. Render the desired master last, inspect its encoded dimensions and run
+`ct review` and scoring on that exact file before sign-off. A previous encode's playback
+review does not transfer to a different file.

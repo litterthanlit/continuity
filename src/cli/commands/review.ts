@@ -61,21 +61,21 @@ export const review: Command = {
       for (let i = 0; i < frames.length; i += perPage) {
         const image = join(dir, "sheet-" + (sheets.length + 1) + ".png");
         const cells = frames.slice(i, i + perPage).map((f, j) => ({ src: (i + j + 1) + ".jpg", time: f.time, label: "#" + f.n + " · " + f.label }));
-        await screenshotHtml(sheetHtml({ title: slug + " · encoded frames", meta: b.hash + " · " + info.fps + " fps", cols: 4, cells, aspect }), image, { browser, width: 1568, baseDir: dir });
+        await screenshotHtml(sheetHtml({ title: slug + " · encoded frames", meta: b.hash + " · " + info.width + "×" + info.height + " · " + info.fps + " fps", cols: 4, cells, aspect }), image, { browser, width: 1568, baseDir: dir });
         sheets.push(image);
       }
     });
     const player = join(dir, "index.html");
     writeFileSync(player, `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width">
 <title>Review · ${slug}</title><style>body{background:#121212;color:white;font:16px system-ui;margin:3vw}video{display:block;width:100%;max-height:76vh;margin:16px auto}button{padding:10px;margin:3px;cursor:pointer}</style>
-<h2>${slug} · ${b.hash}</h2><video controls playsinline src="../${video}"></video>
+<h2>${slug} · ${b.hash} · ${info.width}×${info.height}</h2><video controls playsinline src="../${video}"></video>
 <button onclick="v.style.width='100%';v.muted=false;v.playbackRate=1;v.currentTime=0;v.play()">Play 1×</button>
 <button onclick="v.style.width='min(390px,100%)';v.muted=true;v.playbackRate=1;v.currentTime=0;v.play()">Muted mobile</button>
 <button onclick="step(-1)">−1 frame</button><button onclick="step(1)">+1 frame</button><output></output><p>
 ${b.timeline.scenes.map(s => `<button onclick="v.currentTime=${Math.max(0, s.start - 0.25)}">${s.scene}</button>`).join("")}
 <script>const v=document.querySelector('video'),fps=${info.fps};function step(n){v.pause();v.currentTime=(Math.floor(v.currentTime*fps+0.001)+n+0.01)/fps}v.ontimeupdate=()=>document.querySelector('output').value=v.currentTime.toFixed(3)+' s'</script>`);
     if (sourceHash(slug).combined !== b.hash || editorial !== editorialHash(slug) || checksum !== digest(file)) throw new Error("Inputs changed during review");
-    const data = { hash: b.hash, editorial, video, digest: checksum, audio, frames, player, sheets };
+    const data = { hash: b.hash, editorial, video, digest: checksum, width: info.width, height: info.height, audio, frames, player, sheets };
     writeFileSync(join(it.dir, "review.json"), JSON.stringify(data, null, 2));
     emitResult({ ...data, frames: frames.length, images: [join(it.dir, "motion.png"), ...sheets] });
     log([player, file, ...sheets].map(rel).join("\n"));

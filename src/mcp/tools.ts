@@ -367,11 +367,11 @@ export function registerTools(server: McpServer, ws: Workspace) {
     "render",
     {
       title: "Render",
-      description: "Render the video and QC the encoded file (duration, resolution, black/frozen segments). Returns the file path. Use draft=true while iterating; the final render takes minutes for long videos.",
-      inputSchema: z.object({ slug, draft: z.boolean().optional(), format: z.enum(["mp4", "webm", "mov", "gif"]).optional(), quality: z.enum(["draft", "looks", "delivery"]).optional() }),
+      description: "Render the video and QC the encoded file (duration, resolution, black/frozen segments). Use resolution=4k for 16:9 or 9:16 video. Returns the file path. Use draft=true while iterating; the final render takes minutes for long videos.",
+      inputSchema: z.object({ slug, draft: z.boolean().optional(), resolution: z.enum(["native", "4k"]).optional(), format: z.enum(["mp4", "webm", "mov", "gif"]).optional(), quality: z.enum(["draft", "looks", "delivery"]).optional() }),
     },
-    async ({ slug, draft, format, quality }, ctx) =>
-      ct(ws, ctx, ["render", slug, ...flag("draft", draft), ...flag("format", format), ...flag("quality", quality)], {
+    async ({ slug, draft, format, quality, resolution }, ctx) =>
+      ct(ws, ctx, ["render", slug, ...flag("draft", draft), ...flag("format", format), ...flag("quality", quality), ...flag("resolution", resolution)], {
         key: slug,
         headline: (r) =>
           r.output

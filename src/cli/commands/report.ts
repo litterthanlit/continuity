@@ -172,7 +172,7 @@ export const reportCmd: Command = {
       deep: it.gate?.deep ? (checks.some((f) => f.rule === "motion-assertions") ? "no applicable fade assertions" : "requested") : undefined,
       gate: it.gate && { ok: it.gate.ok, errors: it.gate.errors, warnings: it.gate.warnings },
       scores: it.scores && { axes: AXES.map((k) => ({ axis: k, score: it.scores![k] })), mean: it.scores.mean },
-      render: it.render && { file: it.render.file, draft: it.render.draft },
+      render: it.render && { file: it.render.file, draft: it.render.draft, width: it.render.width, height: it.render.height },
       findings: findings.slice(0, 20).map((f) => ({ rule: f.rule, element: f.element, scene: f.scene, time: f.time, message: f.message })),
       errors: c.errors,
       warnings: c.warnings,
