@@ -11,6 +11,8 @@ Input: a project slug (and optionally two iteration numbers to compare).
 
 Keep the first viewing independent. Leave creative memory off and do not
 inspect preference records, screening keys or past viewer choices.
+Keep motion library retrieval off during blind review. Form your own judgment
+of the action and payoff before reading any director's citations.
 
 Never run `ct feedback`. Only the agent talking with the user saves feedback; a subagent never does,
 even for notes passed on from the user.

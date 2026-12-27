@@ -86,7 +86,7 @@ function runBrief(brief: string, runId: string, trial: number, claudeVersion: st
   const engine = ["src", "bin", "plugin", "templates", "tests", "bench", "scripts", ".claude"].flatMap((d) => [`Edit(${d}/**)`, `Write(${d}/**)`]);
   const args = claudeArgs(prompt, allow, engine, model);
   const t0 = Date.now();
-  const env = { ...process.env, CT_MEMORY: "off", CLAUDE_CODE_DISABLE_AUTO_MEMORY: "1" };
+  const env = { ...process.env, CT_MEMORY: "off", CT_LIBRARY: "off", CLAUDE_CODE_DISABLE_AUTO_MEMORY: "1" };
   const r = spawnSync("claude", args, { cwd: ROOT, env, encoding: "utf8", timeout: 3 * 60 * 60_000, maxBuffer: 64 * 1024 * 1024 });
   const wallSeconds = Math.round((Date.now() - t0) / 1000);
   let meta: { total_cost_usd?: number; num_turns?: number; is_error?: boolean; result?: string } = {};

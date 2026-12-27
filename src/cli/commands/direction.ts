@@ -12,21 +12,23 @@ import { ffmpeg } from "../lib/ffmpeg.js";
 import { log, printable, warn } from "../lib/log.js";
 import { parseMemoryTags, recallMemory } from "../lib/memory.js";
 import { emitResult } from "../lib/result.js";
+import { libraryGuidance, parseLibraryTags, selectLibrary } from "../lib/library.js";
 import { sheetHtml, type SheetCell } from "../lib/sheet.js";
 
 export const direction: Command = {
   name: "direction",
   summary: "List art directions, review a launch plan or compare two treatments on one scene (3s silent pilots).",
-  usage: "ct direction [<project> --launch [--memory [--tags product,dashboard]] | <project> --scene <id> --a cinematic --b enterprise [--at localSeconds] [--theme-a litt-dark --theme-b litt-light]]",
-  flags: { launch: "boolean", memory: "boolean", tags: "string", scene: "string", a: "string", b: "string", "theme-a": "string", "theme-b": "string", at: "number" },
+  usage: "ct direction [<project> --launch [--memory [--tags product,dashboard]] [--library control,tracking] | <project> --scene <id> --a cinematic --b enterprise [--at localSeconds] [--theme-a litt-dark --theme-b litt-light]]",
+  flags: { launch: "boolean", library: "string", memory: "boolean", tags: "string", scene: "string", a: "string", b: "string", "theme-a": "string", "theme-b": "string", at: "number" },
   positionals: 1,
   async run(a) {
     const memory = flagBool(a, "memory");
     if (a.flags.tags !== undefined && !memory) throw new UsageError("--tags requires --launch --memory");
     if (memory && !flagBool(a, "launch")) throw new UsageError("--memory requires --launch");
+    if ("library" in a.flags && !flagBool(a, "launch")) throw new UsageError("--library requires --launch");
     if (flagBool(a, "launch")) {
       const slug = requireSlug(a);
-      if (Object.keys(a.flags).some(k => !["launch", "memory", "tags"].includes(k))) throw new UsageError("Use --launch separately from pilot flags");
+      if (Object.keys(a.flags).some(k => !["launch", "memory", "tags", "library"].includes(k))) throw new UsageError("Use --launch separately from pilot flags");
       const mcp = process.env.CT_MCP === "1";
       if (memory && mcp && process.env.CT_MEMORY_MCP !== "1") {
         throw new UsageError("Memory access requires the owner to set CT_MEMORY_MCP=1 on the MCP server.");
@@ -38,7 +40,13 @@ export const direction: Command = {
       // The launch plan also goes to the critic. Keep recalled data outside it.
       const off = process.env.CT_MEMORY === "off";
       const references = memory && !off ? recallMemory(slug, tags) : [];
-      emitResult(memory ? { launch, memory: references } : { launch });
+      const selected = "library" in a.flags
+        ? await selectLibrary({ tags: parseLibraryTags(flagStr(a, "library")), enabled: true }) : undefined;
+      emitResult({ launch, ...(memory && { memory: references }), ...(selected && { library: selected, libraryGuidance }) });
+      if (selected && !mcp) {
+        log(libraryGuidance);
+        for (const item of selected) log(printable(JSON.stringify(item)));
+      }
       log(`${slug} · director's plan · verify against playback`);
       for (const b of launch.plan?.beats ?? []) log(`${b.at}s · ${b.launch} · ${b.scene}.${b.beat} ${b.note ?? ""}`);
       for (const line of [...launch.benchmarks, ...launch.prompts]) log(line);

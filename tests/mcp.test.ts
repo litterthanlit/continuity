@@ -29,13 +29,15 @@ async function call(name: string, args: Record<string, unknown> = {}): Promise<R
   return (await client.callTool({ name, arguments: args }, { timeout: 600_000 })) as unknown as Result;
 }
 
+let libraryHome: string;
 beforeAll(async () => {
   repo = mkdtempSync(join(tmpdir(), "ct-mcp-test-"));
+  libraryHome = mkdtempSync(join(tmpdir(), "ct-mcp-library-"));
   writeFileSync(join(repo, "package.json"), JSON.stringify({ name: "mcp-test", private: true }));
   const transport = new StdioClientTransport({
     command: process.execPath,
     args: [join(PKG_ROOT, "bin", "ct.mjs"), "mcp"],
-    env: { ...process.env, CT_ROOT: repo } as Record<string, string>,
+    env: { ...process.env, CT_ROOT: repo, CT_LIBRARY_HOME: libraryHome, CT_LIBRARY: "on" } as Record<string, string>,
     stderr: "pipe",
   });
   transport.stderr?.on("data", (d: Buffer) => (serverStderr += d.toString()));
@@ -46,6 +48,7 @@ beforeAll(async () => {
 afterAll(async () => {
   await client?.close();
   rmSync(repo, { recursive: true, force: true });
+  rmSync(libraryHome, { recursive: true, force: true });
 });
 
 describe("MCP server (stdio)", () => {
@@ -101,9 +104,25 @@ describe("MCP server (stdio)", () => {
     expect(r.structuredContent?.prompts).toHaveLength(3);
     expect(r.structuredContent?.brief).toBeTruthy();
     expect(r.structuredContent).not.toHaveProperty("memory");
+    expect(r.structuredContent).not.toHaveProperty("library");
     for (const extra of [{ choice: "none" }, { file: "concepts.json" }, { tags: ["dashboard"] }])
       expect((await call("concept_brief", { slug: "demo", ...extra })).isError).toBe(true);
   }, 30_000);
+
+  it("selects studio references without exposing local curation or private entries", async () => {
+    const tags = ["control", "tracking"];
+    const found = await call("library_select", { tags });
+    expect(found.structuredContent?.entries).toMatchObject([
+      { id: "studio/tempo-turn", outcome: "reference" }, { id: "studio/passage-crop", outcome: "rejected" },
+    ]);
+    for (const [tool, options] of [["concept_brief", {}], ["direction", { launch: true }]] as const) {
+      const result = await call(tool, { slug: "demo", library: tags, ...options });
+      expect(result.structuredContent?.library).toEqual(found.structuredContent?.entries);
+      expect(result.structuredContent).not.toHaveProperty("memory");
+    }
+    for (const extra of [{ slug: "demo" }, { promote: "entry/1" }, { scope: "private" }, { tags: ["control,tracking"] }])
+      expect((await call("library_select", { tags, ...extra })).isError).toBe(true);
+  }, 45_000);
 
   it("plans a protected revision over stdio without echoing copy or changing the project", async () => {
     const slug = "revision-check";

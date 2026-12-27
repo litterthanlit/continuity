@@ -79,6 +79,29 @@ For an open launch brief, first use `ct concepts <slug> --brief` (MCP
 stories in motion. Wait for a decision before developing the winning route.
 Supplied concepts and small edits can skip exploration.
 
+### Optional motion references
+
+When a brief poses a specific craft problem, ask for a few studies with
+`ct library --tags control,tracking` or MCP `library_select`. Pick one or two
+concrete tags. Add `--library control,tracking` to `ct concepts <slug> --brief`
+or `ct direction <slug> --launch` to see citations with the plan. Use
+`ct library --browse` to play the excerpts. Try `ui-proof`, `typography`,
+`physical-controls`, `camera`, `pacing` or `sound`.
+
+For each useful study, cite its ID and source frames in the director's notes.
+Explain what the audience must notice and how this brand can achieve it in
+its own visual language. A rejected study points to a failure to avoid.
+Skip every reference if none fits. Keep citations out of blind comparisons
+and set `CT_LIBRARY=off` and `CT_MEMORY=off` for blind work.
+
+After review, suggest a lesson only when the framing decision is worth
+revisiting. Use `ct library --template` and `ct library <slug> --suggest <file>`.
+Use an approved board digest and a frame range inside one scene. Include the
+rights basis and narrowest applicable usage. Stop if rights are unknown.
+Only the owner can promote, remove or restore entries. Never answer those
+prompts or treat a high score as permission. A private entry stays within
+its project and needs an explicit local lookup.
+
 ### Optional creative memory
 
 Leave memory off unless the owner asks for it. Before choosing a launch route, use

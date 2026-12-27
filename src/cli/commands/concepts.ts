@@ -5,19 +5,20 @@ import { confirmAction, quoted } from "../lib/confirm-action.js";
 import { log } from "../lib/log.js";
 import { parseMemoryTags } from "../lib/memory.js";
 import { emitResult } from "../lib/result.js";
+import { libraryGuidance, parseLibraryTags, selectLibrary } from "../lib/library.js";
 
 export const concepts: Command = {
   name: "concepts",
   summary: "Compare three motion studies, review originality and take a single concept to storyboard.",
   usage: [
-    "ct concepts <project> [--brief [--memory [--tags product,dashboard]]]",
+    "ct concepts <project> [--brief [--memory [--tags product,dashboard]] [--library control,tracking]]",
     "ct concepts <project> --file <concepts.json>",
     "ct concepts <project> --review <critique.json>",
     "ct concepts <project> [--choice <choice.json> | --unattended <agent-choice.json>]",
     "ct concepts <project> --develop <new-project>",
   ].join("\n"),
   flags: {
-    brief: "boolean", memory: "boolean", tags: "string", file: "string", review: "string",
+    brief: "boolean", library: "string", memory: "boolean", tags: "string", file: "string", review: "string",
     choice: "string", unattended: "string", develop: "string",
   },
   positionals: 1,
@@ -28,6 +29,7 @@ export const concepts: Command = {
     const modes = ["file", "review", "choice", "unattended", "develop"].filter(k => a.flags[k] !== undefined);
     if (modes.length + Number(brief) > 1) throw new UsageError("Choose one concept operation at a time.");
     if (memory && !brief) throw new UsageError("--memory requires --brief");
+    if ("library" in a.flags && !brief) throw new UsageError("--library requires --brief");
     if (a.flags.tags !== undefined && !memory) throw new UsageError("--tags requires --brief --memory");
     if (process.env.CT_MCP === "1") {
       if (!brief) throw new UsageError("Only the concept brief is available through MCP.");
@@ -38,7 +40,12 @@ export const concepts: Command = {
       if (process.env.CT_MCP !== "1") log(JSON.stringify(data, null, 2));
       return 0;
     };
-    if (brief) return show(conceptBrief(slug, memory ? parseMemoryTags(flagStr(a, "tags")) : undefined));
+    if (brief) {
+      const data = conceptBrief(slug, memory ? parseMemoryTags(flagStr(a, "tags")) : undefined);
+      if (!("library" in a.flags)) return show(data);
+      const library = await selectLibrary({ tags: parseLibraryTags(flagStr(a, "library")), enabled: true });
+      return show({ ...data, library, libraryGuidance });
+    }
     const op = modes[0];
     if (!op) return show(conceptStatus(slug));
     const value = flagStr(a, op);

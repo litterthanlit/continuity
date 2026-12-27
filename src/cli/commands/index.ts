@@ -13,6 +13,7 @@ import { mix } from "./mix.js";
 import { release } from "./release.js";
 import { review } from "./review.js";
 import { revise } from "./revise.js";
+import { library } from "./library.js";
 import { direction } from "./direction.js";
 import { beats } from "./beats.js";
 import { build } from "./build.js";
@@ -53,6 +54,7 @@ export const COMMANDS: Command[] = [
   mix,
   review,
   revise,
+  library,
   critic,
   proof,
   release,

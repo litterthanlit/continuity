@@ -129,6 +129,32 @@ disable both recall and changes.
 See [creative memory](docs/decisions/0016-creative-memory.md) for private
 storage, confirmation, revocation and moving a preference between machines.
 
+### Browse the motion library
+
+```sh
+npx ct library --browse
+npx ct library --tags confirmation,ui
+npx ct concepts runway --brief --library control,tracking
+npx ct direction runway --launch --library numbers,pacing
+```
+
+Open the printed HTML file to play six timed studies offline. Watch how
+Tempo's camera follows the dial, listen for the four peaks in Kora's recording
+and compare two framings of the same Passage reminder. One loses the target
+at the right edge. Each study includes a reproduction exercise, a failure case,
+its source, reviewer and usage rights.
+
+The director can request up to three matching citations. Skip a reference
+when the brief calls for something else. `CT_LIBRARY=off` disables the library
+for blind work. Memory has its own switch. With MCP, use `library_select`
+or pass a `library` array of tags to `concept_brief` or `direction` with
+`launch: true`.
+
+To propose a comparison from a reviewed film, start with `ct library --template`.
+The owner reviews the timing study alongside the render before deciding
+who may reuse the lesson. See the [curation workflow](docs/decisions/0019-motion-library.md)
+and the [Noctra and Papira comparison](bench/library/transfer/README.md).
+
 ### Screen three ideas before making a launch
 
 The [Ledgerly example](bench/concepts/ledgerly/concepts.json) asks one question.
@@ -586,7 +612,7 @@ By default, the project’s ignored `.continuity/` directory holds snapshots, an
 
 ## CLI
 
-`npx ct <command>` — `init · new · board · board-critique · animatic · board-review · board-compare · build · lint · check · timeline · stills · sheet ·
+`npx ct <command>` — `init · new · concepts · memory · library · revise · board · board-critique · animatic · board-review · board-compare · build · lint · check · timeline · stills · sheet ·
 strip · campaign · direction · proof · mix · review · critic · release · render · motion · status · score · compare · verdict · feedback · restore · report ·
 docs · licenses · gate-status · doctor · mcp`. `npx ct <command> --help` for options.
 

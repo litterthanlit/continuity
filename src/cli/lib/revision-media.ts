@@ -43,7 +43,7 @@ function run(binary: string, args: string[]) {
 
 // Packet timestamps matter: equal average frame rates can hide a skipped frame.
 // Sort by presentation time because B-frames arrive in decoding order.
-export function inspectDelivery(file: string, { frames, fps }: Pick<Input, "frames" | "fps">) {
+export function inspectDelivery(file: string, { frames, fps }: Pick<Input, "frames" | "fps">, kind: "delivery" | "animatic" = "delivery") {
   const { streams, packets }: { streams: Track[]; packets: Packet[] } = JSON.parse(run(ffprobe, [
     ...source(file), "-of", "json", "-show_entries",
     "stream=index,codec_type,width,height,pix_fmt,nb_frames,duration,sample_rate,channels,channel_layout,start_time," +
@@ -54,7 +54,8 @@ export function inspectDelivery(file: string, { frames, fps }: Pick<Input, "fram
   const v = video[0];
   const stamps = packets.filter(p => p.stream_index === v?.index).map(p => Number(p.pts_time)).sort((a, b) => a - b);
   if (video.length !== 1 || !v.width || !v.height || Math.max(v.width, v.height) > 4096 ||
-      v.pix_fmt !== "yuv420p" || v.side_data_list?.some(s => s.rotation) || (v.sample_aspect_ratio && v.sample_aspect_ratio !== "1:1") ||
+      (v.pix_fmt !== "yuv420p" && !(kind === "animatic" && v.pix_fmt === "yuvj420p")) ||
+      v.side_data_list?.some(s => s.rotation) || (v.sample_aspect_ratio && v.sample_aspect_ratio !== "1:1") ||
       Number(v.nb_frames) !== frames || stamps.length !== frames || !(Math.abs(Number(v.duration) - frames / fps) < 0.000002) ||
       stamps.some((t, i) => !Number.isFinite(t) || Math.abs(t - i / fps) > 0.000002))
     throw new MeasurementError("Expected one unrotated YUV420p delivery track on the exact frame clock.");
