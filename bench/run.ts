@@ -2,6 +2,8 @@
  * Continuity bench runner.
  *
  *   pnpm bench list                         # briefs
+ *   pnpm bench study                        # three authored pairs, no model calls
+ *   pnpm bench screen <cmp> --pass 1        # offline blind screening of a single pass
  *   pnpm bench run [brief…] [--model m]     # run /make-video headlessly per brief
  *   pnpm bench summary <runId>              # table of a run's results
  *   pnpm bench compare <runA> <runB>        # blind packs, one pair per brief and trial
@@ -24,6 +26,9 @@ import type { Command } from "../src/cli/lib/command.js";
 import { emitResult } from "../src/cli/lib/result.js";
 import { digest, editorialHash } from "../src/cli/lib/review.js";
 import { iterationDir, readState } from "../src/cli/lib/store.js";
+import { launchReady, launchSnapshot } from "../src/cli/lib/launch.js";
+import { writeScreening } from "./screen.js";
+import { study } from "./study.js";
 import { claudeArgs, compare, judge, loadRun, tallyComparison, unrecognisedSame, type Dirs } from "./judge.js";
 
 const BRIEFS = join(ROOT, "bench/briefs");
@@ -95,6 +100,7 @@ function runBrief(brief: string, runId: string, trial: number, claudeVersion: st
   const file = current?.render && join(ROOT, current.render.file);
   const technicalPass = !!(current?.gate?.ok && current.gate.deep && !current.render?.draft && file && existsSync(file) && current.render?.digest === digest(file));
   const creativePass = !!(current?.review && current.review.editorial === editorialHash(project) && current.review.digest === current.render?.digest &&
+    (!launchSnapshot(iterationDir(project, current.n)) || launchReady(project, current)) &&
     ["intent", "composition", "typography", "temporal", "craft"].every(k => (current.scores?.[k] ?? 0) >= 4));
   const metrics = current && join(iterationDir(project, current.n), "motion.json");
   const ok = !!(processOk && technicalPass && creativePass && current?.release && current.release.digest === current.render?.digest && metrics && existsSync(metrics));
@@ -137,7 +143,7 @@ function summary(runId: string) {
         String(s.mean ?? "—").padEnd(6) +
         ["intent", "composition", "typography", "temporal", "craft"].map((k) => String(s[k] ?? "-")).join(" ").padEnd(13) +
         String(r.iterations).padEnd(7) +
-        `${r.wallSeconds}s`.padEnd(7) +
+        (r.wallSeconds === undefined ? "—" : `${r.wallSeconds}s`).padEnd(7) +
         (r.costUsd !== undefined ? `$${r.costUsd.toFixed(2)}` : ""),
     );
   }
@@ -145,9 +151,11 @@ function summary(runId: string) {
 
 const COMMANDS: Record<string, Pick<Command, "flags" | "positionals">> = {
   list: { flags: {}, positionals: 0 },
+  study: { flags: {}, positionals: 0 },
   run: { flags: { model: "string", repeat: "number" }, positionals: Infinity },
   summary: { flags: {}, positionals: 1 },
   compare: { flags: { self: "boolean" }, positionals: 2 },
+  screen: { flags: { pass: "number" }, positionals: 1 },
   judge: { flags: { pass: "number", pick: "string", note: "string" }, positionals: 2 },
   tally: { flags: { reveal: "boolean" }, positionals: 1 },
 };
@@ -164,6 +172,12 @@ function main() {
   if (cmd === "list") {
     for (const b of briefs()) console.log(`${b.padEnd(22)} ${readFileSync(join(BRIEFS, `${b}.md`), "utf8").split("\n")[0].replace(/^#\s*/, "")}`);
     emitResult({ briefs: briefs() });
+    return;
+  }
+  if (cmd === "study") {
+    const result = study(DIRS);
+    console.log(`${result.run} · ${result.comparison} · three authored pairs\n${result.file}`);
+    emitResult(result);
     return;
   }
   if (cmd === "run") {
@@ -197,6 +211,12 @@ function main() {
     if (unrecognisedSame(comparison)) console.log("same-against-same could not be recognised: the revisions match but a model is unknown, so this is a change comparison");
     console.log("Show a judge one pass of a pair and the brief. Never share out/judge-keys.");
     emitResult({ comparison: comparison.id, packs, pairs: comparison.pairs.map(p => ({ id: p.id, brief: p.brief, missing: !!p.missing })), odd });
+    return;
+  }
+  if (cmd === "screen") {
+    const file = writeScreening(DIRS, args._[0], flagNum(args, "pass") ?? NaN);
+    console.log(file);
+    emitResult({ file });
     return;
   }
   if (cmd === "judge") {

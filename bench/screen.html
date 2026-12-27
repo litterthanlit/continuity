@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; media-src data:; base-uri 'none'; form-action 'none'">
+<title>Continuity · Screening room</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--paper:#f5f3ed;--dim:#abaead;--orange:#ff794c;--rule:#353737}
+body{margin:0;background:#101112;color:var(--paper);font:15px/1.45 "Helvetica Neue",Arial,sans-serif}
+main{width:min(1460px,94%);margin:0 auto 30px}
+header,footer,.row{display:flex;align-items:center;justify-content:space-between;gap:12px}
+header{height:80px;margin-bottom:32px;border-bottom:1px solid var(--rule)}
+.word{font-size:23px;font-weight:600;letter-spacing:-.055em;display:flex;align-items:center;gap:9px}
+svg{color:var(--orange)}
+small,.meta{font:12px/1.2 ui-monospace,monospace;text-transform:uppercase;letter-spacing:.065em;color:var(--dim)}
+nav,.group{display:flex;gap:6px}
+button,input,textarea{font:inherit}
+button{color:inherit;background:#202224;border:1px solid #393b3e;padding:10px 16px;min-height:44px;border-radius:8px;cursor:pointer}
+button:hover{background:#333537}
+button[aria-pressed=true]{color:#111212;background:var(--paper);border-color:transparent}
+nav button{font-variant-numeric:tabular-nums;padding-inline:14px}
+nav button.done:after{content:" ✓"}
+button:focus-visible,textarea:focus-visible{outline:2px solid var(--orange);outline-offset:3px}
+section{display:grid;grid-template-columns:minmax(0,1fr) clamp(315px,26vw,370px);gap:clamp(24px,3vw,48px)}
+.stage{background:#080909;display:grid;place-items:center;position:relative;overflow:hidden;border-radius:10px}
+video{display:block;width:100%;height:auto;max-height:calc(100dvh - 270px);object-fit:contain}
+video[hidden]{display:none}
+.player{min-width:0}
+.bar{margin-top:14px;flex-wrap:wrap}
+.bar button{min-width:78px}
+label{display:block}
+input{accent-color:var(--orange);height:16px;width:16px;vertical-align:-3px;margin:0 6px 0 0}
+h1{font-size:clamp(30px,3vw,44px);line-height:1.04;font-weight:500;letter-spacing:-.055em;margin:12px 0 16px}
+p{color:var(--dim);margin:8px 0 20px}
+textarea{width:100%;min-height:74px;padding:12px;background:#1a1b1d;border:1px solid var(--rule);border-radius:8px;resize:vertical;margin:8px 0 16px;font-size:16px}
+textarea::placeholder{color:#999}
+#choices{margin:10px 0 20px}
+#choices button{flex:auto;padding-inline:10px}
+#choices button[aria-pressed=true],.primary{background:var(--orange);border-color:transparent;color:#151414}
+.primary:hover{background:#ff986c}
+footer{padding-top:20px;margin-top:30px;border-top:1px solid var(--rule);color:var(--dim)}
+footer button{color:var(--paper);flex-shrink:0}
+#hint{margin:12px 0 0;font-size:13px}
+#notice{color:var(--orange);font-size:14px}
+@media(max-width:850px){
+ main{width:92%}section{display:block}header{height:68px;margin-bottom:16px}
+ .word{font-size:20px}.word svg{width:24px}nav{max-width:56%;overflow:auto}nav button{padding:7px 11px}
+ video{max-height:54dvh}aside{margin-top:24px}.bar{font-size:14px}.bar button{min-width:56px;padding:8px 11px}
+ h1{font-size:29px}footer{align-items:flex-start;flex-direction:column}#hint{display:none}
+}
+</style>
+</head>
+<body>
+<main>
+<header>
+<div class="word"><svg width="30" height="28" viewBox="0 0 30 28" aria-hidden="true"><g fill="currentColor"><path d="M0 25 8 3h7L7 25zM11 25l8-22h7l-8 22z"/><circle cx="26" cy="21.5" r="3.5"/></g></svg>Continuity</div>
+<nav aria-label="Film pairs"></nav>
+</header>
+<section>
+<div class="player">
+<div class="stage">
+<video aria-label="Cut A" controls playsinline preload="auto"></video>
+<video aria-label="Cut B" controls playsinline preload="auto" hidden></video>
+</div>
+<div class="row bar">
+<div class="group" id="cuts"><button>Cut A</button><button>Cut B</button></div>
+<label><input type="checkbox" id="sync">Match time</label>
+</div>
+<p id="hint">Use 1 and 2 to switch cuts. Turn on Match time to compare the same second.</p>
+<div id="notice" role="status"></div>
+</div>
+<aside>
+<small id="count"></small>
+<h1>Which cut stays with you?</h1>
+<p>Watch A once. Jot down what you remember, then watch B. You can replay either cut before choosing.</p>
+<label for="recall">What happened in A?</label>
+<textarea id="recall" placeholder="What changed on screen?" rows="2"></textarea>
+<div id="pick">Your pick</div>
+<div role="group" aria-labelledby="pick" id="choices" class="group">
+<button>A</button><button>B</button><button>Tie</button><button>Neither</button>
+</div>
+<label for="note">What made the difference?</label>
+<textarea id="note" rows="2" placeholder="A detail, a feeling, a moment…"></textarea>
+<div class="row"><button id="stamp">Add time</button><button class="primary" id="next">Next pair →</button></div>
+</aside>
+</section>
+<footer>
+<div><div id="progress" aria-live="polite"></div><div>Notes stay in this tab. Save a copy before closing.</div></div>
+<button id="save">Save my notes ↓</button>
+</footer>
+</main>
+<script>
+"use strict";
+const {cmp,pass,pairs} = /*SCREENING*/;
+const $ = s => document.querySelector(s);
+const films = [...document.querySelectorAll("video")];
+const cuts = [...$("#cuts").children], picks = [...$("#choices").children];
+const notes = pairs.map(({id}) => ({pair:id, choice:null, recall:"", note:""}));
+const number = n => String(n+1).padStart(2,"0");
+let current = 0, active = 0, pending = 0;
+const tabs = pairs.map((pair,i)=>{
+  const b=document.createElement("button");
+  b.textContent=number(i);
+  b.setAttribute("aria-label","Pair "+(i+1));
+  b.onclick=()=>openPair(i);
+  $("nav").append(b);
+  return b;
+});
+function paint(){
+  const picked=notes.filter(x=>x.choice).length;
+  $("#count").textContent="Pass "+pass+"   /   Pair "+number(current)+" of "+number(pairs.length-1);
+  $("#progress").textContent=picked+" of "+pairs.length+" picks";
+  $("#next").textContent=current===pairs.length-1?"Save my notes ↓":"Next pair →";
+  tabs.forEach((b,i)=>{
+    b.setAttribute("aria-pressed",i===current);
+    b.classList.toggle("done",!!notes[i].choice);
+  });
+  cuts.forEach((b,i)=>b.setAttribute("aria-pressed",i===active));
+  picks.forEach(b=>b.setAttribute("aria-pressed",notes[current].choice===b.textContent));
+}
+function openPair(i){
+  ++pending;
+  const {muted,volume}=films[active];
+  current=i; active=0;
+  $("#notice").textContent="";
+  films.forEach((v,n)=>{
+    v.pause(); v.hidden=n!==0; v.muted=muted; v.volume=volume;
+    v.src=pairs[i][n===0?"A":"B"];
+  });
+  for (const k of ["note","recall"]) $("#"+k).value=notes[i][k];
+  paint();
+}
+function swap(i){
+  if(i===active)return;
+  const request=++pending, old=films[active], v=films[i];
+  const playing=!old.paused, t=$("#sync").checked&&!old.ended?old.currentTime:0;
+  old.pause();old.hidden=true;
+  v.hidden=false;v.muted=old.muted;v.volume=old.volume;v.playbackRate=old.playbackRate;
+  active=i;paint();
+  const cue=()=>{
+    if(request!==pending)return;
+    v.currentTime=Math.min(t,Math.max(0,v.duration-.04));
+    if(playing)v.play().catch(()=>{if(request===pending)$("#notice").textContent="Press play to continue."});
+  };
+  if(v.readyState)cue();else v.addEventListener("loadedmetadata",cue,{once:true});
+}
+cuts.forEach((b,i)=>b.onclick=()=>swap(i));
+picks.forEach(b=>b.onclick=()=>{
+  const n=notes[current];n.choice=n.choice===b.textContent?null:b.textContent;paint();
+});
+for(const k of ["note","recall"]) $("#"+k).oninput=e=>notes[current][k]=e.target.value;
+$("#stamp").onclick=()=>{
+  const n=notes[current];
+  n.note+=(n.note?"\n":"")+(active?"B":"A")+" "+films[active].currentTime.toFixed(2)+"s  ";
+  $("#note").value=n.note;$("#note").focus();
+};
+$("#save").onclick=()=>{
+  const report={comparison:cmp,pass,answers:notes.map(n=>({...n,choice:n.choice?.length===1?n.choice:n.choice?.toLowerCase()??null}))};
+  const link=document.createElement("a");
+  link.href=URL.createObjectURL(new Blob([JSON.stringify(report,null,2)],{type:"application/json"}));
+  link.download="continuity-"+cmp+"-pass-"+pass+".json";
+  link.click();setTimeout(()=>URL.revokeObjectURL(link.href),30000);
+};
+$("#next").onclick=()=>{
+  if(current===pairs.length-1)return $("#save").click();
+  openPair(current+1);window.scrollTo(0,0);
+};
+document.addEventListener("keydown",e=>{
+  if(e.target.matches("textarea")||e.metaKey||e.ctrlKey||e.altKey)return;
+  if(e.key==="1"||e.key==="2"){e.preventDefault();swap(Number(e.key)-1)}
+});
+films.forEach(v=>v.onerror=()=>$("#notice").textContent="This browser could not play the video. Try opening the file in Chrome or Safari.");
+openPair(0);
+</script>
+</body>
+</html>

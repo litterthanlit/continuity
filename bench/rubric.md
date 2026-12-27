@@ -14,6 +14,50 @@ The bench measures **the harness**, not one video: run every brief through
 | Iterations | `ct status` | ≤ 4 to ship |
 | Wall time / cost | headless run JSON | trending down |
 
+## Three-brief direction study
+
+Run `pnpm bench study` from this repository with the local rendering dependencies.
+It renders six cuts or reuses the current checked encodes. The originals stay
+in their own projects. Each alternate gets a separate ignored project under
+`projects/bench-*`. A changed input gets a new identity. The two treatments
+share the scene code, timing, copy, aspect, illustration and audio. Only their
+direction profiles and the written reason for each choice differ.
+
+| Brief | Creative question | What to check after playback |
+|---|---|---|
+| [Hush](../projects/hush/treatment.md) | Can a physical control communicate silence? | Which state did the microphone end in? Did it read on mute? |
+| [Voie](../projects/voie/treatment.md) | Can type carry a last-minute change on a vertical screen? | Which train did you see, and where would you go? |
+| [Tinta](../projects/tinta/treatment.md) | Can a software interaction turn into a memorable mark? | Where did the five colours come from? |
+
+Show only the first HTML file to a fresh viewer. Ask for unaided recall after A
+before B. Leave the questions in this table until after that first impression.
+Match time is useful on replay. The viewer can record A, B, tie or neither with
+a timestamp and a reason. The page has no network dependencies and keeps edits
+in memory until the viewer exports a private JSON file. Closing the tab loses
+unsaved notes. Saving that file never records a verdict.
+
+1. Keep the printed comparison ID and the private `out/judge-keys` directory.
+2. Use `pnpm bench screen <cmp> --pass 2` for the reverse pass, ideally in a
+   later session. Each page contains only one order, with the original video
+   and audio streams. Keep exports outside Git. Only record explicitly chosen
+   answers for the matching comparison, pair and pass with `bench judge` below.
+3. Use `pnpm bench tally <cmp>` for progress. Revealing publishes the choices to
+   the results folder and closes voting. Wait until judging is complete.
+
+This study compares authored alternatives on one harness using the self-pair
+path. It cannot establish a change in model performance. There is no agent cost
+or approval rate to infer. Failed builds stop packing, and their iteration
+evidence stays local. A presentation recommendation, a human preference and
+release sign-off are separate decisions. For a cross-version experiment use
+unseen briefs and independently produced runs below.
+
+The [first local study](results/study-20261227111030581.json) passed the
+deep frame checks on all six renders, with no warnings across 2,160 frames.
+Audio streams matched within each pair. The motion check found no jolts.
+Both Voie cuts hold the end card for about two seconds. One Tinta cut had
+54% active frames, just below the 55% guideline. Keep those observations
+separate from the viewer's choice. Judging and release approval remain open.
+
 ## Across harness versions (blind pairs)
 
 A person decides. `pnpm bench compare <runA> <runB>` pairs the two runs' videos by brief and

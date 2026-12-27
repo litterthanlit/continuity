@@ -9,6 +9,7 @@ import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import * as bench from "../bench/judge.js";
+import { writeScreening } from "../bench/screen.js";
 import type { Comparison, Outcome } from "../bench/judge.js";
 import { PKG_ROOT } from "../src/paths.js";
 
@@ -144,6 +145,41 @@ describe("compare, judge, tally", () => {
   const publicPicks = (cmp: string) => join(dirs.results, `${cmp}.picks.jsonl`);
   const privatePicks = (cmp: string) => join(dirs.out, "judge-keys", cmp, "picks");
   const privatePick = (cmp: string, pair: string, pass: number) => join(privatePicks(cmp), `${pair}-${pass}.json`);
+
+  it("screens only verified copies of one pass and never embeds run names, keys or feedback", () => {
+    fresh("screen");
+    writeRun(A, [["secret-brief", "red"], ["missing", "blue"]], { model: "hidden-model" });
+    writeRun(B, [["secret-brief", "blue"], ["missing"]]);
+    const { comparison: c } = bench.compare(dirs, A, B, copyFileSync);
+    expect(() => writeScreening(dirs, c.id, 0)).toThrow(/--pass/);
+    expect(() => writeScreening(dirs, "../bad", 1)).toThrow(/not a comparison/);
+    const html = readFileSync(writeScreening(dirs, c.id, 1), "utf8");
+    const videos = (page: string) => [...page.matchAll(/data:video\/mp4;base64,([A-Za-z0-9+/=]+)/g)]
+      .map(m => Buffer.from(m[1], "base64").toString());
+    const expected = ["A", "B"].map(letter => readFileSync(pack(c.id, "p1", 1, letter), "utf8"));
+    expect(videos(html)).toEqual(expected);
+    expect(existsSync(privatePicks(c.id))).toBe(false);
+    bench.judge(dirs, c.id, "p1", 1, "tie", "confidential thought");
+    const reverse = readFileSync(writeScreening(dirs, c.id, 2), "utf8");
+    expect(videos(reverse)).toEqual(expected.reverse());
+    for (const word of [tmp, A, B, "secret-brief", "hidden-model", "confidential thought", "judge-keys", "/*SCREENING*/"]) {
+      expect(html + reverse).not.toContain(word);
+    }
+    writeFileSync(pack(c.id, "p1", 1, "A"), "substituted");
+    expect(() => writeScreening(dirs, c.id, 1)).toThrow(/changed/);
+    expect(readFileSync(join(dirs.out, "screenings", c.id, "pass-1.html"), "utf8")).toBe(html);
+    bench.tallyComparison(dirs, c.id, true);
+    expect(() => writeScreening(dirs, c.id, 2)).toThrow(/closed/);
+  });
+
+  it("declines an empty screening without dropping missing pairs from the tally", () => {
+    fresh("nothing");
+    writeRun(A, [["no-film", "red"]]);
+    writeRun(B, [["no-film"]]);
+    const { comparison: c } = bench.compare(dirs, A, B, copyFileSync);
+    expect(() => writeScreening(dirs, c.id, 1)).toThrow(/no complete pairs/);
+    expect(c.pairs[0].missing).toBe("right");
+  });
 
   it("stores picks before the key is revealed", () => {
     fresh("main");

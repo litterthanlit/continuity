@@ -1,0 +1,122 @@
+{
+  "version": 1,
+  "draw": {
+    "launch.track": "track.svg",
+    "launch.board": "board.svg",
+    "launch.mark": "mark.svg"
+  },
+  "panels": [
+    {
+      "id": "launch",
+      "scene": "launch",
+      "focus": "before",
+      "question": "Can a traveller see the new platform at a glance?",
+      "sound": [
+        {
+          "at": "action",
+          "cue": "Flap ticks"
+        }
+      ],
+      "frames": [
+        {
+          "at": "start",
+          "focus": "before",
+          "place": {
+            "train": [
+              12,
+              20,
+              76,
+              7
+            ],
+            "track": [
+              12,
+              14,
+              76,
+              2
+            ],
+            "time": [
+              12,
+              29,
+              38,
+              5
+            ],
+            "label": [
+              12,
+              37,
+              48,
+              5
+            ],
+            "board": [
+              11,
+              43,
+              78,
+              32
+            ],
+            "before": [
+              16,
+              46,
+              68,
+              26
+            ]
+          }
+        },
+        {
+          "at": "action",
+          "focus": "change",
+          "place": {
+            "label": null,
+            "change": [
+              12,
+              37,
+              77,
+              5
+            ]
+          }
+        },
+        {
+          "at": "result",
+          "focus": "after",
+          "place": {
+            "before": null,
+            "after": [
+              16,
+              46,
+              68,
+              26
+            ]
+          }
+        },
+        {
+          "at": "read",
+          "focus": "name",
+          "place": {
+            "train": null,
+            "time": null,
+            "change": null,
+            "after": null,
+            "board": null,
+            "track": null,
+            "mark": [
+              38,
+              32,
+              24,
+              11
+            ],
+            "name": [
+              22,
+              44,
+              56,
+              12
+            ],
+            "call": [
+              16,
+              58,
+              68,
+              6
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

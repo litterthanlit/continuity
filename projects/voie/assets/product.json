@@ -1,0 +1,63 @@
+{
+  "origin": "Voie · fictional brief and illustrative product study",
+  "brand": {
+    "name": "Voie",
+    "theme": "voie-studio",
+    "type": "litt",
+    "colors": {
+      "canvas": "#1222ba",
+      "fg": "#f8f6e8",
+      "accent": "#fff443"
+    }
+  },
+  "bindings": [
+    {
+      "element": "launch.train",
+      "kind": "ui",
+      "text": "Paris → Lyon",
+      "source": "brief.md · fictional demonstration"
+    },
+    {
+      "element": "launch.time",
+      "kind": "illustrative",
+      "text": "08:42",
+      "source": "brief.md · fictional demonstration"
+    },
+    {
+      "element": "launch.label",
+      "kind": "ui",
+      "text": "Platform",
+      "source": "brief.md · fictional demonstration"
+    },
+    {
+      "element": "launch.before",
+      "kind": "illustrative",
+      "text": "03",
+      "source": "brief.md · fictional demonstration"
+    },
+    {
+      "element": "launch.after",
+      "kind": "illustrative",
+      "text": "08",
+      "source": "brief.md · fictional demonstration"
+    },
+    {
+      "element": "launch.change",
+      "kind": "ui",
+      "text": "Platform changed",
+      "source": "brief.md · fictional demonstration"
+    },
+    {
+      "element": "launch.name",
+      "kind": "brand",
+      "text": "Voie",
+      "source": "brief.md · fictional demonstration"
+    },
+    {
+      "element": "launch.call",
+      "kind": "cta",
+      "text": "Live rail alerts.",
+      "source": "brief.md · fictional demonstration"
+    }
+  ]
+}

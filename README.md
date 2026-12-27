@@ -85,6 +85,17 @@ Build locally with `docker build -t continuity .` (`--target toolchain` for the 
 
 ## Art direction and encoded review
 
+### Try the three-brief screening
+
+Run `pnpm bench study` from the checkout to render two 12-second treatments
+each for [Hush](projects/hush/brief.md), [Voie](projects/voie/brief.md)
+and [Tinta](projects/tinta/brief.md). The six cuts use the included assets
+and local renderer. No model calls are needed. Open the printed HTML file
+in a browser to watch a blind pass, compare the same second and save notes.
+
+The [study protocol](bench/rubric.md#three-brief-direction-study) explains
+the controls, the reverse pass and how to keep the viewer's decisions private.
+
 ### Direct a product launch
 
 Three [reference films](plugin/skills/product-launch/SKILL.md) set the creative standard.
@@ -530,6 +541,7 @@ package to itself, so `npx ct` here runs the same launcher users get, and
 ```bash
 pnpm install                        # Node ≥ 22, ffmpeg on PATH; uses a local headless Chrome
 pnpm verify                         # typecheck + eslint + unit tests
+pnpm bench study                    # local render and blind review of three paired launches
 CT_SLOW=1 pnpm test                 # + browser tests: every seeded defect is caught, golden frames match
 npx ct licenses                     # OSI-only production dependencies
 npx ct similar example-launch       # how alike its structure is to the other films (advice only)

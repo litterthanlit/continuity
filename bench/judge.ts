@@ -282,15 +282,8 @@ function pendingPicks(dir: string): StoredPick[] {
     .map((name) => parsePick(readFileSync(join(dir, name), "utf8"), join(dir, name)));
 }
 
-/** Store one pick. It is final, and nothing about the answer comes back. */
-export function judge(dirs: Dirs, cmp: string, pair: string, pass: number, pick: string, note?: string): { notes?: string } {
-  const c = loadComparison(dirs, cmp);
-  const p = c.pairs.find((x) => x.id === pair);
-  if (!p) throw new UsageError(`unknown pair "${pair ?? ""}" in ${cmp}: ${c.pairs.map((x) => x.id).join(", ")}`);
-  if (pass !== 1 && pass !== 2) throw new UsageError("--pass is 1 or 2");
-  if (!CHOICES.includes(pick)) throw new UsageError(`--pick is one of ${CHOICES.join(", ")}`);
-  const choice = pick as Choice;
-  if (existsSync(publicPicks(dirs, cmp))) throw new Error("this comparison is closed");
+function checkedPack(dirs: Dirs, cmp: string, p: Pair, pass: 1 | 2) {
+  if (!/^p[1-9]\d*$/.test(p.id)) throw new UsageError("Invalid pair id");
   const dir = passDir(dirs, cmp, p.id, pass);
   const files = { A: join(dir, "A.mp4"), B: join(dir, "B.mp4") };
   if (p.missing || !existsSync(keyFile(dirs, cmp, p.id)) || !existsSync(files.A) || !existsSync(files.B)) {
@@ -300,6 +293,31 @@ export function judge(dirs: Dirs, cmp: string, pair: string, pass: number, pick:
   for (const letter of ["A", "B"] as const) {
     if (digest(files[letter]) !== key.digests[pass][letter]) throw new Error(`${files[letter]} has changed since it was packed: nothing recorded`);
   }
+  return { files, key };
+}
+
+/** Give the screening page just the checked letters for one pass. Keep the key and results private. */
+export function screening(dirs: Dirs, cmp: string, pass: number) {
+  if (pass !== 1 && pass !== 2) throw new UsageError("--pass is 1 or 2");
+  const c = loadComparison(dirs, cmp);
+  if (existsSync(publicPicks(dirs, cmp))) throw new Error("this comparison is closed");
+  const pairs = c.pairs.filter(p => !p.missing).map(p => ({
+    id: p.id, ...checkedPack(dirs, cmp, p, pass).files,
+  }));
+  if (!pairs.length) throw new UsageError("no complete pairs to screen");
+  return pairs;
+}
+
+/** Store one pick. It is final, and nothing about the answer comes back. */
+export function judge(dirs: Dirs, cmp: string, pair: string, pass: number, pick: string, note?: string): { notes?: string } {
+  const c = loadComparison(dirs, cmp);
+  const p = c.pairs.find((x) => x.id === pair);
+  if (!p) throw new UsageError(`unknown pair "${pair ?? ""}" in ${cmp}: ${c.pairs.map((x) => x.id).join(", ")}`);
+  if (pass !== 1 && pass !== 2) throw new UsageError("--pass is 1 or 2");
+  if (!CHOICES.includes(pick)) throw new UsageError(`--pick is one of ${CHOICES.join(", ")}`);
+  const choice = pick as Choice;
+  if (existsSync(publicPicks(dirs, cmp))) throw new Error("this comparison is closed");
+  const { key } = checkedPack(dirs, cmp, p, pass);
   const aSide = pass === 1 ? key.first : key.first === "left" ? "right" : "left";
   const outcome: Outcome = choice === "A" ? aSide : choice === "B" ? (aSide === "left" ? "right" : "left") : choice;
   const at = new Date().toISOString();

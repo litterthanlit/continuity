@@ -1,0 +1,33 @@
+{
+  "origin": "Tinta · fictional brief and illustrative product study",
+  "brand": {
+    "name": "Tinta",
+    "theme": "tinta-studio",
+    "type": "litt",
+    "colors": {
+      "canvas": "#f5f2e8",
+      "fg": "#141918",
+      "accent": "#e53819"
+    }
+  },
+  "bindings": [
+    {
+      "element": "launch.action",
+      "kind": "ui",
+      "text": "Extract palette",
+      "source": "brief.md · fictional demonstration"
+    },
+    {
+      "element": "launch.name",
+      "kind": "brand",
+      "text": "Tinta",
+      "source": "brief.md · fictional demonstration"
+    },
+    {
+      "element": "launch.call",
+      "kind": "cta",
+      "text": "Colour from a photo.",
+      "source": "brief.md · fictional demonstration"
+    }
+  ]
+}

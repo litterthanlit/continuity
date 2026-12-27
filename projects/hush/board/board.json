@@ -1,0 +1,132 @@
+{
+  "version": 1,
+  "draw": {
+    "launch.unit": "unit.svg",
+    "launch.pad": "pad.svg",
+    "launch.meter": "meter.svg",
+    "launch.mark": "mark.svg"
+  },
+  "panels": [
+    {
+      "id": "launch",
+      "scene": "launch",
+      "focus": "meter",
+      "question": "Can you tell when the microphone stops picking up the room?",
+      "sound": [
+        {
+          "at": "action",
+          "cue": "Switch closes"
+        }
+      ],
+      "frames": [
+        {
+          "at": "start",
+          "focus": "meter",
+          "place": {
+            "unit": [
+              12,
+              4,
+              76,
+              108
+            ],
+            "meter": [
+              26,
+              18,
+              48,
+              13
+            ],
+            "live": [
+              38,
+              33,
+              24,
+              9
+            ],
+            "pad": [
+              32,
+              45,
+              36,
+              53
+            ]
+          }
+        },
+        {
+          "at": "action",
+          "focus": "pad",
+          "place": {
+            "unit": [
+              21,
+              5,
+              58,
+              87
+            ],
+            "meter": [
+              33,
+              16,
+              34,
+              8
+            ],
+            "live": [
+              40,
+              28,
+              20,
+              7
+            ],
+            "pad": [
+              37,
+              40,
+              26,
+              41
+            ]
+          }
+        },
+        {
+          "at": "result",
+          "focus": "muted",
+          "place": {
+            "live": null,
+            "meter": null,
+            "muted": [
+              40,
+              28,
+              20,
+              7
+            ],
+            "pad": [
+              37,
+              41,
+              26,
+              40
+            ]
+          }
+        },
+        {
+          "at": "read",
+          "focus": "name",
+          "place": {
+            "unit": null,
+            "muted": null,
+            "pad": null,
+            "mark": [
+              28,
+              39,
+              9,
+              14
+            ],
+            "name": [
+              39,
+              36,
+              29,
+              21
+            ],
+            "call": [
+              34,
+              61,
+              32,
+              8
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}
