@@ -3,7 +3,8 @@ import { dirname, join, relative } from "node:path";
 import { CONFIG_FILE, PKG_ROOT, PROJECTS_DIR, WORK_CONFIG, WORK_ROOT, depDir, rel } from "../../paths.js";
 import { flagBool, UsageError } from "../lib/args.js";
 import type { Command } from "../lib/command.js";
-import { color, log, ok } from "../lib/log.js";
+import { ignoreRules } from "../lib/ignore-rules.js";
+import { color, log, ok, warn } from "../lib/log.js";
 import { emitResult } from "../lib/result.js";
 import { doctor } from "./doctor.js";
 import { ensureEsmProjects } from "./new.js";
@@ -102,6 +103,7 @@ export const init: Command = {
   flags: { "no-claude": "boolean", claude: "boolean" },
   positionals: 0,
   async run(a) {
+    const { rules, warnings } = ignoreRules(template("gitignore"));
     const changes: string[] = [];
     const done = (what: string) => {
       changes.push(what);
@@ -120,12 +122,9 @@ export const init: Command = {
       done(`wrote ${rel(tsconfig)} (editor types for scene files)`);
     }
 
-    const ignore = template("gitignore")
-      .replaceAll("{{projects}}", posix(WORK_CONFIG.projectsDir))
-      .replaceAll("{{build}}", posix(WORK_CONFIG.buildDir))
-      .replaceAll("{{out}}", posix(WORK_CONFIG.outDir));
-    const gi = upsertBlock(join(WORK_ROOT, ".gitignore"), ignore, (s) => `# continuity:begin\n${s}\n# continuity:end`);
+    const gi = upsertBlock(join(WORK_ROOT, ".gitignore"), rules, (s) => `# continuity:begin\n${s}\n# continuity:end`);
     if (gi !== "unchanged") done(`${gi} .gitignore`);
+    warnings.forEach(warn);
 
     if (!skipClaude) {
       const md = upsertBlock(join(WORK_ROOT, "CLAUDE.md"), template("CLAUDE.md"), (s) => `${BEGIN}\n${s}\n${END}`);
@@ -142,7 +141,7 @@ ${color.bold("Next")}
   2. Make a video:  /continuity:make-video <your brief>
      or by hand:    npx ct new <slug> --aspect 16:9  →  npx ct check <slug>  →  npx ct render <slug>
 `);
-    emitResult({ root: WORK_ROOT, projectsDir: PROJECTS_DIR, changes });
+    emitResult({ root: WORK_ROOT, projectsDir: PROJECTS_DIR, changes, warnings });
     // Toolchain gaps (no Chrome yet, no ffmpeg) don't fail setup; doctor says what to install.
     if ((await doctor.run(a)) !== 0) log("Fix the issues above before checking or rendering (`npx ct doctor` re-checks).");
     return 0;

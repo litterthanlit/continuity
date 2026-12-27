@@ -145,6 +145,31 @@ describe("Stop gate", () => {
     expect(out?.reason).toMatch(/- demo: /);
   });
 
+  it.concurrent("blocks on the first commit in a session that began on an unborn branch", async ({ expect }) => {
+    const repo = continuityRepo();
+    git(repo, ["checkout", "-q", "--orphan", "fresh"]);
+    await hook(repo, "session-start");
+    commit(repo);
+    expect(git(repo, ["rev-list", "--count", "HEAD"])).toBe("1");
+    expect((await stop(expect, repo))?.reason).toMatch(/- demo: /);
+  });
+
+  it.concurrent.for(["staged", "committed"])("checks both projects after a %s scene move", async (state, { expect }) => {
+    const repo = continuityRepo();
+    const src = join(repo.root, "projects", "demo");
+    cpSync(src, join(repo.root, "projects", "other"), { recursive: true });
+    writeFileSync(join(src, "scenes", "move.tsx"), "export default 1;\n");
+    git(repo, ["config", "diff.renames", "true"]);
+    git(repo, ["config", "status.renames", "true"]);
+    commit(repo);
+    await hook(repo, "post-edit", { tool_input: { file_path: join(repo.root, "notes.txt") } });
+    git(repo, ["mv", "projects/demo/scenes/move.tsx", "projects/other/scenes/move.tsx"]);
+    if (state === "committed") commit(repo);
+    const out = await stop(expect, repo);
+    expect(out?.reason).toMatch(/- demo: /);
+    expect(out?.reason).toMatch(/- other: /);
+  });
+
   it.concurrent("still blocks when only the edit hook recorded the base", async ({ expect }) => {
     const repo = continuityRepo();
     expect((await hook(repo, "post-edit", { tool_input: { file_path: join(repo.root, "notes.txt") } })).status).toBe(0);

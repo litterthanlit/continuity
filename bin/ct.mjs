@@ -17,7 +17,7 @@ registerHooks("./loader-hooks.mjs", import.meta.url, {
 
 // 1. Resolve the user's repo layout (plain TS, no JSX — needs no tsconfig).
 const bootstrap = register({ tsconfig: false });
-const { BUILD_DIR, PROJECTS_DIR } = await import(pathToFileURL(join(PKG_ROOT, "src", "paths.ts")).href);
+const { BUILD_DIR, INVALID_WORK_DIR, PROJECTS_DIR } = await import(pathToFileURL(join(PKG_ROOT, "src", "paths.ts")).href);
 await bootstrap();
 
 // 2. A tsconfig for everything tsx compiles from here on: the user's projects
@@ -39,16 +39,21 @@ const tsconfig = {
   },
   include: [`${projects}/**/*`, `${projects}/*/.continuity/**/*`],
 };
-const tsconfigPath = join(tsconfigDir, "tsconfig.json");
-mkdirSync(tsconfigDir, { recursive: true });
-const next = JSON.stringify(tsconfig, null, 2) + "\n";
-let prev = "";
-try {
-  prev = readFileSync(tsconfigPath, "utf8");
-} catch {
-  /* first run */
+// Let init report an invalid folder before writing the generated tsconfig into it.
+if (process.argv[2] === "init" && INVALID_WORK_DIR) {
+  register({ tsconfig: false });
+} else {
+  const tsconfigPath = join(tsconfigDir, "tsconfig.json");
+  mkdirSync(tsconfigDir, { recursive: true });
+  const next = JSON.stringify(tsconfig, null, 2) + "\n";
+  let prev = "";
+  try {
+    prev = readFileSync(tsconfigPath, "utf8");
+  } catch {
+    /* first run */
+  }
+  if (prev !== next) writeFileSync(tsconfigPath, next);
+  register({ tsconfig: tsconfigPath });
 }
-if (prev !== next) writeFileSync(tsconfigPath, next);
-register({ tsconfig: tsconfigPath });
 
 await import(pathToFileURL(join(PKG_ROOT, "src", "cli", "index.ts")).href);
