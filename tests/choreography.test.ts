@@ -1,8 +1,10 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import sharp from "sharp";
 import { afterAll, describe, expect, it } from "vitest";
 import { buildProject } from "../src/build/build.js";
 import { serveDir, withBrowser } from "../src/cli/lib/browser.js";
+import { captureFrames } from "../src/cli/lib/frames.js";
 import { MotionBuilder } from "../src/motion/dsl.js";
 import { compileScene, sampleScene, styleOf } from "../src/motion/evaluate.js";
 import { PKG_ROOT } from "../src/paths.js";
@@ -96,6 +98,44 @@ it("blocks dangling links during build", async () => {
   expect(b.ok).toBe(false);
   expect(b.findings).toContainEqual(expect.objectContaining({ rule: "connection-target", element: "s.wire" }));
 });
+
+it.skipIf(process.env.CT_SLOW !== "1")("keeps a hidden shot's shutter filters out of the picture", async () => {
+  const root = join(PKG_ROOT, "build");
+  mkdirSync(root, { recursive: true });
+  const dir = mkdtempSync(join(root, "ct-hidden-"));
+  dirs.push(dir);
+  const srcDir = join(dir, "source");
+  mkdirSync(join(srcDir, "scenes"), { recursive: true });
+  writeFileSync(join(srcDir, "storyboard.json"), JSON.stringify({
+    title: "Hidden shutter", format: { aspect: "16:9", fps: 60 },
+    scenes: [{ id: "paper", intent: "Clean paper", duration: 1 }, { id: "orbit", intent: "Moving ink", duration: 2 }],
+  }));
+  writeFileSync(join(srcDir, "scenes/paper.tsx"), `
+    /** @jsxImportSource preact */
+    import { scene, Stage } from "continuity";
+    export default scene({view: () => <Stage grain={false} style={{background:"white"}}/>});
+  `);
+  writeFileSync(join(srcDir, "scenes/orbit.tsx"), `
+    /** @jsxImportSource preact */
+    import { scene, Stage, El } from "continuity";
+    export default scene({
+      view: () => <Stage grain={false} style={{background:"white"}}>
+        <El ct="dot" style={{position:"absolute",left:864,top:444,width:192,height:192,background:"black",borderRadius:"50%"}}/>
+      </Stage>,
+      motion(m) {
+        m.orbit("dot", {radius:[680,394],phase:210,sweep:210,depth:.18,stack:110,duration:2,ease:"out"});
+      }
+    });
+  `);
+  const b = await buildProject("hidden", { srcDir, outDir: join(dir, "out") });
+  expect(b.findings).toEqual([]);
+  const shots = await captureFrames("hidden", [0.5, 1.1], join(dir, "shots"), "t", b.dir);
+  // Inspect the actual compositor output. Hit testing already calls the next
+  // shot invisible even when its SVG Gaussian blur leaks a dark patch.
+  const mins = await Promise.all(shots.map(async f => (await sharp(f.file).stats()).channels[0].min));
+  expect(mins[0]).toBe(255);
+  expect(mins[1]).toBeLessThan(32);
+}, 60_000);
 
 it.skipIf(process.env.CT_SLOW !== "1")("keeps both ends attached after camera transforms and reverse seeks", async () => {
   const b = await connected("star");
