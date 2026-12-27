@@ -59,13 +59,13 @@ function sources(slug: string, target: string) {
   return { dir, movie, video: join(dir, name), digest: review.digest, draft: it.render.draft, iteration: it.n };
 }
 
-export async function compareBoard(slug: string, target: string) {
+export async function compareBoard(slug: string, target: string, format: "mp4" | "webm" = "mp4") {
   const { dir, movie, video, digest, draft, iteration } = sources(slug, target);
   const dest = mkdtempSync(join(dir, "board-compare-"));
   const page = join(dest, "index.html");
   try {
     const scratch = mkdtempSync(join(dest, ".encode-"));
-    const html = await comparisonPage(scratch, slug, movie, video, draft);
+    const html = await comparisonPage(scratch, slug, movie, video, draft, format);
     rmSync(scratch, { recursive: true, force: true });
     const temp = join(dest, ".index.html");
     writeFileSync(temp, html, { flag: "wx", mode: 0o600 });
@@ -76,6 +76,7 @@ export async function compareBoard(slug: string, target: string) {
     return {
       ok: true,
       page,
+      format,
       iteration,
       draft,
       renderDigest: digest,
@@ -94,14 +95,16 @@ export async function compareBoard(slug: string, target: string) {
 export const boardCompare: Command = {
   name: "board-compare",
   summary: "Compare a drawn animatic with the reviewed MP4 in one offline frame player.",
-  usage: "ct board-compare <project> --animatic <drawn-study-digest> [--json]",
-  flags: { animatic: "string", json: "boolean" },
+  usage: "ct board-compare <project> --animatic <drawn-study-digest> [--format mp4|webm] [--json]",
+  flags: { animatic: "string", format: "string", json: "boolean" },
   positionals: 1,
   async run(a) {
     const slug = requireSlug(a),
       target = flagStr(a, "animatic");
     if (!target) throw new UsageError("Pass --animatic with the digest printed by ct animatic " + slug + " --drawn.");
-    const result = await compareBoard(slug, target);
+    const format = flagStr(a, "format") ?? "mp4";
+    if (format !== "mp4" && format !== "webm") throw new UsageError("Choose --format mp4 or webm for the embedded video.");
+    const result = await compareBoard(slug, target, format);
     emitResult(result);
     if (flagBool(a, "json")) log(JSON.stringify(result, null, 2));
     else {

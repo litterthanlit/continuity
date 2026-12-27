@@ -39,6 +39,7 @@ export function playerHtml(
     audio: boolean;
     draft: boolean;
   },
+  format: "mp4" | "webm" = "mp4",
 ) {
   const template = readFileSync(new URL("./board-comparison.html", import.meta.url), "utf8");
   const values: Record<string, string> = {
@@ -48,8 +49,27 @@ export function playerHtml(
       .replaceAll("<", "&lt;"),
     DATA: JSON.stringify(data).replaceAll("<", "\\u003c"),
     VIDEO: video,
+    FORMAT: format,
   };
-  return template.replace(/@@(FONT|LICENSE|DATA|VIDEO)@@/g, (_, key) => values[key]);
+  return template.replace(/@@(FONT|LICENSE|DATA|VIDEO|FORMAT)@@/g, (_, key) => values[key]);
+}
+
+// WebM carries duration in a track tag and usually omits nb_frames. Count packets
+// in our own CFR output. Audio padding must not hide a missing final video frame.
+async function checkPair(file: string, plan: Plan) {
+  const tracks = await run(process.env.HYPERFRAMES_FFPROBE_PATH || "ffprobe", [
+    "-v", "error", "-count_packets", "-show_entries", "stream=codec_type,duration,nb_read_packets:stream_tags=duration", "-of", "json", file,
+  ]);
+  if (tracks.code) throw Error("Could not verify the comparison tracks.");
+  type Track = { codec_type: string; duration?: string; nb_read_packets: string; tags?: { DURATION?: string } };
+  const streams: Track[] = JSON.parse(tracks.stdout).streams;
+  const v = streams.find(s => s.codec_type === "video");
+  const stamp = v?.duration ?? v?.tags?.DURATION;
+  const duration = stamp?.split(":").reduce((seconds, value) => seconds * 60 + Number(value), 0) ?? NaN;
+  if (!Number.isFinite(duration) || Math.abs(duration - plan.frames / plan.fps) > 0.0015)
+    throw Error("The comparison video track does not cover every frame.");
+  checkTimeline(plan, { ...await probe(file), frames: Number(v?.nb_read_packets), duration }, 2);
+  return streams.some(s => s.codec_type === "audio");
 }
 
 /** One decoder keeps both views locked even during a seek. The film occupies
@@ -60,12 +80,16 @@ export async function comparisonPage(
   movie: AnimaticPlan & { video: string },
   file: string,
   draft: boolean,
+  format: "mp4" | "webm",
 ) {
   const { fps, frames, shots, aspect } = movie;
   const [film, drawing] = await Promise.all([probe(file), probe(movie.video)]);
   for (const info of [film, drawing]) checkTimeline(movie, info);
   const { width, height } = drawing;
-  const paired = join(dir, "paired.mp4");
+  const paired = join(dir, "paired." + format);
+  const codec = format === "mp4"
+    ? ["-c:a", "copy", "-c:v", "libx264", "-crf", "20", "-maxrate", "1380k", "-bufsize", "2700k", "-preset", "fast", "-movflags", "+faststart"]
+    : ["-c:a", "libopus", "-b:a", "128k", "-c:v", "libvpx-vp9", "-crf", "29", "-b:v", "0", "-row-mt", "1", "-cpu-used", "4", "-avoid_negative_ts", "disabled"];
   const centres = shots.map(({ from, to }) => Math.floor((from + to) / 2));
   const picks = [...new Set(centres)].sort((a, b) => a - b);
   const select = picks.map((n) => "eq(n," + n + ")").join("+");
@@ -86,23 +110,14 @@ export async function comparisonPage(
   const r = await ffmpeg([
     "-v", "error", "-nostdin", "-xerror", "-threads", "2", "-i", file, "-threads", "1", "-i", movie.video,
     "-filter_complex_threads", "2", "-filter_complex", graph, "-map", "[pair]", "-map", "0:a:0?",
-    "-map_metadata", "-1", "-map_metadata:s", "-1", "-map_chapters", "-1", "-c:a", "copy", "-c:v", "libx264",
+    "-map_metadata", "-1", "-map_metadata:s", "-1", "-map_chapters", "-1", ...codec,
     // vstack can end the container at the start of the final frame on a silent clip.
     "-r", String(fps), "-fps_mode", "cfr", "-threads", "2", "-g", String(fps), "-pix_fmt", "yuv420p",
-    "-crf", "20", "-maxrate", "1380k", "-bufsize", "2700k", "-preset", "fast",
-    "-colorspace", "bt709", "-color_trc", "bt709", "-color_primaries", "bt709", "-movflags", "+faststart", paired,
+    "-colorspace", "bt709", "-color_trc", "bt709", "-color_primaries", "bt709", paired,
     "-map", "[thumbs]", "-fps_mode", "vfr", "-threads", "1", "-q:v", "3", join(dir, "%d.jpg"),
   ]);
   if (r.code) throw Error("Could not encode the comparison. " + r.stderr.slice(-600));
-  checkTimeline(movie, await probe(paired), 2);
-  const tracks = await run(process.env.HYPERFRAMES_FFPROBE_PATH || "ffprobe", [
-    "-v", "error", "-show_entries", "stream=codec_type,duration", "-of", "json", paired,
-  ]);
-  if (tracks.code) throw Error("Could not verify the comparison tracks.");
-  const streams: { codec_type: string; duration: string }[] = JSON.parse(tracks.stdout).streams;
-  const duration = Number(streams.find(s => s.codec_type === "video")?.duration);
-  if (!Number.isFinite(duration) || Math.abs(duration * fps - frames) > 0.01)
-    throw Error("The comparison video track does not cover every frame.");
+  const audio = await checkPair(paired, movie);
   const chapters = shots
     .map(({ id, from, to }, i) => ({
       id,
@@ -120,6 +135,6 @@ export async function comparisonPage(
     height,
     chapters,
     draft,
-    audio: streams.some(s => s.codec_type === "audio"),
-  });
+    audio,
+  }, format);
 }

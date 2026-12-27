@@ -419,6 +419,8 @@ Open the printed HTML file offline. **Compare** plays the drawing and reviewed
 MP4 on a single clock. Switch to **Film** or **Storyboard** without losing your
 place. Select a shot, step with ← / → or hold Shift to jump between shots.
 The film's soundtrack plays in all three views when present. Press M to mute.
+The default embeds H.264 in MP4. For browsers without H.264 support, export with
+`--format webm` (VP9 and Opus). Either way you get one offline HTML file.
 
 The export contains the pictures, soundtrack, project slug, panel IDs and timing.
 Check those before sharing. Private review notes stay local. The command accepts

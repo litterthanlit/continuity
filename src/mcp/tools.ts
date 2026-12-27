@@ -319,9 +319,13 @@ export function registerTools(server: McpServer, ws: Workspace) {
     {
       title: "Compare drawings with the reviewed film",
       description: "After video_review, pair the current master cut with an exact drawn study in a single offline HTML player. Includes the pictures and film audio. Leaves timing evidence, approvals and release unchanged.",
-      inputSchema: z.strictObject({ slug, animatic: sha.describe("Full digest from animatic with drawn=true") }),
+      inputSchema: z.strictObject({
+        slug, animatic: sha.describe("Full digest from animatic with drawn=true"),
+        format: z.enum(["mp4", "webm"]).optional().describe("Embedded video. Choose webm for browsers without H.264 playback."),
+      }),
     },
-    async ({ slug, animatic }, ctx) => ct(ws, ctx, ["board-compare", slug, ...flag("animatic", animatic)], { key: slug }),
+    async ({ slug, animatic, format }, ctx) =>
+      ct(ws, ctx, ["board-compare", slug, ...flag("animatic", animatic), ...flag("format", format)], { key: slug }),
   );
 
   server.registerTool(

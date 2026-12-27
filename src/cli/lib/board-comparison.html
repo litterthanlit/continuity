@@ -109,10 +109,10 @@ footer{margin-top:18px;color:#92959a;font-size:12px}
 <span class="meta"></span>
 </header>
 <section class="screen" aria-label="Board comparison">
-<div><span class="tag" id="source"></span><div class="window"><video src="data:video/mp4;base64,@@VIDEO@@" playsinline preload="auto" aria-label="Reviewed video"></video><canvas class="film" aria-label="Film at the same instant"></canvas></div></div>
+<div><span class="tag" id="source"></span><div class="window"><video src="data:video/@@FORMAT@@;base64,@@VIDEO@@" playsinline preload="auto" aria-label="Reviewed video"></video><canvas class="film" aria-label="Film at the same instant"></canvas></div></div>
 <div class="board"><span class="tag">Drawn storyboard</span><div class="window"><canvas aria-label="Drawn storyboard at the same instant"></canvas></div></div>
 </section>
-<p id="failure" hidden>This browser could not decode the embedded H.264 video. Try opening the file in Chrome or Safari.</p>
+<p id="failure" role="alert" hidden>This browser could not decode the embedded @@FORMAT@@ video. Try another browser or export the player in the other format.</p>
 <nav aria-label="Playback">
 <div class="rail"><div class="track"><div id="played"></div></div><input aria-label="Frame" id="scrub" type="range" min="0" max="0" step="1" value="0"></div>
 <div class="control">
@@ -224,7 +224,8 @@ function toggle() {
   video.play().catch(e => { if(e.name !== 'AbortError') $('#failure').hidden = false });
 }
 function onFrame(now, info) {
-  if (!video.paused && !video.seeking) show(Math.floor((info?.mediaTime ?? video.currentTime) * fps + 0.0001));
+  // WebM presentation timestamps are rounded to the nearest millisecond.
+  if (!video.paused && !video.seeking) show(info ? Math.round(info.mediaTime * fps) : Math.floor(video.currentTime * fps));
   paint();
   if (video.requestVideoFrameCallback) video.requestVideoFrameCallback(onFrame);
   else if (!video.paused) requestAnimationFrame(onFrame);
