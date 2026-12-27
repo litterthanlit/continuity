@@ -1,0 +1,512 @@
+{
+  "version": 1,
+  "draw": {
+    "spark.glint": "spark.svg",
+    "station.craft": "craft.svg",
+    "meet.mark": "mark.svg",
+    "orbit.dial": "dial.svg",
+    "orbit.compass": "point.svg",
+    "orbit.clock": "clock.svg",
+    "orbit.angle": "angle.svg",
+    "sky.city": "preview.svg",
+    "sky.glint": "spark.svg",
+    "earth.earth": "earth.jpg",
+    "sign.mark": "mark.svg",
+    "reminder.cursor": "pointer.svg",
+    "reminder.check": "tick.svg",
+    "reminder.forecast": "preview.svg",
+    "reminder.navigator": "bearing.svg",
+    "reminder.glint": "spark.svg"
+  },
+  "assets": {
+    "spark.glint": {
+      "kind": "graphic",
+      "brief": "One warm pinpoint with a soft halo. Leave the letterforms clear throughout the pass.",
+      "source": "Original Passage artwork",
+      "rights": "Original vector work for the project",
+      "file": "lib/sky.tsx",
+      "sha256": "185aa65728f717ec0ef89c1a52e5c89e7e3034829a5e4d2119ee7d1ae2cc865a"
+    },
+    "station.craft": {
+      "kind": "illustration",
+      "brief": "Separate copper solar wings from pale pressurised modules on an angled truss. Leave the left side for the answer.",
+      "source": "Original Passage artwork",
+      "rights": "Original vector work for the project",
+      "file": "lib/station.tsx",
+      "sha256": "4cf8f4b7fe0c7a370353cfe01f341ccff254a9972adffc5da091cdfa6277d4ca"
+    },
+    "meet.mark": {
+      "kind": "graphic",
+      "brief": "Carry the point of light around a tilted orbit. Retain the same silhouette on the orange end card.",
+      "source": "Original Passage artwork",
+      "rights": "Original vector work for the project",
+      "file": "lib/lockup.tsx",
+      "sha256": "b1f16650e1ecc57fa3febffb75eb9a1b4988839ad2fc765ae6b7c6498815617a"
+    },
+    "orbit.dial": {
+      "kind": "ui",
+      "brief": "Keep the clock upright and ahead of the instruments. The orange stroke traces a pass around the printed scale.",
+      "source": "Original Passage artwork",
+      "rights": "Original vector work for the project",
+      "file": "lib/instruments.tsx",
+      "sha256": "41299ccdaaaa46e47b7cc14eb84f1fb394cae29a152a0af059854972ee12be1a"
+    },
+    "sky.city": {
+      "kind": "illustration",
+      "brief": "Draw a river, lit windows, steel bridge and distant hills. Separate the planes so the tilt has depth.",
+      "source": "Original Passage artwork",
+      "rights": "Original vector work for the project",
+      "file": "lib/sky.tsx",
+      "sha256": "185aa65728f717ec0ef89c1a52e5c89e7e3034829a5e4d2119ee7d1ae2cc865a"
+    },
+    "earth.earth": {
+      "kind": "footage",
+      "brief": "Use a wide aurora time-lapse. Leave the first moment clear and set the payoff over the dark lower left.",
+      "source": "NASA JSC Earth Science and Remote Sensing Unit, ISS057-E-86930 to ISS057-E-87079",
+      "rights": "Public domain US government photography. See assets/CREDITS.md for attribution, alterations and use guidance.",
+      "file": "assets/earth.mp4",
+      "sha256": "09fd46c07a6598da16912a4a6ee150c20c278fcbafac6e8d3701fd3792316d4c"
+    },
+    "sign.mark": {
+      "kind": "graphic",
+      "brief": "Carry the point of light around a tilted orbit. Retain the same silhouette on the orange end card.",
+      "source": "Original Passage artwork",
+      "rights": "Original vector work for the project",
+      "file": "lib/lockup.tsx",
+      "sha256": "b1f16650e1ecc57fa3febffb75eb9a1b4988839ad2fc765ae6b7c6498815617a"
+    },
+    "reminder.forecast": {
+      "kind": "ui",
+      "brief": "Use the same exterior in the preview and the following shot. Open the window to the edges while the star drifts left.",
+      "source": "Original Passage artwork",
+      "rights": "Original vector work for the project",
+      "file": "lib/forecast.tsx",
+      "sha256": "2a54d3e41c36efaaf08c015425b19cef6402a74428a80e04104c29c61e1b8d6b"
+    },
+    "reminder.navigator": {
+      "kind": "ui",
+      "brief": "Bring the compass from the dial into the left window. Point the warm end of its needle northwest.",
+      "source": "Original Passage artwork",
+      "rights": "Original vector work for the project",
+      "file": "lib/forecast.tsx",
+      "sha256": "2a54d3e41c36efaaf08c015425b19cef6402a74428a80e04104c29c61e1b8d6b"
+    }
+  },
+  "panels": [
+    {
+      "id": "spark",
+      "scene": "spark",
+      "focus": "glint",
+      "frames": [
+        {
+          "at": "start",
+          "place": {
+            "glint": {
+              "box": [5, 29, 6, 11],
+              "layer": 2
+            },
+            "that": [9, 36, 60, 18]
+          },
+          "focus": "glint"
+        },
+        {
+          "at": "track",
+          "place": {
+            "glint": {
+              "box": [59, 10, 7, 12],
+              "bend": [-2, -10]
+            },
+            "star": [9, 54, 30, 20]
+          },
+          "focus": "star"
+        },
+        {
+          "at": "dive",
+          "place": {
+            "glint": {
+              "box": [76, 36, 10, 18],
+              "bend": [3, -5]
+            }
+          },
+          "focus": "glint"
+        }
+      ],
+      "camera": {
+        "move": "push",
+        "to": "glint"
+      },
+      "sound": [
+        {
+          "at": "that",
+          "cue": "Bell hit"
+        }
+      ]
+    },
+    {
+      "id": "station",
+      "scene": "station",
+      "focus": "craft",
+      "frames": [
+        {
+          "at": "start",
+          "place": {
+            "craft": [67, 28, 23, 26]
+          },
+          "focus": "craft"
+        },
+        {
+          "at": 1,
+          "place": {
+            "craft": {
+              "box": [46, 11, 52, 73],
+              "bend": [2, -3]
+            },
+            "title": [8, 28, 37, 42]
+          },
+          "focus": "title"
+        }
+      ],
+      "camera": {
+        "move": "pull"
+      },
+      "sound": [
+        {
+          "at": "open",
+          "cue": "Bass arrives"
+        }
+      ]
+    },
+    {
+      "id": "meet",
+      "scene": "meet",
+      "focus": "name",
+      "frames": [
+        {
+          "at": "start",
+          "place": {
+            "mark": [59, 25, 24, 43]
+          },
+          "focus": "mark"
+        },
+        {
+          "at": 0.55,
+          "focus": "mark",
+          "place": {
+            "mark": {
+              "box": [18, 33, 19, 34],
+              "bend": [0, -4]
+            }
+          }
+        },
+        {
+          "at": 0.8,
+          "place": {
+            "name": [38, 32, 45, 22],
+            "job": [39, 58, 47, 9]
+          },
+          "focus": "name"
+        }
+      ]
+    },
+    {
+      "id": "orbit",
+      "scene": "orbit",
+      "focus": "time",
+      "frames": [
+        {
+          "at": "start",
+          "place": {
+            "dial": {
+              "box": [29, 13, 42, 74],
+              "layer": 3
+            },
+            "compass": {
+              "box": [44, 78, 11, 20],
+              "layer": -1
+            },
+            "clock": {
+              "box": [15, 23, 9, 16],
+              "layer": -2
+            },
+            "angle": {
+              "box": [76, 23, 9, 16],
+              "layer": -2
+            }
+          },
+          "focus": "dial"
+        },
+        {
+          "at": "clock",
+          "place": {
+            "dial": [34, 22, 32, 56],
+            "time": {
+              "box": [40, 44, 21, 12],
+              "layer": 4
+            },
+            "compass": {
+              "box": [29, 8, 9, 16],
+              "bend": [-16, 3],
+              "layer": 0
+            },
+            "clock": {
+              "box": [78, 40, 11, 20],
+              "bend": [0, -29],
+              "layer": 1
+            },
+            "angle": {
+              "box": [27, 69, 12, 21],
+              "bend": [14, 15],
+              "layer": 2
+            }
+          },
+          "focus": "time"
+        },
+        {
+          "at": 3.2,
+          "focus": "time",
+          "place": {
+            "dial": [10, 14, 40, 71],
+            "time": [18, 43, 24, 14],
+            "compass": {
+              "box": [55, 16, 10, 18],
+              "bend": [4, -3]
+            },
+            "clock": {
+              "box": [55, 41, 10, 18],
+              "bend": [0, 2]
+            },
+            "angle": {
+              "box": [55, 66, 10, 18],
+              "bend": [0, 9]
+            }
+          }
+        },
+        {
+          "at": "read",
+          "place": {
+            "when": {
+              "box": [24, 33, 14, 7],
+              "layer": 4
+            },
+            "place": {
+              "box": [20, 59, 21, 7],
+              "layer": 4
+            },
+            "direction": [68, 16, 23, 7],
+            "bearing": [68, 24, 24, 9],
+            "span": [68, 41, 21, 7],
+            "length": [68, 49, 20, 9],
+            "altitude": [68, 66, 24, 7],
+            "peak": [68, 74, 16, 9]
+          },
+          "focus": "bearing"
+        }
+      ],
+      "camera": {
+        "move": "orbit",
+        "to": "dial",
+        "why": "The clock stays upright while three instruments sweep into place."
+      },
+      "sound": [
+        {
+          "at": "spin",
+          "cue": "Interlocking plucks"
+        }
+      ],
+      "question": "Can you still pick out the time after the instruments dock?"
+    },
+    {
+      "id": "reminder",
+      "scene": "reminder",
+      "focus": "action",
+      "frames": [
+        {
+          "at": "tap",
+          "place": {
+            "time": [30, 22, 42, 25],
+            "action": [32, 53, 36, 14],
+            "cursor": {
+              "box": [63, 61, 4, 9],
+              "layer": 5
+            },
+            "navigator": {
+              "box": [-1, 20, 23, 60],
+              "layer": -1
+            },
+            "forecast": {
+              "box": [77, 20, 23, 60],
+              "layer": -2
+            },
+            "glint": {
+              "box": [85, 32, 7, 12],
+              "layer": 2
+            }
+          },
+          "focus": "cursor"
+        },
+        {
+          "at": 1.18,
+          "place": {
+            "action": null,
+            "result": [29, 52, 42, 16],
+            "cursor": null,
+            "check": {
+              "box": [30, 57, 3.8, 6.8],
+              "layer": 4
+            }
+          },
+          "focus": "result"
+        },
+        {
+          "at": "leave",
+          "focus": "forecast",
+          "place": {
+            "navigator": [-4, 20, 23, 60]
+          }
+        },
+        {
+          "at": "end",
+          "focus": "glint",
+          "place": {
+            "time": null,
+            "result": null,
+            "check": null,
+            "navigator": null,
+            "forecast": [0, 0, 100, 100],
+            "glint": {
+              "box": [5, 30, 6, 11],
+              "bend": [-3, -4]
+            }
+          }
+        }
+      ],
+      "sound": [
+        {
+          "at": "tap",
+          "cue": "Tap"
+        }
+      ],
+      "camera": {
+        "move": "push",
+        "to": "forecast",
+        "why": "Open the preview into the same skyline. Hold the confirmation before the camera moves."
+      }
+    },
+    {
+      "id": "sky",
+      "scene": "sky",
+      "focus": "glint",
+      "frames": [
+        {
+          "at": "start",
+          "place": {
+            "city": {
+              "box": [0, 0, 100, 100],
+              "layer": -2
+            },
+            "glint": [5, 30, 6, 11],
+            "look": [19, 31, 65, 16]
+          },
+          "focus": "look"
+        },
+        {
+          "at": 2,
+          "place": {
+            "city": [0, 8, 100, 100],
+            "glint": {
+              "box": [55, 8, 6, 11],
+              "bend": [0, -7]
+            }
+          },
+          "focus": "glint"
+        },
+        {
+          "at": "breath",
+          "place": {
+            "glint": {
+              "box": [82, 23, 7, 12],
+              "bend": [0, -4]
+            },
+            "city": [0, 25, 100, 100],
+            "look": null
+          },
+          "focus": "glint"
+        }
+      ],
+      "camera": {
+        "move": "tilt"
+      }
+    },
+    {
+      "id": "earth",
+      "scene": "earth",
+      "focus": "earth",
+      "frames": [
+        {
+          "at": "start",
+          "place": {
+            "earth": [0, 0, 100, 100]
+          },
+          "focus": "earth"
+        },
+        {
+          "at": "wave",
+          "place": {
+            "wave": [7, 69, 36, 14]
+          },
+          "focus": "wave"
+        }
+      ],
+      "sound": [
+        {
+          "at": "lift",
+          "cue": "Strings open"
+        }
+      ],
+      "question": "Does the change of viewpoint make the opening feel different?"
+    },
+    {
+      "id": "sign",
+      "scene": "sign",
+      "focus": "name",
+      "frames": [
+        {
+          "at": "start",
+          "place": {
+            "mark": [36, 25, 28, 50]
+          },
+          "focus": "mark"
+        },
+        {
+          "at": 0.35,
+          "focus": "mark",
+          "place": {
+            "mark": {
+              "box": [18, 33, 19, 34],
+              "bend": [0, -4]
+            }
+          }
+        },
+        {
+          "at": "hold",
+          "place": {
+            "name": [38, 32, 45, 22],
+            "call": [39, 58, 47, 9]
+          },
+          "focus": "name"
+        }
+      ],
+      "sound": [
+        {
+          "at": "resolve",
+          "cue": "Last statement of the motif"
+        }
+      ],
+      "camera": {
+        "move": "push",
+        "to": "mark",
+        "why": "Finish with an ink mark on a full tangerine field. The dark thumbnails show placement only."
+      }
+    }
+  ]
+}

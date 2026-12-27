@@ -85,6 +85,25 @@ Build locally with `docker build -t continuity .` (`--target toolchain` for the 
 
 ## Art direction and encoded review
 
+### Passage · Wave back
+
+![A light over the hills, the station, the app, a local pass, a reminder, the skyline, the view from orbit and the end card](docs/passage-study.jpg)
+
+[Passage](projects/passage/treatment.md) is a 30-second launch for a fictional
+skywatching app. Follow one point of light from an illustrated night sky through
+the product and back into orbit. The checkout includes the drawings, two pilot
+treatments, eight editable scenes, an original score and a time-lapse made from
+[150 photographs taken aboard the station](projects/passage/assets/CREDITS.md).
+
+Replay the drawings and compare the dial treatments before rendering the film.
+
+```sh
+pnpm -s ct animatic passage --drawn
+pnpm -s ct direction passage --scene orbit --a material --b cinematic --at 1.5
+pnpm -s ct check passage --deep
+pnpm -s ct render passage --resolution 4k --workers 2
+```
+
 ### Industrial study · Tempo T–01
 
 ![Tempo dial, display, body and closing lockup](docs/tempo-study.jpg)
