@@ -182,6 +182,12 @@ it("never substitutes today's movie for a missing or ambiguous snapshot", async 
   const snapshot = "c".repeat(64);
   await expect(animatic.run({ _: ["test"], flags: { snapshot } })).rejects.toThrow("No matching intact");
   await expect(animatic.run({ _: ["test"], flags: { snapshot, cut: "15" } })).rejects.toThrow("identifies the cut");
+  await expect(animatic.run({ _: ["test"], flags: { snapshot, drawn: true } })).rejects.toThrow("--drawn");
+});
+
+it("names every panel that needs a drawing before a drawing-only comparison", () => {
+  const a = fixture(film(30));
+  expect(() => animaticPlan(a, { drawn: true })).toThrow(/opening.*closing/);
 });
 
 it.skipIf(process.env.CT_SLOW !== "1")(
@@ -225,7 +231,7 @@ it.skipIf(process.env.CT_SLOW !== "1")(
     expect(movie.shots.map((s: { source: string }) => s.source)).toEqual(["planned", "built"]);
     expect(movie.frames).toBe(30);
     // A red frame confirms that the actual scene played rather than the drawn pose.
-    const { stdout: pixel } = await exec(
+    const pixelAtSignoff = async (video: string) => (await exec(
       process.env.HYPERFRAMES_FFMPEG_PATH || "ffmpeg",
       [
         "-threads",
@@ -235,7 +241,7 @@ it.skipIf(process.env.CT_SLOW !== "1")(
         "-ss",
         "1",
         "-i",
-        movie.video,
+        video,
         "-frames:v",
         "1",
         "-vf",
@@ -247,7 +253,8 @@ it.skipIf(process.env.CT_SLOW !== "1")(
         "-",
       ],
       { encoding: "buffer" },
-    );
+    )).stdout;
+    const pixel = await pixelAtSignoff(movie.video);
     expect(pixel[0]).toBeGreaterThan(220);
     expect(pixel[1]).toBeLessThan(30);
     const { measureAudio } = await import("../src/cli/lib/review.js");
@@ -276,6 +283,16 @@ it.skipIf(process.env.CT_SLOW !== "1")(
     expect(readAnimatic(a)?.digest).toBe(movie.digest);
     expect(pastAnimatic("mixed", movie.digest)?.frames).toBe(30);
     expect(readFileSync(movie.manifest, "utf8")).not.toContain(root);
+    // A comparison uses the drawn signoff and leaves the timing review untouched.
+    const drawn = JSON.parse((await exec(process.execPath, ["bin/ct.mjs", "animatic", "mixed", "--drawn", "--json"], {
+      env: { ...process.env, CT_ROOT: root },
+    })).stdout);
+    expect(drawn).toMatchObject({ boardDigest: movie.boardDigest, study: "drawn", frames: movie.frames });
+    expect(drawn.shots.map((s: { source: string }) => s.source)).toEqual(["planned", "planned"]);
+    expect((await pixelAtSignoff(drawn.video))[0]).toBeLessThan(160);
+    expect(drawn.digest).not.toEqual(movie.digest);
+    expect(pastAnimatic("mixed", drawn.digest)?.study).toBe("drawn");
+    expect(readAnimatic(a)?.digest).toBe(movie.digest);
     writeFileSync(movie.video, "edited");
     expect(pastAnimatic("mixed", movie.digest)).toBeUndefined();
     expect(() => readAnimatic(a)).toThrow(/evidence changed/);

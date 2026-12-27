@@ -304,10 +304,14 @@ export function registerTools(server: McpServer, ws: Workspace) {
     {
       title: "Render a silent animatic",
       description: "Build a timed storyboard MP4 and local frame player. Inspect warnings, cues and missing shots. Review timing only, never release this file.",
-      inputSchema: z.strictObject({ ...shape, snapshot: sha.optional().describe("Reopen the original animatic by digest without rendering") }),
+      inputSchema: z.strictObject({
+        ...shape,
+        drawn: z.boolean().optional().describe("Compare an entirely drawn board with the finished film. Leaves timing review unchanged."),
+        snapshot: sha.optional().describe("Reopen the original animatic by digest without rendering"),
+      }),
     },
-    async ({ slug, cut, aspect, snapshot }, ctx) =>
-      ct(ws, ctx, ["animatic", slug, ...flag("cut", cut), ...flag("aspect", aspect), ...flag("snapshot", snapshot)], { key: slug }),
+    async ({ slug, cut, aspect, drawn, snapshot }, ctx) =>
+      ct(ws, ctx, ["animatic", slug, ...flag("cut", cut), ...flag("aspect", aspect), ...flag("drawn", drawn), ...flag("snapshot", snapshot)], { key: slug }),
   );
 
   server.registerTool(

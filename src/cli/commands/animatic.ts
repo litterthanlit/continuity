@@ -59,11 +59,12 @@ export function readAnimatic(a: BoardArtifact): Animatic | undefined {
   if (!stat(pointer)?.isFile()) return;
   const target = JSON.parse(readFileSync(pointer, "utf8"));
   const result = typeof target === "string" && pastAnimatic(a.slug, target);
-  if (!result || result.boardDigest !== a.digest) throw Error("Animatic evidence changed. Run ct animatic and review it again.");
+  if (!result || result.study || result.boardDigest !== a.digest)
+    throw Error("Animatic evidence changed. Run ct animatic and review it again.");
   return result;
 }
 
-export async function renderAnimatic(a: BoardArtifact): Promise<Animatic> {
+export async function renderAnimatic(a: BoardArtifact, options: { drawn?: boolean } = {}): Promise<Animatic> {
   const root = folder(a.slug);
   mkdirSync(root, { recursive: true });
   const tmp = mkdtempSync(join(root, ".animatic-"));
@@ -71,7 +72,7 @@ export async function renderAnimatic(a: BoardArtifact): Promise<Animatic> {
   const scratch = buildDir(a.slug + "~" + basename(tmp));
   try {
     mkdirSync(dir);
-    const plan = animaticPlan(a);
+    const plan = animaticPlan(a, options);
     const { video, page, manifest } = files(dir);
     await encodeAnimatic(a, plan, scratch, video);
     writeFileSync(page, animaticPage(plan));
@@ -86,9 +87,12 @@ export async function renderAnimatic(a: BoardArtifact): Promise<Animatic> {
     } catch (e) {
       if (!pastAnimatic(a.slug, id)) throw e;
     }
-    const pointer = join(tmp, "current.json");
-    writeFileSync(pointer, JSON.stringify(id));
-    renameSync(pointer, join(root, a.digest + ".json"));
+    // Keep comparisons addressable by digest without changing timing evidence.
+    if (!plan.study) {
+      const pointer = join(tmp, "current.json");
+      writeFileSync(pointer, JSON.stringify(id));
+      renameSync(pointer, join(root, a.digest + ".json"));
+    }
     return { ...plan, ...files(destination), digest: id };
   } finally {
     rmSync(scratch, { recursive: true, force: true });
@@ -99,14 +103,18 @@ export async function renderAnimatic(a: BoardArtifact): Promise<Animatic> {
 export const animatic: Command = {
   name: "animatic",
   summary: "Play the storyboard in time with a silent draft MP4 and an offline frame player.",
-  usage: "ct animatic <project> [--cut 15] [--aspect 9:16] [--json] | --snapshot <digest> [--json]",
-  flags: { cut: "number", aspect: "string", snapshot: "string", json: "boolean" },
+  usage: "ct animatic <project> [--cut 15] [--aspect 9:16] [--drawn] [--json] | --snapshot <digest> [--json]",
+  flags: { cut: "number", aspect: "string", drawn: "boolean", snapshot: "string", json: "boolean" },
   positionals: 1,
   async run(a) {
     const slug = requireSlug(a), cut = flagNum(a, "cut"), aspect = flagStr(a, "aspect"), target = flagStr(a, "snapshot");
     if (target !== undefined && (cut !== undefined || aspect !== undefined))
       throw new UsageError("--snapshot identifies the cut and aspect already");
-    const movie = target === undefined ? await renderAnimatic(await boardArtifact(slug, cut, aspect)) : pastAnimatic(slug, target);
+    const drawn = flagBool(a, "drawn");
+    if (target !== undefined && drawn) throw new UsageError("--drawn builds a new study. Use --snapshot on its own to reopen one.");
+    const movie = target === undefined
+      ? await renderAnimatic(await boardArtifact(slug, cut, aspect), { drawn })
+      : pastAnimatic(slug, target);
     if (!movie) throw new UsageError("No matching intact animatic snapshot for this project");
     const result = { ...movie, ok: true };
     emitResult(result);

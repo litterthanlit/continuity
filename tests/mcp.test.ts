@@ -223,6 +223,9 @@ describe("MCP server (stdio)", () => {
     const plan = await call("animatic", { slug });
     expect(plan.structuredContent, plan.content[0].text).toMatchObject({ silent: true, frames: 420, boardDigest: packet.digest });
     const timing = plan.structuredContent?.digest;
+    const drawing = await call("animatic", { slug, drawn: true });
+    expect(drawing.structuredContent, drawing.content[0].text).toMatchObject({ study: "drawn", boardDigest: packet.digest });
+    expect(drawing.structuredContent?.digest).not.toEqual(timing);
     const note = await call("feedback", { slug, words: marker, animatic: timing, at: 5 });
     expect(note.structuredContent).toMatchObject({ iteration: null, planning: { board: packet.digest, animatic: timing } });
     expect(JSON.stringify(await call("feedback", { slug }))).not.toContain(marker);

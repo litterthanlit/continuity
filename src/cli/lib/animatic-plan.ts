@@ -90,13 +90,18 @@ function soundWindows(a: BoardArtifact, warnings: string[]) {
   return cues;
 }
 
-export function animaticPlan(a: BoardArtifact) {
+export function animaticPlan(a: BoardArtifact, { drawn = false }: { drawn?: boolean } = {}) {
   const {
     storyboard,
     board: { frames, fps, aspect },
   } = a.view;
   const timing = sceneTimings(storyboard);
   const warnings: string[] = [];
+  if (drawn) {
+    const missing = a.panels.filter((p) => p.status !== "drawn" || !p.poses.length);
+    if (missing.length) throw Error("--drawn needs a drawing for each panel. Add poses for " + missing.map((p) => p.id).join(", "));
+    warnings.push("Drawing study only. Timing review still uses the regular animatic.");
+  }
   const draft = draftStoryboard(storyboard, warnings);
   const cues = soundWindows(a, warnings);
   const shots: Shot[] = a.panels.map((p, index) => {
@@ -104,7 +109,7 @@ export function animaticPlan(a: BoardArtifact) {
     const i = draft.scenes.findIndex((s) => s.id === p.scene);
     const scene = draft.scenes[i];
     const start = timing.scenes[i].start;
-    const source = existsSync(join(projectDir(a.slug), "scenes", p.scene + ".tsx"))
+    const source = !drawn && existsSync(join(projectDir(a.slug), "scenes", p.scene + ".tsx"))
       ? "built"
       : p.status === "rough"
         ? "rough"
@@ -151,6 +156,7 @@ export function animaticPlan(a: BoardArtifact) {
     warnings.push("Fixed audio cues span a join. Check their accents after any retime, even at the same total length.");
   return {
     version: 1,
+    ...(drawn ? { study: "drawn" as const } : {}),
     boardDigest: a.digest,
     title: storyboard.title,
     seconds: a.view.seconds ?? null,
