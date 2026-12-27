@@ -145,6 +145,11 @@ audio, and builds a local player with mobile and frame-step controls. Add `--at 
 [agent guide](plugin/skills/continuity/SKILL.md#choose-a-direction-before-building-the-full-cut)
 for direction.json, cue sheets and scoring. Existing projects work without either JSON file.
 
+On the motion chart, green marks sustained movement in a small area, such as a
+pointer crossing a still interface. The white curve shows average change across
+the whole frame. Inspect both alongside the encode. Motion can be deliberate
+even where the average barely rises.
+
 For local MP4 sign-off run `ct check <slug> --deep`, `ct render <slug>`, then `ct review <slug>`.
 Inspect the final encode and pass `--playback full` to `ct score` after normal and muted mobile
 playback. Use `muted` for silent playback or `sampled` for frame inspection alone.
