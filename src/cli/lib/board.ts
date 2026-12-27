@@ -20,6 +20,7 @@ export interface BoardView {
 export interface Boards {
   file?: BoardFile;
   views: BoardView[];
+  layouts?: BoardView[];
   findings: Finding[];
 }
 type Pair = { seconds: number | null; aspect: Aspect };
@@ -126,12 +127,16 @@ export async function loadBoard(slug: string): Promise<Boards> {
       } else if (!cuts.includes(parseInt(layout))) fail("unknown cut " + layout + "; available cuts: " + (cuts.join(", ") || "none"));
     }
   }
+  for (const key of Object.keys(data.file.assets ?? {})) {
+    const [scene, id] = key.split(".");
+    if (!known.get(scene)?.elements.some((e) => e.id === id)) findings.push(error("unknown asset target " + key));
+  }
   for (const [key, name] of Object.entries(data.file.draw ?? {})) {
     const [scene, id] = key.split("."),
       sc = known.get(scene);
     if (!sc || !(sc.elements.some((e) => e.id === id) || Object.hasOwn(sc.text, id))) findings.push(error("unknown drawing target " + key));
     if (!artFile(dir, name)) findings.push(error("missing or linked board/art/" + name));
   }
-  for (const aspect of shapes) boardView(slug, data, { ...sb, format: { ...sb.format, aspect } }, music);
+  data.layouts = [...shapes].map((aspect) => boardView(slug, data, { ...sb, format: { ...sb.format, aspect } }, music));
   return data;
 }

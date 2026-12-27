@@ -323,6 +323,28 @@ Write `board/board.json` beside the film sources. Validate with `ct lint <slug> 
 
 Use one panel per shot in scene order. Poses advance strictly in time. Missing items carry through a panel, null removes an item, and each panel starts fresh. Start and end are inside transition overlaps on the clear side. A cut-specific layout wins over an aspect layout. Other shapes need their own drawings. Keep film assets outside the planning folder.
 
+### Planning art and footage
+
+Add an optional `assets` map alongside `draw` in `board/board.json`. Every key names a declared scene element. The brief appears on the annotated board and in the critic packet. Keep sourcing notes out of the brief. Source, rights and file details stay in the project and worklist, including in archived source files.
+
+```json
+{
+  "assets": {
+    "open.wing": {
+      "kind": "illustration",
+      "brief": "Draw a folding copper wing. Keep the hinges legible against the dark sky and leave the left third clear for the title.",
+      "source": "Studio drawing",
+      "rights": "Original artwork for this project",
+      "file": "lib/wing.tsx"
+    }
+  }
+}
+```
+
+Start with `kind` (illustration, photo, footage, cutout, graphic, ui or model) and `brief`. Run `ct assets <slug> --json` for every declared asset plus any unbriefed `media` element. The largest drawn width and height in each panel, layout and cut guide sourcing. Check camera crops and zoom separately. A sketch alone supplies no element measurements.
+
+Keep the final file under `assets/` or `lib/`. Inspect the file and verify its usage rights before copying the reported `actualSha256` into `sha256`. The command never changes a pin. Use `ct assets <slug> --require` (MCP `shot_assets` with `require: true`) to fail on an empty list, missing briefs, missing source or rights notes, or an unpinned, missing, empty, linked or changed file. This checks the listed bytes and the presence of notes. It cannot certify licensing, embedded dependencies, creative merit or use in the final edit. Continue to run `ct proof` and review the render.
+
 ## Moving groups and connections
 
 Draw the hub and all members around a common layout centre. In the example the hub and the

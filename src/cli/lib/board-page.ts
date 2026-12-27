@@ -70,6 +70,7 @@ export function boardPage(o: Page) {
     const notes = [
       p.focus && "Focus on " + p.focus,
       camera && ["Camera", camera.move, camera.to && "to " + camera.to, camera.why && "· " + camera.why].filter(Boolean).join(" "),
+      ...(p.artDirection ?? []).map(({ id, kind, brief }) => id + " · " + kind + " · " + brief),
       ...p.sound.map((c) => c.cue + " · " + c.at + " (" + (c.frame / fps).toFixed(2) + "s)"),
     ]
       .filter((s): s is string => !!s)

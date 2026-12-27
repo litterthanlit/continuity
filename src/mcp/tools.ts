@@ -276,6 +276,17 @@ export function registerTools(server: McpServer, ws: Workspace) {
   );
 
   server.registerTool(
+    "shot_assets",
+    {
+      title: "Inspect shot artwork and footage",
+      description: "Read the board's visual briefs, pose sizes, credit notes and local file hashes. Require a complete list including every media element with require=true. File checks cannot certify rights or creative fit.",
+      inputSchema: z.strictObject({ slug, require: z.boolean().optional() }),
+    },
+    async ({ slug, require: required }, ctx) =>
+      ct(ws, ctx, ["assets", slug, ...flag("require", required)], { key: slug }),
+  );
+
+  server.registerTool(
     "board_critique",
     {
       title: "Critique storyboard pictures",

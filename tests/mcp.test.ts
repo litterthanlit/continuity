@@ -82,6 +82,8 @@ describe("MCP server (stdio)", () => {
     const created = await call("new_project", { slug: "demo", aspect: "9:16" });
     expect(created.isError).toBeFalsy();
     expect((await call("product_proof", { slug: "demo" })).structuredContent).toMatchObject({ ok: true });
+    expect((await call("shot_assets", { slug: "demo" })).structuredContent).toMatchObject({ ok: true, ready: false });
+    expect((await call("shot_assets", { slug: "demo", require: true })).structuredContent).toMatchObject({ ok: false, exitCode: 1 });
     const lint = await call("lint", { slug: "demo", fast: true });
     expect(lint.isError).toBeFalsy();
     expect(lint.structuredContent).toMatchObject({ ok: true, errors: 0 });

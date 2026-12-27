@@ -145,6 +145,7 @@ export async function reviewBoard(a: BoardArtifact, text?: string) {
     picture: p.picture,
     intent: a.view.storyboard.scenes.find((s) => s.id === p.scene)?.intent,
     focus: p.focus,
+    artDirection: p.artDirection,
     staging: p.poses.map(({ frame, focus, items }) => ({
       frame, focus: focus ?? p.focus,
       items: Object.entries(items).map(([id, it]) => ({ id, box: it.box, layer: it.layer, bend: it.bend })),

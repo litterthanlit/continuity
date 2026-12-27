@@ -76,6 +76,10 @@ Then `storyboard.json` (schema: `reference/api.md` → Storyboard; `npx ct lint 
 
 Write `board/board.json` using the Visual storyboard section of `reference/api.md`. Plan the start, change and landing with boxes or sketches. Run `npx ct lint <slug> --storyboard`, then `npx ct board <slug>` (MCP `board`). Review the offline page in notes and phone views. Repeat with `--cut 15 --aspect 9:16` for each requested cut and shape. Supply missing layouts before production. Rough positions come from anchors. Built stills are labelled separately. A board never counts as a check or an approval.
 
+## Art direction for individual shots
+
+When a shot depends on custom art or footage, add a visual brief under `assets` in `board/board.json` (see `reference/api.md`). Run `npx ct assets <slug>` or MCP `shot_assets` for the worklist, including unbriefed media. Use the maximum drawn sizes as a starting point and allow for camera moves. Inspect the actual artwork, verify source and permitted use, record the credit notes and pin the selected file. Recheck with `--require` before handing assets to production. Keep the product evidence in `assets/product.json`.
+
 ## Storyboard review before production
 
 After the pilot and direction choice, repeat for each cut and aspect. A quick job can skip the planning stop. For a standard review, give the owner the board and silent animatic together. For a flagship, review look, composition and timing separately. Always keep final playback and release review separate.

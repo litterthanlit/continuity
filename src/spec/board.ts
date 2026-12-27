@@ -37,9 +37,20 @@ const panel = strict({
   sound: z.array(strict({ at, cue: z.string() })).optional(),
   question: z.string().optional(),
 }).refine((p) => p.frames || Object.keys(p.layouts ?? {}).length, "a panel needs frames or layouts");
+const target = z.string().regex(/^[a-z][a-z0-9-]*\.[\w-]+$/);
+const note = z.string().trim().min(1).max(1000);
+const asset = strict({
+  kind: z.enum(["illustration", "photo", "footage", "cutout", "graphic", "ui", "model"]),
+  brief: note,
+  source: note.optional(),
+  rights: note.optional(),
+  file: z.string().regex(/^(?:assets|lib)\/(?:[\w-]+\/)*[\w-][\w.-]*$/).optional(),
+  sha256: z.string().regex(/^[a-f0-9]{64}$/).optional(),
+}).refine((a) => !a.sha256 || a.file, "an asset pin needs a file");
 const schema = strict({
   version: z.literal(1),
-  draw: z.record(z.string().regex(/^[a-z][a-z0-9-]*\.[\w-]+$/), artName).optional(),
+  draw: z.record(target, artName).optional(),
+  assets: z.record(target, asset).optional(),
   panels: z.array(panel),
 });
 export type BoardFile = z.infer<typeof schema>;
@@ -94,6 +105,7 @@ export interface ResolvedPanel {
   camera?: BoardPanel["camera"];
   sound: { at: string | number; frame: number; cue: string }[];
   question?: string;
+  artDirection?: { id: string; kind: string; brief: string }[];
 }
 export interface ResolvedBoard {
   seconds?: number;
@@ -114,6 +126,7 @@ function revision(p: ResolvedPanel, aspect: Aspect, art: Art, issue: (s: string)
   };
   const picture = {
     aspect,
+    artDirection: p.artDirection,
     focus: p.focus,
     camera: p.camera && { move: p.camera.move, to: p.camera.to },
     poses: p.poses.map((f) => ({
@@ -158,6 +171,9 @@ export function resolveBoard(sb: Storyboard, board: BoardFile | undefined, o: { 
     const elements = new Map(s.elements.map((e) => [e.id, e]));
     const known = [...elements.keys(), ...Object.keys(s.text)];
     const base = { scene: s.id, from, to, rev: null };
+    const briefs = Object.entries(board?.assets ?? {})
+      .filter(([key]) => key.startsWith(s.id + "."))
+      .map(([key, { kind, brief }]) => ({ id: key.split(".")[1], kind, brief }));
     if (!own.length) {
       let id = s.id;
       while (ids.has(id)) id += "-shot";
@@ -179,6 +195,7 @@ export function resolveBoard(sb: Storyboard, board: BoardFile | undefined, o: { 
         rough = Object.keys(items).length > 0;
       panels.push({
         ...base,
+        artDirection: briefs.length ? briefs : undefined,
         id,
         shot: panels.length + 1,
         status: rough ? "rough" : "empty",
@@ -253,8 +270,11 @@ export function resolveBoard(sb: Storyboard, board: BoardFile | undefined, o: { 
       }
       const first = poses[0]?.frame ?? moment((p.frames ?? Object.values(p.layouts!)[0])[0].at);
       if (first <= previous) issue("panels must begin in increasing order");
+      const artDirection = briefs.filter(({ id }) =>
+        !poses.length || poses.some((f) => f.sketch || Object.hasOwn(f.items, id)));
       const result: ResolvedPanel = {
         ...base,
+        artDirection: artDirection.length ? artDirection : undefined,
         id: p.id,
         shot: panels.length + 1,
         poses,
