@@ -95,6 +95,39 @@ in a browser to watch a blind pass, compare the same second and save notes.
 
 The [study protocol](bench/rubric.md#three-brief-direction-study) explains
 the controls, the reverse pass and how to keep the viewer's decisions private.
+Use `pnpm bench intake <cmp> --file <path>` to check a viewer's saved JSON.
+Add `--pair p1` to review and confirm just that vote in a terminal.
+A vote never grants permission to reuse a preference.
+
+### Bring one lesson into the next launch
+
+Creative memory is optional. Feedback stays with the film. A proposal is
+private and inactive until the owner reviews the wording and scope in a
+terminal. The director sees at most three confirmed references when asked.
+
+Here is an example for two existing Ledgerly projects. Substitute the actual
+project slugs, decision ID and proposal ID. Only the owner runs the link
+and approval steps.
+
+```bash
+npx ct memory link runway --brand ledgerly
+npx ct memory propose runway                  # list eligible evidence IDs
+npx ct memory propose runway --from d1 --scope brand --tags dashboard \
+  --statement "Keep the affected metric in view while the control moves."
+npx ct memory show runway
+npx ct memory approve runway <proposal-id>
+npx ct memory link cash-flow --brand ledgerly
+npx ct direction cash-flow --launch --memory --tags dashboard
+```
+
+In the cash-flow shot, pin the projected balance next to the payment date
+as it moves. Keep the shot decision in the treatment and the original words
+private. Use `--scope personal` only for an anonymized lesson appropriate
+across clients. Omit `--memory` to plan as usual. Set `CT_MEMORY=off` to
+disable both recall and changes.
+
+See [creative memory](docs/decisions/0016-creative-memory.md) for private
+storage, confirmation, revocation and moving a preference between machines.
 
 ### Direct a product launch
 

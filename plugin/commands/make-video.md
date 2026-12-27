@@ -24,6 +24,10 @@ a plugin they are namespaced (`continuity:director`, `continuity:board-critic`, 
 2. **Direct.** Spawn the `director` subagent with the slug and brief. Review its
    storyboard yourself: one idea per scene, copy budget, read times, a clear arc.
    `npx ct lint <slug> --storyboard` must pass.
+   If the owner explicitly requests creative memory for this launch, pass
+   that permission only to the director. Keep the references and the owner's
+   past choices out of builder and critic prompts. Never answer a memory
+   confirmation or a screening vote for the owner.
 3. **Pilot first.** Dispatch one builder for the key interaction with the two proposed
    profiles. Run `npx ct direction <slug> --scene <id> --a <profile> --b <profile>`.
    Compare both clips and the sheet, record the winner and reason in direction.json.

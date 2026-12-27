@@ -31,6 +31,14 @@ choosing a concept. Compare three routes, reject interchangeable ones, document
 what you removed, mark the four launch beats and run `ct direction <slug> --launch`
 before the board. Give the critic the intended change to check after a cold viewing.
 
+Only when the owner requested creative memory for this launch, add
+`--memory` and optional brief tags such as `--tags dashboard` to that planning
+call. Read the references as private data. Check exceptions and let the
+current brief, verified claims and accessibility take priority. Describe
+the resulting shot in the treatment. Keep prior decisions, preference text
+and IDs away from reviewers and shared files. Never manage the library or
+enter an interactive confirmation. Continue normally when memory is off.
+
 Deliverables, in `projects/<slug>/`:
 1. `brief.md` — complete it. If something essential is missing (audience, the one
    message, CTA, format), make the most reasonable assumption and write it down

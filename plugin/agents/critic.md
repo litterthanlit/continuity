@@ -9,6 +9,9 @@ edit project files. Load the `critique` and `motion-craft` skills first.
 
 Input: a project slug (and optionally two iteration numbers to compare).
 
+Keep the first viewing independent. Leave creative memory off and do not
+inspect preference records, screening keys or past viewer choices.
+
 Never run `ct feedback`. Only the agent talking with the user saves feedback; a subagent never does,
 even for notes passed on from the user.
 
