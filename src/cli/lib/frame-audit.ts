@@ -19,7 +19,7 @@ function measureBatch(first: number, end: number, fps: number) {
   const ctx = document.createElement("canvas").getContext("2d")!;
   const metrics = new Map<string, TextMetrics>();
   for (let n = first; n < end; n++) {
-    (window as unknown as { __ct: { seek(t: number): void } }).__ct.seek(n / fps);
+    window.__ct!.seek(n / fps, true);
     const copies = new Map<string, Copy>();
     const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
     for (let node = walker.nextNode(); node; node = walker.nextNode()) {

@@ -92,7 +92,7 @@ export const direction: Command = {
             copy: [...subjects.flatMap(e => e.ownText ? [e.ownText] : []), ...(b.unboundCopy ?? []).filter(e => e.scene === scene).map(e => e.text),
               ...win.tweens.flatMap(t => t.tape ?? [])].sort(),
             positions, typography,
-            motion: JSON.stringify([win.tweens.map(t => [t.target, t.start, t.duration, t.ease, t.props]), win.loops]),
+            motion: JSON.stringify([win.tweens.map(t => [t.target, t.start, t.duration, t.ease, t.props, t.trajectory]), win.loops]),
           });
         } finally {
           await page.close();

@@ -150,8 +150,8 @@ export async function inspectCampaign(page: Page, build: BuildResult, only?: str
   for (const point of format.campaign.reviews) {
     if (only && only !== point.scene) continue;
     const time = build.timeline.scenes.find(s => s.scene === point.scene)!.start + point.at;
-    const failures = await page.evaluate(({ time, point, safe }) => {
-      (window as unknown as { __ct: { seek(t: number): void } }).__ct.seek(time);
+    const failures = await page.evaluate(async ({ time, point, safe }) => {
+      await window.__ct!.seek(time);
       const failures = [];
       for (const name of point.elements) {
         const id = point.scene + "." + name;

@@ -363,3 +363,36 @@ export default scene({
   perpendicular to the line by a signed fraction of its length. Animate `draw` or `opacity`
   on the line. Use a flat overlay for the path. Endpoint geometry is measured after motion on
   every seek. Check the densest frame and the handoff for crossed labels and tangled lines.
+
+## Compositing local footage
+
+Use `Footage` for pre-cleared video plates, recordings and cutouts. Name the source,
+creator, permitted use, source in-point and any modification in the project notes.
+A recording of a prototype still needs illustrative product bindings.
+
+```tsx
+<Stage>
+  <Footage ct="view" src="assets/horizon.mp4" offset={2} at={0.5}
+    duration={3} rate={0.75} fit="cover" position="50% 30%"
+    style={{ left: 720, top: 180, width: 720, height: 720, borderRadius: "50%" }} />
+  <Headline ct="title">{text.title}</Headline>
+  <Footage ct="foreground" src="assets/cutout.mov" alpha />
+</Stage>
+```
+
+- Paths must be regular local files under `assets/` (MP4, MOV, WebM). Audio is discarded.
+  Mix sound separately. Use an alpha-bearing source such as ProRes 4444 or VP9 with
+  `alpha` for transparent foregrounds. A missing track, linked file, impossible time
+  window or incomplete decode fails the build.
+- `at` is the scene-local start. `offset` is the in-point in source seconds.
+  Both default to zero. `duration` defaults to the rest of the scene, `rate` to 1.
+  The picture is visible from start inclusive to end exclusive. Use `cover` (default),
+  `contain` or `fill`. The outer layer fills its parent by default. Give it a size for
+  a window. Animate its `ct` like any other visual, including insets and corner radius.
+- The build uses FFmpeg to sample the requested interval on the delivery clock.
+  Allow scratch space under the build directory for one high-quality JPEG per frame,
+  or one RGBA PNG per frame for alpha. Trim clips and use appropriately sized sources.
+  A standalone visual capture must await `window.__ct.seek(t)` after `window.__ct.ready`.
+- Check a still before, during and after the move. Watch the encoded shot at speed.
+  Compare against the source, particularly a retimed action, the first visible frame
+  and the last useful frame. Check text against the brightest and darkest frames.

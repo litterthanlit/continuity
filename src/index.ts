@@ -33,6 +33,7 @@ export type { SceneContext } from "./kit/context.js";
 export { useScene, ctId } from "./kit/context.js";
 export * from "./kit/core.js";
 export * from "./kit/connection.js";
+export * from "./kit/footage.js";
 export * from "./kit/type.js";
 export * from "./kit/ui.js";
 export * from "./kit/shape.js";

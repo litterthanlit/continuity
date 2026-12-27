@@ -34,7 +34,7 @@ const r2 = (n: number) => Math.round(n * 100) / 100;
  */
 const MEASURE_SCRIPT = `
 window.__ctMeasure = function (time, neutral) {
-  window.__ct.seek(time);
+  window.__ct.seek(time, true);
   // neutral: measure the composed layout with camera moves removed (safe areas
   // are a composition rule; a slow push-in legitimately drifts edges outward)
   var cams = [];
@@ -127,7 +127,7 @@ window.__ctMeasure = function (time, neutral) {
 };
 // Device frames (Window, Browser, Phone: they carry data-ct-screen), camera moves removed.
 window.__ctFrames = function (time) {
-  window.__ct.seek(time);
+  window.__ct.seek(time, true);
   var cams = [];
   document.querySelectorAll(".ct-camera").forEach(function (c) { cams.push([c, c.style.transform]); c.style.transform = "none"; });
   var out = [];

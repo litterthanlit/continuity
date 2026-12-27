@@ -131,8 +131,8 @@ export async function encodeAnimatic(a: BoardArtifact, plan: AnimaticPlan, dir: 
               : undefined;
           if (!jpeg || !key || key !== hold) {
             await page.evaluate(
-              (time, layers) => {
-                (window as unknown as { __ct: { seek(t: number): void } }).__ct.seek(time);
+              async (time, layers) => {
+                await window.__ct!.seek(time);
                 for (const node of document.querySelectorAll<HTMLElement>("[data-anim-layer]")) {
                   const state = layers.find((layer) => layer.key === node.dataset.animLayer);
                   node.style.display = state ? "block" : "none";

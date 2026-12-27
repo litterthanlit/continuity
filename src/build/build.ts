@@ -1,3 +1,4 @@
+import { extractFootage, planFootage } from "./footage.js";
 import { boardRefs } from "../lint/source.js";
 import { copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
@@ -619,6 +620,7 @@ export async function buildProject(
     }
   }
 
+  const clips = await planFootage(document, src, timeline, findings);
   const body = document.querySelector("#root")!.outerHTML;
   const ok = !findings.some((f) => f.severity === "error");
   const result: BuildResult = { ok, slug, dir, storyboard: sb, music, theme, typeKit: kit, timeline, elements, unboundCopy, partsEstimate, fields, findings, hash };
@@ -637,6 +639,11 @@ export async function buildProject(
   if (music) {
     mkdirSync(dirname(join(dir, music.spec.src)), { recursive: true });
     copyFileSync(music.file, join(dir, music.spec.src));
+  }
+
+  if (ok && clips.length) {
+    await extractFootage(clips, dir, timeline.fps, findings);
+    if (findings.some(f => f.severity === "error")) return { ...result, ok: false };
   }
 
   const css = fontFaceCss(families) + "\n" + (await compileCss(theme, kit, sceneKits, classCandidates(body), PKG_ROOT, height > width));
