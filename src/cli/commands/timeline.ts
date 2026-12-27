@@ -44,7 +44,8 @@ export const timeline: Command = {
         .sort((x, y) => x.t.start - y.t.start)
         .forEach(({ t, i }) => {
           const local = t.target.slice(t.target.indexOf(".") + 1);
-          const what = t.preset ?? Object.keys(t.props).join("+");
+          const what = t.trajectory?.kind === "orbit" ? "orbit " + t.trajectory.sweep + "°" :
+            t.trajectory?.kind === "arc" ? "formation" : t.preset ?? Object.keys(t.props).join("+");
           const split = t.split ? ` ${t.split}/${t.stagger?.name ?? t.stagger?.each}` : "";
           const fx = t.fx ? ` fx:${t.fx.kind}(${Object.entries(t.fx).filter(([k]) => k !== "kind" && k !== "ease").map(([k, v]) => `${k}=${v}`).join(" ")})` : "";
           const end = spanEnd.get(i) ?? t.start + t.duration;

@@ -523,6 +523,19 @@ export async function buildProject(
       ...(fontTargets.has(id) ? { font: fontInfo(el, sceneKit.get(scene) ?? kit) } : {}),
     });
   }
+  // Validate local DOM endpoints before starting a browser. A connection is a
+  // result of layout and cannot itself be an input to another connection.
+  const paths = Array.from(document.querySelectorAll("[data-ct-connection]"));
+  const linkIds = new Set(paths.map(p => p.getAttribute("data-ct")));
+  for (const path of paths) {
+    const element = path.getAttribute("data-ct")!;
+    const scene = path.closest("[data-ct-scene]")!.getAttribute("data-ct-scene")!;
+    const { from, to } = JSON.parse(path.getAttribute("data-ct-connection")!);
+    for (const id of [from, to]) {
+      if (!seen.has(id) || linkIds.has(id) || !id.startsWith(scene + ".") || RESERVED.has(id.slice(scene.length + 1)))
+        findings.push({ source: "build", rule: "connection-target", severity: "error", scene, element, message: element + " needs a local scene element at " + id });
+    }
+  }
   // GL shots: their objects and camera are timeline targets without DOM elements of their own.
   const glTargets = new Set<string>();
   for (const canvas of document.querySelectorAll("[data-ct-gl]") as unknown as HTMLElement[]) {

@@ -1,5 +1,6 @@
 import { staggerOffsets, round } from "./dsl.js";
 import { easeFn, type EaseFn } from "./easing.js";
+import { projection } from "./trajectory.js";
 import { fxStyle } from "./fx.js";
 import {
   BASE_VALUES,
@@ -29,6 +30,7 @@ export function resolveScene(scene: SceneTimeline, parts: PartCounts): ResolvedT
       ease: tw.ease,
       easeName: tw.easeName,
       preset: tw.preset,
+      trajectory: tw.trajectory,
       counter: tw.counter,
       tape: tw.tape,
       paint: tw.paint,
@@ -87,6 +89,7 @@ interface Segment {
   from: number;
   to: number;
   ease: EaseFn;
+  project?: (p: number) => number;
 }
 
 export interface CompiledScene {
@@ -138,7 +141,8 @@ export function compileScene(scene: SceneTimeline, parts: PartCounts, fps = 30):
     for (const [prop, range] of Object.entries(rt.props) as [PropName, [number, number]][]) {
       let segs = byProp.get(prop);
       if (!segs) byProp.set(prop, (segs = []));
-      segs.push({ start: rt.start, end: rt.start + rt.duration, from: range[0], to: range[1], ease: cachedEase(rt) });
+      const project = rt.trajectory && projection(rt.trajectory, prop, range[0], range[1]);
+      segs.push({ start: rt.start, end: rt.start + rt.duration, from: range[0], to: range[1], ease: cachedEase(rt), project });
     }
     if (rt.counter) counters.set(rt.key, rt.counter);
     if (rt.tape) tapes.set(rt.key, rt.tape);
@@ -162,6 +166,9 @@ export function compileScene(scene: SceneTimeline, parts: PartCounts, fps = 30):
     for (const prop of ["x", "y", "shiftX", "shiftY"] as const) {
       for (const seg of byProp.get(prop) ?? []) {
         const dur = seg.end - seg.start;
+        // The chord of a full turn is zero. Let the actual velocity test below
+        // decide the shutter for curved motion, including closed paths.
+        if (seg.project) { shutter.add(key); continue; }
         if (!(dur > 0) || seg.from === seg.to) continue;
         let slope = 0;
         for (let i = 0; i < 40; i++) slope = Math.max(slope, Math.abs(seg.ease((i + 1) / 40) - seg.ease(i / 40)) * 40);
@@ -229,7 +236,8 @@ function channelValue(segs: Segment[], t: number): number {
   if (t >= active.end) return active.ease(1) === 0 ? active.from : active.to;
   const span = active.end - active.start;
   const p = span <= 0 ? 1 : (t - active.start) / span;
-  return active.from + (active.to - active.from) * active.ease(p);
+  const e = active.ease(p);
+  return active.project ? active.project(e) : active.from + (active.to - active.from) * e;
 }
 
 /** The segment in force at `t` and its eased progress, while it runs. */
@@ -258,12 +266,15 @@ function zoomPath(byProp: Map<PropName, Segment[]>, t: number, v: Values) {
   const run = scale && running(scale, t);
   if (!run) return;
   const { seg, e } = run;
+  if (seg.project) return;
   if (!(seg.from > 0 && seg.to > 0) || Math.abs(Math.log(seg.to / seg.from)) < ZOOM_MIN) return;
   const r = seg.to / seg.from;
   const rho = Math.pow(r, e);
   v.scale = seg.from * rho;
   for (const axis of ["x", "y"] as const) {
     const pan = byProp.get(axis)?.find((p) => p.start === seg.start && p.end === seg.end);
+    const segments = byProp.get(axis);
+    if (pan?.project || (segments && running(segments, t)?.seg.project)) continue;
     const t0 = pan ? pan.from : (v[axis] ?? 0);
     const t1 = pan ? pan.to : t0;
     // The fixed point, relative to the transform origin: where start and end framings coincide.
@@ -344,6 +355,7 @@ function inkMix(a: string, w: number, b: string): string {
 
 export interface StyleOut {
   transform?: string;
+  zIndex?: string;
   opacity?: string;
   filter?: string;
   clipPath?: string;
@@ -416,6 +428,7 @@ export function styleOf(v: Values, counter?: CounterFormat, fx?: FxSpec, tape?: 
   const s: StyleOut = {};
   const has = (p: PropName) => v[p] !== undefined;
   const g = (p: PropName) => v[p] ?? BASE_VALUES[p];
+  if (has("layer")) s.zIndex = String(Math.round(g("layer")));
   if (TRANSFORM_PROPS.some(has) || v.deform) {
     let tr = "translate3d(" + f4(g("x") + g("shiftX")) + "px," + f4(g("y") + g("shiftY")) + "px," + f4(g("z")) + "px)";
     // In the parent's frame, before the element's own rotation: it stretches along its path on screen.

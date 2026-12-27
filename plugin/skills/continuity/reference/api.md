@@ -319,3 +319,47 @@ Write `board/board.json` beside the film sources. Validate with `ct lint <slug> 
 
 
 Use one panel per shot in scene order. Poses advance strictly in time. Missing items carry through a panel, null removes an item, and each panel starts fresh. Copy paints above other items. Start and end are inside transition overlaps on the clear side. A cut-specific layout wins over an aspect layout. Other shapes need their own drawings. Keep film assets outside the planning folder.
+
+## Moving groups and connections
+
+Draw the hub and all members around a common layout centre. In the example the hub and the
+two upright instruments start centred in a 1920 × 1080 stage. Put the lines first so the opaque
+faces cover them. Choose a higher z-index on the hub to keep the readout in front throughout.
+
+```tsx
+import { Connection, El, Stage, scene } from "continuity";
+
+export default scene({
+  view: () => <Stage>
+    <Connection ct="hand" from="hub" to="moon" bend={0.12} />
+    <Connection ct="needle" from="hub" to="sun" />
+    {["hub", "moon", "sun"].map(id =>
+      <El ct={id} key={id} class="absolute rounded-full bg-fg"
+          style={{ left: 904, top: 484, width: 112, height: 112,
+                   zIndex: id === "hub" ? 250 : undefined }} />)}
+  </Stage>,
+  motion(m) {
+    m.orbit(["moon", "sun"], { radius: [520, 260], phase: 15, sweep: 190,
+      depth: 0.18, stack: 110, duration: 2, ease: "out" });
+    m.formation([
+      { target: "moon", x: 520, y: -160, scale: 1, bend: [0, -180] },
+      { target: "sun", x: 520, y: 160, scale: 1 },
+    ], { at: "after:moon", duration: 0.8, stagger: 0.04 });
+  },
+});
+```
+
+- Both group moves default to simultaneous starts, `slow` duration and `inOut` easing. Each
+  member owns a normal timeline move. Time them from beats or use `after:` on the last member.
+- Orbit uses a radius in px or separate radii, optional `center: [x,y]` offsets, `phase` and
+  `sweep` in clockwise degrees from the right, and `spacing` in degrees between members.
+  Defaults are zero phase, a full turn and even spacing. Use a negative sweep to reverse it.
+  `depth` varies scale about 1 by the given fraction (0 ≤ depth < 1). Optional `stack` varies
+  the CSS z-index by ±100 across the orbit. Position members as siblings in one stacking context.
+- Formation inherits earlier positions and moves to layout-relative offsets. Its optional
+  `bend` is the midpoint displacement in px. Set `scale` and `layer` to restore them after an orbit.
+- Connection tracks local DOM ids in the same scene. `start` and `end` are normalized anchors
+  on the transformed bounding boxes, defaulting to their centres. `bend` offsets the midpoint
+  perpendicular to the line by a signed fraction of its length. Animate `draw` or `opacity`
+  on the line. Use a flat overlay for the path. Endpoint geometry is measured after motion on
+  every seek. Check the densest frame and the handoff for crossed labels and tangled lines.

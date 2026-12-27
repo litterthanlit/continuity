@@ -20,6 +20,7 @@ import type { GlSpec } from "../gl/spec.js";
 import { MATCH_SPEED, matchTravel } from "../motion/match.js";
 import { eases } from "../motion/tokens.js";
 import { prepareCarriers, renderCarrier, rgba, type Carrier } from "./carriers.js";
+import { connectionsIn } from "./connections.js";
 import { checkWebglContexts, drawGradients, mountGradients } from "./gradient.js";
 
 interface CtData {
@@ -53,6 +54,7 @@ declare global {
 }
 
 const data = window.__CT__ as CtData;
+const connections = new Map<string, () => void>();
 const byId = new Map<string, HTMLElement>();
 const sceneEls = new Map<string, HTMLElement>();
 const partEls = new Map<string, HTMLElement[]>();
@@ -261,6 +263,7 @@ function apply(sceneId: string, t: number) {
     const s = styleOf(v, c.counters.get(key), c.fx.get(key), c.tapes.get(key), c.paints.get(key));
     const st = el.style;
     if (s.transform !== undefined) st.transform = s.transform;
+    if (s.zIndex !== undefined) st.zIndex = s.zIndex;
     if (s.opacity !== undefined) st.opacity = s.opacity;
     if (s.motionBlur !== undefined) {
       const mb = motionBlurs.get(el);
@@ -294,6 +297,7 @@ function apply(sceneId: string, t: number) {
       if (car) renderCarrier(car, v.match, t);
     }
   });
+  connections.get(sceneId)?.();
   glScenes.get(sceneId)?.forEach((h) => h.render());
   drawGradients(sceneId, (sceneStarts.get(sceneId) ?? 0) + t);
 }
@@ -578,6 +582,10 @@ async function prepare() {
     } finally {
       document.documentElement.classList.remove("ct-measuring");
     }
+  }
+  for (const [id, el] of sceneEls) {
+    const draw = connectionsIn(el, byId);
+    if (draw) connections.set(id, draw);
   }
   // Paint the first frame of every scene so nothing flashes in its final state.
   for (const s of data.timeline.scenes) apply(s.scene, 0);

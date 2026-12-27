@@ -108,7 +108,7 @@ function spans(scene: SceneTimeline, parts: BuildResult["partsEstimate"]): Span[
 const ON_SCALE = [...Object.values(durations), EXIT_FACTOR * durations.responsive, EXIT_FACTOR * durations.expressive];
 const near = (d: number) => ON_SCALE.some((v) => Math.abs(d - v) <= v * TOKEN_TOLERANCE);
 /** Channels litt lets move: transform and opacity, ink, masks and clips, and data. */
-const LITT_PROPS = new Set<PropName>([...SPATIAL_PROPS, "opacity", "ink", "clipTop", "clipRight", "clipBottom", "clipLeft", "fx", "draw", "counter", "typed", "blurX", "blurY", "match", "morph", "radius", "accent", "clipRound", "shiftX", "shiftY", "paint", "corner"]);
+const LITT_PROPS = new Set<PropName>([...SPATIAL_PROPS, "layer", "opacity", "ink", "clipTop", "clipRight", "clipBottom", "clipLeft", "fx", "draw", "counter", "typed", "blurX", "blurY", "match", "morph", "radius", "accent", "clipRound", "shiftX", "shiftY", "paint", "corner"]);
 const isSpatial = (t: Tween) => Object.keys(t.props).some((p) => SPATIAL_PROPS.has(p as PropName));
 /** A motion-blur bell: timed to a snap (the whip preset), not a move of its own. */
 /** The time of the first frame that shows something starting at `t`. */
@@ -160,7 +160,7 @@ export function lintTimeline(build: BuildResult): Finding[] {
         !ss.some(other => other.tween.target === t.target && other.tween.kind === "enter" && other.start > s.start);
       if (t.kind === "enter" || moving) firstMotion = Math.min(firstMotion, sc.start + t.start);
 
-      if (isSpatial(t) && isLinear(t.ease) && t.kind !== "transition" && !(B.linearRotation && isRotation(t)) && !allowed(t, "ease-linear")) {
+      if (isSpatial(t) && isLinear(t.ease) && t.kind !== "transition" && !(B.linearRotation && (isRotation(t) || t.trajectory?.kind === "orbit")) && !allowed(t, "ease-linear")) {
         add("ease-linear", "warning", sc, `${localOf(t.target)}: ${Object.keys(t.props).join("+")} moves at constant speed`, {
           ...where,
           suggestion: t.kind === "camera" ? 'use ease "inOut"' : 'use a token ease: "responsive" (the default spring), "expressive" or "out"',

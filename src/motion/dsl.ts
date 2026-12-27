@@ -1,4 +1,5 @@
 import { musicAt, nearest, onFrame, type SceneMusic } from "../audio/grid.js";
+import { orbitPose, type Orbit, type Trajectory } from "./trajectory.js";
 import { naturalDuration } from "./easing.js";
 import {
   allPresets,
@@ -80,6 +81,38 @@ export interface TweenCallOptions extends TimingOptions {
   split?: SplitMode;
   stagger?: StaggerSpec;
   mask?: boolean;
+}
+
+export interface GroupOptions extends TimingOptions {
+  /** Default zero, so geometric formations move together. */
+  stagger?: StaggerSpec;
+}
+
+export interface OrbitOptions extends GroupOptions {
+  /** Radius in px, or separate horizontal and vertical radii. */
+  radius: number | [number, number];
+  /** Offset from the members' shared layout origin, in px. */
+  center?: [number, number];
+  /** Clockwise degrees from three o'clock, then degrees travelled. */
+  phase?: number;
+  sweep?: number;
+  /** Degrees between members. Defaults to even spacing around the orbit. */
+  spacing?: number;
+  /** Fractional change in size at the front/back, 0 to less than 1. */
+  depth?: number;
+  /** Optional middle z-index. Members move up to 100 layers either side. */
+  stack?: number;
+}
+
+export interface FormationMember {
+  target: string;
+  /** End offsets from layout in px. Starts at the preceding move's endpoint. */
+  x: number;
+  y: number;
+  /** Offset of the midpoint from the straight path, in px. */
+  bend?: [number, number];
+  scale?: number;
+  layer?: number;
 }
 
 export interface LoopOptions {
@@ -289,6 +322,61 @@ export class MotionBuilder {
     for (const [prop, amplitude] of Object.entries(amplitudes) as [PropName, number][]) {
       this.loops.push({ target: this.id(target), prop, amplitude, period: opts.period, phase: opts.phase ?? 0, start, end, ...(opts.blink ? { blink: true } : {}) });
     }
+    return this;
+  }
+
+  /** Sweep upright elements around a circle or ellipse. One timeline move per member. */
+  orbit(targets: string | string[], opts: OrbitOptions): this {
+    const list = toList(targets);
+    const radius: [number, number] = typeof opts.radius === "number" ? [opts.radius, opts.radius] : opts.radius;
+    const { center = [0, 0], depth, stack, phase = 0, sweep = 360, spacing = 360 / list.length } = opts;
+    if (!pair(center) || !pair(radius) || radius.some(r => r <= 0) ||
+        ![phase, sweep, spacing].every(Number.isFinite) ||
+        (depth !== undefined && !(Number.isFinite(depth) && depth >= 0 && depth < 1)) ||
+        (stack !== undefined && !Number.isSafeInteger(stack)))
+      throw new MotionError("orbit needs positive radii, finite geometry, depth in [0, 1) and an integer stack.");
+    return this.choreograph(list, opts, (i) => {
+      const trajectory: Orbit = { kind: "orbit", radius: [...radius], center: [...center], phase: phase + spacing * i, sweep, depth, stack };
+      const a = orbitPose(trajectory, 0), b = orbitPose(trajectory, 1);
+      if (![...Object.values(a), ...Object.values(b)].every(Number.isFinite))
+        throw new MotionError("Orbit geometry exceeds the numeric range.");
+      const props: Tween["props"] = { x: [a.x, b.x], y: [a.y, b.y] };
+      if (depth !== undefined) props.scale = [a.scale!, b.scale!];
+      if (stack !== undefined) props.layer = [a.layer!, b.layer!];
+      return { trajectory, props };
+    });
+  }
+
+  /** Dock, scatter or regroup elements along individual arcs on one shared clock. */
+  formation(members: FormationMember[], opts: GroupOptions = {}): this {
+    return this.choreograph(members.map(m => m.target), opts, (i) => {
+      const { x, y, scale, bend = [0, 0], layer } = members[i];
+      if (![x, y].every(Number.isFinite) || !pair(bend) ||
+          (scale !== undefined && (!Number.isFinite(scale) || scale < 0)) ||
+          (layer !== undefined && !Number.isSafeInteger(layer)))
+        throw new MotionError("formation needs finite positions and bend, nonnegative scale and an integer layer.");
+      const props: Tween["props"] = { x: [null, x], y: [null, y] };
+      if (scale !== undefined) props.scale = [null, scale];
+      if (layer !== undefined) props.layer = [null, layer];
+      return { trajectory: { kind: "arc", bend: [...bend] }, props };
+    });
+  }
+
+  private choreograph(list: string[], opts: GroupOptions, member: (i: number) => { props: Tween["props"]; trajectory: Trajectory }): this {
+    const ids = list.map(t => this.id(t));
+    if (!ids.length || new Set(ids).size !== ids.length || ids.some(id => !id.startsWith(this.scene + ".") || id.endsWith(".")))
+      throw new MotionError("Choose distinct targets in this scene for the group.");
+    const start = this.startOf(opts);
+    const offsets = this.targetOffsets(list.length, { stagger: opts.stagger ?? 0 });
+    const duration = resolveDuration(opts.duration ?? "slow");
+    if (!Number.isFinite(duration) || duration <= 0) throw new MotionError("Group duration must be positive.");
+    const { spec, name } = resolveEase(opts.ease ?? "inOut");
+    const group = this.scene + "#" + ++this.calls;
+    ids.map((target, i) => ({
+      target, group, kind: "move" as const, start: round(start + offsets[i]), duration,
+      ease: fitEase(spec, name, duration), easeName: name, allow: opts.allow, squash: opts.squash,
+      ...member(i),
+    })).forEach(move => this.push(move));
     return this;
   }
 
@@ -706,6 +794,10 @@ export function staggerOffsets(n: number, each: number, from: StaggerFrom): numb
         return (mid - Math.abs(i - mid)) * each;
     }
   }).map(round);
+}
+
+function pair(v: unknown): v is [number, number] {
+  return Array.isArray(v) && v.length === 2 && v.every(Number.isFinite);
 }
 
 function toList(targets: string | string[]): string[] {
