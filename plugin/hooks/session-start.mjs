@@ -4,7 +4,7 @@
 import { spawnSync } from "node:child_process";
 import { appendFileSync, existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { findCt, layout, projectRoot, readInput, recordSessionBase, runCt } from "./lib.mjs";
+import { findCt, layout, projectRoot, readInput, recordSessionBase, runCt, versionNote } from "./lib.mjs";
 
 const root = projectRoot();
 const where = layout(root);
@@ -47,6 +47,8 @@ if (process.env.CLAUDE_ENV_FILE) {
   const missing = lines.filter((l) => !cur.split("\n").includes(l));
   if (missing.length) appendFileSync(process.env.CLAUDE_ENV_FILE, missing.map((l) => l + "\n").join(""));
 }
+const note = versionNote(ct);
+if (note) process.stdout.write(`${note}\n`);
 const r = runCt(ct, ["doctor"], where?.root ?? root, 60_000);
 const out = `${r.stdout ?? ""}`.trim();
 process.stdout.write(`Continuity toolchain (npx ct doctor):\n${out}\n${r.status === 0 ? "" : "Fix the issues above before checking or rendering.\n"}`);

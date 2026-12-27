@@ -1,6 +1,6 @@
 {
   "name": "@litterthanlit/continuity",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Motion design videos as code, for agents: a typed motion DSL, deterministic rendering, and eyes (lint, layout checks, contact sheets, motion analysis) so agents can see and prove what they make.",
   "license": "Apache-2.0",
   "type": "module",
@@ -45,6 +45,7 @@
     "templates",
     "plugin/skills",
     "README.md",
+    "CHANGELOG.md",
     "LICENSE",
     "NOTICE"
   ],

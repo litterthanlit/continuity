@@ -1,6 +1,6 @@
 /** The plugin hooks in throwaway repos: committing does not skip the Stop gate, and failing open is announced. */
 import { spawn, spawnSync } from "node:child_process";
-import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -240,6 +240,40 @@ describe("Stop gate", () => {
       expect([r.status, r.stdout, r.stderr]).toEqual([0, "", ""]);
     }
     expect(existsSync(join(repo.tmp, "continuity-sessions"))).toBe(false);
+  });
+});
+
+describe("SessionStart version note", () => {
+  const plugin: string = JSON.parse(readFileSync(join(PKG_ROOT, "plugin", ".claude-plugin", "plugin.json"), "utf8")).version;
+  const npmFix = `npm i -D @litterthanlit/continuity@${plugin} && npx ct init`;
+  const pluginFix = "/plugin update continuity@continuity";
+
+  it.concurrent.for([
+    ["an older ct", "0.1.0", npmFix],
+    ["a newer ct", "99.0.0", pluginFix],
+    ["the same version", plugin, null],
+  ] as const)("with %s", async ([, installed, fix], { expect }) => {
+    const repo = continuityRepo();
+    const pkg = join(repo.root, "node_modules", "@litterthanlit", "continuity");
+    mkdirSync(pkg, { recursive: true });
+    writeFileSync(join(pkg, "package.json"), JSON.stringify({ version: installed }));
+    const bin = join(repo.root, "node_modules", ".bin", "ct");
+    rmSync(bin);
+    writeFileSync(bin, "#!/bin/sh\necho DOCTOR\n"); // the note reads files only; the real doctor would add seconds
+    chmodSync(bin, 0o755);
+    const { status, stdout } = await hook(repo, "session-start");
+    expect(status).toBe(0);
+    expect(stdout).toContain("DOCTOR");
+    if (fix) {
+      expect(stdout).toContain(`the plugin is ${plugin} and the installed \`ct\` is ${installed}`);
+      expect(stdout.indexOf(fix)).toBeGreaterThan(-1);
+      expect(stdout.indexOf(fix)).toBeLessThan(stdout.indexOf("DOCTOR"));
+      expect(stdout).not.toContain(fix === npmFix ? pluginFix : npmFix);
+    } else {
+      expect(stdout).not.toContain("the plugin is");
+      expect(stdout).not.toContain(npmFix);
+      expect(stdout).not.toContain(pluginFix);
+    }
   });
 });
 
