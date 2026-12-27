@@ -42,14 +42,26 @@ const feedback = z.object({
   /** The iteration whose sources were current, when there was one. */
   cut: cut.optional(),
 });
-const decision = z.discriminatedUnion("kind", [pick, feedback]);
+// A choice between stories precedes production. It has no cut or board approval.
+const concept = z.strictObject({
+  id: z.string(),
+  at: z.string(),
+  kind: z.literal("concept"),
+  by: z.enum(["owner", "agent"]),
+  comparison: z.string().regex(/^[0-9a-f]{64}$/),
+  digest: z.string().regex(/^[0-9a-f]{64}$/),
+  review: z.string().regex(/^[0-9a-f]{64}$/),
+  choice: z.string().regex(/^[a-z][a-z0-9-]*$/),
+  words: z.string().max(1000).refine(s => !!s.trim()),
+});
+const decision = z.discriminatedUnion("kind", [pick, feedback, concept]);
 
 export type Who = Pick["by"];
 export type Cut = z.infer<typeof cut>;
 export type Pick = z.infer<typeof pick>;
 export type Feedback = z.infer<typeof feedback>;
 export type Decision = z.infer<typeof decision>;
-type Draft = Omit<Pick, "id" | "at"> | Omit<Feedback, "id" | "at">;
+type Draft = Omit<Pick, "id" | "at"> | Omit<Feedback, "id" | "at"> | Omit<z.infer<typeof concept>, "id" | "at">;
 
 const logPath = (slug: string) => join(stateDir(slug), "decisions.jsonl");
 const logText = (slug: string) => (existsSync(logPath(slug)) ? readFileSync(logPath(slug), "utf8") : "");

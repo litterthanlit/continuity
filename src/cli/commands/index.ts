@@ -6,6 +6,7 @@ import { boardCritique } from "./board-critique.js";
 import { board } from "./board.js";
 import type { Command } from "../lib/command.js";
 import { campaign } from "./campaign.js";
+import { concepts } from "./concepts.js";
 import { proof } from "./proof.js";
 import { critic } from "./critic.js";
 import { mix } from "./mix.js";
@@ -39,6 +40,7 @@ import { timeline } from "./timeline.js";
 export const COMMANDS: Command[] = [
   init,
   newProject,
+  concepts,
   board,
   assets,
   boardCritique,

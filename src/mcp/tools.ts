@@ -446,6 +446,20 @@ export function registerTools(server: McpServer, ws: Workspace) {
       { key: slug, images: r => strs(r, "images"), timeoutMs: 3600000 }),
   );
   server.registerTool(
+    "concept_brief",
+    {
+      title: "Plan three launch concepts",
+      description: "Read a project brief and get director prompts before storyboarding. Memory is optional private reference data, only with owner permission and CT_MEMORY_MCP=1. Use the local CLI for motion studies, independent review and the owner's decision.",
+      inputSchema: z.strictObject({
+        slug, memory: z.boolean().optional(),
+        tags: z.array(z.string().regex(/^[a-z0-9][a-z0-9-]{0,62}$/)).min(1).max(5).optional(),
+      }),
+      annotations: { readOnlyHint: true },
+    },
+    async ({ slug, memory, tags }, ctx) => ct(ws, ctx,
+      ["concepts", slug, "--brief", ...flag("memory", memory), ...flag("tags", tags?.join(","))], { key: slug }),
+  );
+  server.registerTool(
     "direction",
     {
       title: "Compare art directions",

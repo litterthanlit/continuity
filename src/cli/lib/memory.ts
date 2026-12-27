@@ -46,7 +46,7 @@ function evidence(slug: string) {
   if (damaged.length || new Set(decisions.map(d => d.id)).size !== decisions.length)
     throw Error("Repair unreadable or duplicate decisions before using them as evidence.");
   return decisions.filter(d => /^d[1-9]\d*$/.test(d.id) && d.by === "owner" && !!d.words?.trim() &&
-    (d.kind === "feedback" || d.outcome !== "later"));
+    (d.kind !== "pick" || d.outcome !== "later"));
 }
 
 export function evidenceList(slug: string) {

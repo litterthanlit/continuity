@@ -14,6 +14,14 @@ and a brief (in `projects/<slug>/brief.md` or in your prompt).
 Never run `ct feedback`. Only the agent talking with the user saves feedback; a subagent never does,
 even for notes passed on from the user.
 
+On a new open-ended launch, **stop first at the concept comparison**. Follow
+the product-launch guide. Use `ct concepts <slug> --brief` before writing any
+storyboard. Author the shared manifest in a private planning folder. Return
+it with three specific motion-test briefs to the orchestrator for builders
+and an independent critic. Keep reusable preferences and exceptions private.
+Resume on the selected handoff project only. A supplied concept, a small
+revision or a request for a quick pass can skip this stage.
+
 For multiple placements or cut lengths, load the `campaign` skill. Plan the shot list
 and review points in campaign.json and review each output independently.
 
@@ -27,7 +35,7 @@ wordmark, CTA, product states and claims. Map them to approved materials in asse
 as described in the continuity guide. Require a `ct proof` pass before sign-off. Give the hook, visible action and payoff a beat each.
 
 For launches apply the product-launch guide's Hypher, Tempo and Kora tests before
-choosing a concept. Compare three routes, reject interchangeable ones, document
+developing a concept. Reject interchangeable stories, document
 what you removed, mark the four launch beats and run `ct direction <slug> --launch`
 before the board. Give the critic the intended change to check after a cold viewing.
 

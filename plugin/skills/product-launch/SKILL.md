@@ -19,6 +19,14 @@ Use the three films as tests of judgment. Their surfaces belong to their brands.
 | Tempo | A finger's worth of rotation turns 25 into 24:59. The first second proves the timer started. | Can one readable change replace an entire explanation? |
 | Kora | A tap becomes a waveform, then slices, then a performance. | What signature gesture makes sense muted and gains meaning with sound? |
 
+### Test three stories
+
+For an open brief, run `ct concepts <slug> --brief` before any storyboard.
+Use the returned template. For an already chosen story or a small revision
+go directly to launch beats. Use memory only at the owner's request. For
+each recalled reference, write a private note on where each idea honors
+it or why the exception earns its place. Never include these notes in a test.
+
 Sketch three genuinely different ways to show the benefit. Include a version that
 opens directly on the action. Cover the wordmark, remove the most expensive shot,
 and try playing the story without the track. Reject a route if any competitor could
@@ -27,6 +35,30 @@ viewer can describe the effects more easily than the result. In treatment.md
 name the surviving idea, what you cut, the recognizable detail carried through,
 the desired feeling and what a viewer should remember. Keep an unexpected choice
 when it serves the brand. A different palette or camera angle alone is a pilot.
+
+Keep the evidence, format, duration and production budget constant. Fill
+every field in the template. For each story identify the riskiest question
+and build just that moment. Store `concepts.json` and three equally long
+silent 2–8s H.264 MP4s together outside production. Give each a flat lowercase
+filename and a `posterAt` in seconds from its first frame. Use a valid profile
+from `ct direction`. The public manifest must contain no private references.
+
+1. Use `ct concepts <slug> --file <path/to/concepts.json>`. Give the independent
+   concept critic just the printed clips, public brief and blank review template.
+   Import their JSON with `--review <private-path>`. Revise interchangeable
+   stories, replace their tests, reimport and get a new review. Sampled notes
+   can guide a revision. Choosing a winner needs a full independent viewing.
+2. Share the offline page. The owner's saved note is a draft. Only the owner runs
+   `ct concepts <slug> --choice <path>` and confirms in a private terminal.
+   A rejection stops development. For an explicitly unattended job only, the
+   director can write the same format and use `--unattended <path>` for an agent pick.
+3. Check `ct concepts <slug>` for the decision. Use `--develop <fresh-slug>`
+   to seed the winning direction, treatment and storyboard. Review the
+   four rough compositions, restore approved product sources, mark illustrative
+   copy, and refine the timings. Continue under the new slug. Keep other
+   concepts, notes and private preference data out of production.
+
+### Mark the launch beats
 
 For new product launches add an optional `launch` property to four storyboard
 beats, once each, in film order. Mark the first visible promise (`hook`), user

@@ -74,12 +74,18 @@ Then `storyboard.json` (schema: `reference/api.md` → Storyboard; `npx ct lint 
 
 For new launches, use the product-launch guide’s Hypher, Tempo and Kora tests. Mark the four launch beats and run `ct direction <slug> --launch` before drawing. Save the critique guide’s launch decision and evidence before promoting a cut.
 
+For an open launch brief, first use `ct concepts <slug> --brief` (MCP
+`concept_brief`). Follow the product-launch guide to compare three different
+stories in motion. Wait for a decision before developing the winning route.
+Supplied concepts and small edits can skip exploration.
+
 ### Optional creative memory
 
 Leave memory off unless the owner asks for it. Before choosing a launch route, use
+`ct concepts <slug> --brief --memory` or, for the later storyboard review,
 `ct direction <slug> --launch --memory` with up to five relevant tags from
 the current brief, e.g. `--tags product,dashboard`. The MCP equivalent is
-`direction` with `launch=true`, `memory=true` and optional `tags=["product","dashboard"]`
+`concept_brief` or `direction` (with `launch=true`), plus `memory=true` and optional `tags=["product","dashboard"]`
 when the owner has enabled `CT_MEMORY_MCP=1` on their server. If recall is
 disabled or unavailable, continue with ordinary planning.
 
@@ -269,6 +275,7 @@ limited number of slots automatically. Always finish with a full `ct check`.
 
 ## Roles (subagents, when available)
 - **director** — brief + storyboard + treatment. Never writes scene code.
+- **concept-critic** — independent originality review of three short motion tests.
 - **board-critic** — independent reviewer of the storyboard pictures. Saves a private recommendation before owner review.
 - **scene-builder** — one scene file each, in parallel; owns its gate.
 - **critic** — read-only; looks at evidence and scores; never edits.

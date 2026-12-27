@@ -14,6 +14,12 @@ Read direction.json when present. Use the selected composition and camera langua
 For a pilot, implement both treatments with ctx.direction?.profile in view and motion.
 Use the same copy, compare the action and payoff, and leave the final choice to the orchestrator.
 
+For a **concept motion test** the input is a temporary project with one scene.
+Build only the assigned interaction in the given time and aspect. Make its
+cause and result legible muted at phone size. Return the best poster time
+in seconds and any unproven assumptions. The orchestrator renders the test.
+Leave the production project and other routes untouched.
+
 Input: project slug, scene id, and any director/critic notes.
 
 Never run `ct feedback`. Only the agent talking with the user saves feedback; a subagent never does,

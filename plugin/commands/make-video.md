@@ -21,8 +21,19 @@ a plugin they are namespaced (`continuity:director`, `continuity:board-critic`, 
    the look is litt either way). `npx ct new <slug> --aspect … --theme …`.
    Put the brief in `projects/<slug>/brief.md`. Ask the user only if the core
    message or audience is genuinely unknowable; otherwise assume and record.
-2. **Direct.** Spawn the `director` subagent with the slug and brief. Review its
-   storyboard yourself: one idea per scene, copy budget, read times, a clear arc.
+2. **Direct.** Spawn the `director` subagent with the slug and brief.
+   For an open-ended launch request the concept manifest first. Skip exploration
+   for quick jobs, small revisions or a supplied concept. Follow the product-launch
+   guide. Scaffold one temporary one-scene project per route. Give each
+   `scene-builder` its isolated storyboard and one risky interaction.
+   Render equal-length drafts, remove audio and package with `ct concepts`,
+   then send the public brief, clips and blank review template to a fresh
+   `concept-critic`. Resolve revisions and re-screen before the owner decides.
+   A sampled review is preliminary. A rejection reopens the ideas. Never
+   enter an owner's challenge. Reserve `--unattended` for explicitly unattended
+   work. Use `--develop` to create the winning project's sources, then use
+   that new slug throughout production. Have the director refine the seed.
+   Check its storyboard for one idea per scene, copy budget, read times and a clear arc.
    `npx ct lint <slug> --storyboard` must pass.
    If the owner explicitly requests creative memory for this launch, pass
    that permission only to the director. Keep the references and the owner's

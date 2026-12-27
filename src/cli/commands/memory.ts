@@ -47,7 +47,9 @@ function review(slug: string, action: Action) {
   if (preview.source) {
     const { id, kind, words, ...context } = preview.source;
     log("Private evidence " + id + " · " + kind + " · " + quoted(words!));
-    if ("options" in context) {
+    if ("choice" in context) {
+      log("Concept " + context.choice + " · " + context.digest);
+    } else if ("options" in context) {
       const [a, b] = context.options;
       log("A · iteration #" + a.iteration + "    B · iteration #" + b.iteration + "    Choice · " + context.outcome);
     } else {

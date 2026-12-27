@@ -96,6 +96,15 @@ describe("MCP server (stdio)", () => {
     expect(list.structuredContent?.projects).toEqual([expect.objectContaining({ slug: "demo", aspect: "9:16" })]);
   }, 120_000);
 
+  it("returns an upstream concept brief without access to files, votes or private memory by default", async () => {
+    const r = await call("concept_brief", { slug: "demo" });
+    expect(r.structuredContent?.prompts).toHaveLength(3);
+    expect(r.structuredContent?.brief).toBeTruthy();
+    expect(r.structuredContent).not.toHaveProperty("memory");
+    for (const extra of [{ choice: "none" }, { file: "concepts.json" }, { tags: ["dashboard"] }])
+      expect((await call("concept_brief", { slug: "demo", ...extra })).isError).toBe(true);
+  }, 30_000);
+
   it("compares a project's structure with the others", async () => {
     for (const slug of ["twin", "third", "spare"]) expect((await call("new_project", { slug, aspect: "9:16" })).isError).toBeFalsy();
     const r = await call("similar", { slug: "demo", against: ["twin", "third"], top: 1 });

@@ -39,7 +39,7 @@ npm i -D @litterthanlit/continuity     # the ct CLI + engine (pnpm/yarn/bun work
 npx ct init                            # config, projects/, .gitignore + CLAUDE.md blocks, permissions
 ```
 
-Then, in Claude Code, add the agent layer (skills, director / board-critic / scene-builder / critic
+Then, in Claude Code, add the agent layer (skills, director / concept-critic / board-critic / scene-builder / critic
 agents, commands and gate hooks):
 
 ```
@@ -128,6 +128,43 @@ disable both recall and changes.
 
 See [creative memory](docs/decisions/0016-creative-memory.md) for private
 storage, confirmation, revocation and moving a preference between machines.
+
+### Screen three ideas before making a launch
+
+The [Ledgerly example](bench/concepts/ledgerly/concepts.json) asks one question.
+What happens to runway if we hire later? Try the live control, a rewind
+from the projected gain and two competing forecasts. Each test takes five
+seconds. From the checkout with FFmpeg and FFprobe installed, use a fresh slug.
+
+```bash
+mkdir projects/ledgerly-ideas
+cp bench/concepts/ledgerly/brief.md projects/ledgerly-ideas/brief.md
+pnpm ct concepts ledgerly-ideas --brief
+pnpm ct concepts ledgerly-ideas --file bench/concepts/ledgerly/concepts.json
+```
+
+Open the printed `page` locally. Play together, scrub or focus on A, B or C.
+Save a draft with a reason, including a rejection of all three. No vote leaves
+the browser. For a new brief, the director and builders author the three
+stories and clips using the template from `--brief`. Add `--memory --tags dashboard`
+only when the owner asks for private references.
+
+An independent reviewer watches the studies and fills a copy of the printed
+template. The owner confirms their own downloaded draft in a terminal.
+A selected route can then seed a fresh editable project.
+
+```bash
+pnpm ct concepts ledgerly-ideas --review /private/review.json
+pnpm ct concepts ledgerly-ideas --choice /private/continuity-concept.json
+pnpm ct concepts ledgerly-ideas --develop ledgerly-film
+pnpm ct lint ledgerly-film --storyboard
+pnpm ct board ledgerly-film
+```
+
+The [screening protocol](docs/decisions/0017-three-concepts.md) covers
+sampled reviews, revisions, agent picks and evidence storage. A supplied
+concept or small revision can go directly to the board. The two-treatment
+`ct direction` pilot still tests how to film the chosen idea.
 
 ### Direct a product launch
 
@@ -427,7 +464,7 @@ The plugin (`plugin/`, namespaced `continuity:`) holds:
 - **Skills:** `continuity` (the loop + API), `motion-craft` (timing, easing,
   choreography, composition — with numbers), `kinetic-type`, `product-launch`,
   `critique` (5-axis rubric), `hyperframes-ref`.
-- **Agents:** `director`, `board-critic`, `scene-builder`, `critic`.
+- **Agents** include `director`, `concept-critic`, `board-critic`, `scene-builder` and `critic`.
 - **Commands:** `/continuity:make-video`, `/continuity:iterate`, `/continuity:review`,
   `/continuity:render`, `/continuity:setup`.
 - **Hooks:** every project edit runs `ct lint` and feeds errors back; the agent

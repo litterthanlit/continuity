@@ -8,6 +8,11 @@ the whole studio (director → parallel scene-builders → gate → critic → r
 
 Hard rules:
 - **Plan before pixels:** brief.md → storyboard.json → style frames → motion.
+  For an open-ended launch, use `ct concepts <slug> --brief` first. Compare
+  three distinct stories in motion, get independent critique and take only
+  the chosen idea to storyboard. A supplied concept or small revision can
+  skip exploration. Keep memory off unless the owner asks for it. Never
+  answer an owner's choice or preference confirmation.
 - **Motion is data:** animate only via `motion: (m) => …` in scene files. Never CSS
   `animation`/`transition`, `setTimeout`, `requestAnimationFrame`, `Date.now`,
   `Math.random` — frames are seeked, not played (`npx ct lint` enforces this).
