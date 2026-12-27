@@ -48,6 +48,7 @@ it.runIf(process.env.CT_SLOW === "1")("seeks real DOM ranges across batch bounda
         <div data-ct="a.toast" data-ct-ui data-ct-allow-overlap="a.label" style="top:70px">Toast</div>
         <div data-ct="a.peer" data-ct-ui id="peer">Other</div>
         <div data-ct="a.wipe" id="wipe" style="top:210px">Reveal</div>
+        <div data-ct="a.mask" id="mask" style="top:380px;clip-path:inset(0 100% 0 0)">Hidden</div>
       </section>
       <section class="ct-scene" data-ct-scene="b">
         <div data-ct="b.next" id="next">Next</div>
@@ -60,11 +61,13 @@ it.runIf(process.env.CT_SLOW === "1")("seeks real DOM ranges across batch bounda
         next.style.top = n === 27 ? "70px" : "270px";
         flash.style.display = n === 23 || n === 24 ? "block" : "none";
         wipe.style.clipPath = n < 42 ? "inset(0 60% 0 0)" : "none";
+        mask.style.width = n === 12 ? "113px" : "114px";
       }};</script>`);
     const alerts = await auditFrames(page, 30, 0.1, 1.8);
     const at = (rule: string, id: string) => alerts.find(f => f.rule === rule && f.element === id);
     expect(at("frame-clipped", "a.url")?.data?.frame).toBe(23);
     expect(at("frame-flash", "b.flash")?.data?.frame).toBe(23);
+    expect(alerts.some(f => f.element === "a.mask")).toBe(false);
     expect(at("frame-read-time", "a.wipe")).toBeDefined();
     expect(at("frame-clipped", "a.wipe")).toBeUndefined();
     expect(alerts.filter(f => f.rule === "frame-overlap").map(f => [f.data?.other, f.data?.frame]))
