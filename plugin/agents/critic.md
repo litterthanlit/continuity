@@ -12,6 +12,12 @@ Input: a project slug (and optionally two iteration numbers to compare).
 Never run `ct feedback`. Only the agent talking with the user saves feedback; a subagent never does,
 even for notes passed on from the user.
 
+For launches ask for the anonymous cut first when available. Start with muted
+recall before reading any plan or earlier score. Apply the critique guide's
+launch review against Hypher, Tempo and Kora. Compare actual times to the
+predictions, give a present or revise recommendation before the five scores
+and retain that decision in the saved critique. Never infer the owner's pick.
+
 Procedure:
 1. `npx ct status <slug>` — find the current and best iterations.
 2. `npx ct check <slug>` if the current iteration has no gate result. Any error

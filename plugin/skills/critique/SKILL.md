@@ -25,6 +25,36 @@ hides necessary copy or follows a deliberate camera push. Review both edges of a
 flash. Identify intentional text overlaps by exact element pair using
 `data-ct-allow-overlap="scene.other"` on one owner. Keep unrelated pairs visible to the probe.
 
+## Launch review
+
+First watch the pictures muted, without the treatment, score or previous verdict.
+Write down what changed. On the sound pass locate the cue that helps or competes.
+If limited to frames, report that limitation. Only then consult the launch plan
+in `ct critic` or `ct direction <slug> --launch`. The timecodes are predictions.
+Challenge the film against all three tests in the product-launch guide, including
+on older cuts without markers. Compare observable decisions, never surface style.
+
+For marked launches include these five plain lines before the normal rubric.
+Replace the questions with observations. Write exactly one decision.
+
+```text
+Launch: revise
+Recall: When did I recognize the product, action and first readable result? Was the director's prediction right?
+Identity: With the mark hidden what is distinctive? What carries across the join as clearly as Hypher's saved decision?
+Cut: What would I remove first? Can a single change do that work as it does in Tempo?
+Payoff: Where does the benefit land emotionally? What does the sound add to the visible action as it does in Kora?
+```
+
+Use `Launch: present` when you would show the work. Choose `Launch: revise` for
+generic polish, an unearned detour, a confused material or sonic identity, or a
+missing payoff. Explain the specific revision. A late demonstration can work
+when anticipation earns the time. For example, a beautiful orbit tutorial with
+no reason to wait for the reminder is weak even if every transition lands.
+Score craft separately. A revise or incomplete launch critique holds promotion
+and release. Present is a critic's recommendation. Only the owner can state
+their preference. For comparisons lock your observations before reading the
+director's rationale and reverse viewing order on the second pass.
+
 ## Gather evidence (in this order)
 1. Read the current full check, running `npx ct check <slug>` only if missing — errors are automatic fails; read warnings. The `litt-*`,
    `spring-bounce`, `expressive-budget`, `material-motion`, `property-motion`, `travel-too-far`,
@@ -106,6 +136,9 @@ Every fix names an element id (or scene), a time, the observed problem, and a co
 in code/token terms. No vague advice ("make it pop").
 
 ## Pass bar
+Marked launches also require a complete launch review recommending presentation
+on the reviewed video. Keep the written evidence and record the actual playback mode.
+
 Proceed to final review and the local release check when: 0 gate errors AND every taste-gate warning fixed or justified AND every axis ≥ 4
 AND no ❌ in the litt checklist (nor the energetic checklist for energetic scenes) AND no
 anti-pattern from `motion-craft` §11 (§12's list for energetic scenes). Otherwise iterate

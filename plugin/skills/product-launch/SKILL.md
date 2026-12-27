@@ -9,7 +9,41 @@ The product is the hero; motion explains it. Every move answers "what does this 
 never decorates. litt's way: the product is placed, not thrown; the UI is precise and quiet;
 colour appears only as light (the one primary action) or as data.
 
-## Structure (20–60s, 16:9)
+## Direct the launch before drawing
+
+Use the three films as tests of judgment. Their surfaces belong to their brands.
+
+| Film | What works | Test your treatment |
+|---|---|---|
+| Hypher | The same decision leaves one terminal and appears in another. Even the logo carries the transfer. | What exact detail can viewers follow across a cut? |
+| Tempo | A finger's worth of rotation turns 25 into 24:59. The first second proves the timer started. | Can one readable change replace an entire explanation? |
+| Kora | A tap becomes a waveform, then slices, then a performance. | What signature gesture makes sense muted and gains meaning with sound? |
+
+Sketch three genuinely different ways to show the benefit. Include a version that
+opens directly on the action. Cover the wordmark, remove the most expensive shot,
+and try playing the story without the track. Reject a route if any competitor could
+use the sequence unchanged, if its visual language keeps resetting or if the
+viewer can describe the effects more easily than the result. In treatment.md
+name the surviving idea, what you cut, the recognizable detail carried through,
+the desired feeling and what a viewer should remember. Keep an unexpected choice
+when it serves the brand. A different palette or camera angle alone is a pilot.
+
+For new product launches add an optional `launch` property to four storyboard
+beats, once each, in film order. Mark the first visible promise (`hook`), user
+gesture (`action`), readable state change (`result`) and felt benefit (`payoff`).
+Use a beat note to predict what is visible. Two moments can coincide.
+
+```json
+{ "id": "turn", "at": 1.2, "launch": "action", "note": "The index clicks into 25." }
+```
+
+Run `ct direction <slug> --launch` (MCP direction with launch=true) before scene
+code. Check the planned times against the animatic, including overlaps. Defend
+every second before the action or shorten it. There is no universal deadline.
+On the encode the critic must verify this plan independently. See the launch
+review in the critique guide. Older unmarked projects keep their existing gates.
+
+## One possible structure for a longer multi-feature brief (20–60s, 16:9)
 1. **Cold open (0–3s):** the problem or the promise in one line, or a striking product moment.
    First motion ≤ 0.2s.
 2. **Reveal (3–8s):** the product is placed — the window `settle`s (the scene's one expressive

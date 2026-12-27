@@ -10,6 +10,7 @@ import type { Command } from "../lib/command.js";
 import { assess, improves, inspectShots, type Edit } from "../lib/critic.js";
 import { energyCurve } from "../lib/energy.js";
 import { log } from "../lib/log.js";
+import { launchReview } from "../lib/launch.js";
 import { emitResult } from "../lib/result.js";
 import { editorialHash, measureAudio, validReview } from "../lib/review.js";
 import { currentIteration, readFindings } from "../lib/store.js";
@@ -51,11 +52,13 @@ async function inspect(slug: string, model?: string) {
   }
   const after = reviewed(slug);
   if (after.it.n !== it.n || after.evidence.digest !== digest || after.evidence.editorial !== editorial) throw new Error("Cut or brief changed during critique");
-  const report = { slug, iteration: it.n, hash, digest, editorial, video, shots, ...result };
+  const launch = build.storyboard.scenes.some(s => s.beats.some(b => b.launch)) ? launchReview(build.storyboard) : undefined;
+  const report = { slug, iteration: it.n, hash, digest, editorial, video, shots, launch, ...result };
   writeFileSync(join(it.dir, "critic.json"), JSON.stringify(report, null, 2) + "\n");
   log(`${slug} · ${model ?? "local measurements"} · ${result.issues.length} issue(s) · ${rel(join(it.dir, "critic.json"))}`);
   for (const f of result.issues) log((f.time === undefined ? "" : f.time + "s ") + f.rule + " · " + f.message);
   if (creative) log(JSON.stringify(creative, null, 2));
+  if (launch) for (const line of [...launch.benchmarks, ...launch.prompts]) log(line);
   if (result.edit) log("Proposed edit " + JSON.stringify(result.edit));
   return report;
 }
@@ -132,7 +135,7 @@ export const critic: Command = {
     const report = join(it.dir, "revisions.json");
     if (rounds) writeFileSync(report, JSON.stringify(result, null, 2) + "\n");
     emitResult({ ...result, ok: true, selectedProject: winner.slug });
-    log(`Selected ${winner.slug} · ${rel(projectDir(winner.slug))}. Original preserved. Playback and release remain separate.`);
+    log(`Technical selection · ${winner.slug} · ${rel(projectDir(winner.slug))}. Original preserved. Creative review, playback and release remain separate.`);
     return 0;
   },
 };

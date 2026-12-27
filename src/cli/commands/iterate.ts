@@ -17,6 +17,7 @@ import { addReview, critiqueGaps, reviewsDir } from "../lib/reviews.js";
 import { defaultCols, sheetHtml, type SheetCell } from "../lib/sheet.js";
 import { iterationDir, iterationForHash, readState, restoreIteration, updateState } from "../lib/store.js";
 import { readWords } from "../lib/words.js";
+import { launchCritique, launchReady, launchSnapshot } from "../lib/launch.js";
 
 export const AXES = ["intent", "composition", "typography", "temporal", "craft"] as const;
 
@@ -43,12 +44,13 @@ export const score: Command = {
     const evidence = validReview(slug, iterationDir(slug, it.n), it.hash);
     if (playback && (!evidence || evidence.digest !== it.render?.digest)) throw new UsageError("Run ct review on this cut and brief before recording playback");
     const mean = Math.round((AXES.reduce((s, k) => s + scores[k], 0) / AXES.length) * 10) / 10;
-    const pass = AXES.every((k) => scores[k] >= 4);
+    const launch = launchSnapshot(iterationDir(slug, it.n)) ? launchCritique(critique) : undefined;
+    const pass = AXES.every((k) => scores[k] >= 4) && (!launch || (launch.ready && !!playback));
     const note = flagStr(a, "note");
     const cut = evidence && { digest: evidence.digest, editorial: evidence.editorial, draft: evidence.video === "render-draft.mp4" };
     const saved = updateState(slug, (st) => {
       const rec = st.iterations.find((i) => i.n === it.n)!;
-      const record = addReview(slug, it.n, { at: new Date().toISOString(), iteration: it.n, hash: rec.hash, scores: { ...scores, mean }, playback, note, cut }, critique);
+      const record = addReview(slug, it.n, { at: new Date().toISOString(), iteration: it.n, hash: rec.hash, scores: { ...scores, mean }, playback, note, cut, launch: launch ? true : undefined }, critique);
       rec.review = cut && playback ? { playback, digest: cut.digest, editorial: cut.editorial } : undefined;
       rec.release = undefined;
       rec.scores = { ...scores, mean };
@@ -61,11 +63,13 @@ export const score: Command = {
     const critiqueFile = saved.record.critique && join(reviewsDir(slug, it.n), saved.record.critique);
     ok(`iteration ${it.n}, review ${saved.record.id}: ${AXES.map((k) => `${k} ${scores[k]}`).join(" · ")} (mean ${mean})`);
     if (saved.promoted) ok(`iteration ${it.n} is the first scored iteration with a clean gate — marked best`);
-    const gaps = critiqueGaps(critique);
+    const gaps = launch?.gaps ?? critiqueGaps(critique);
     if (gaps.length) warn(`critique is incomplete: ${gaps.join(", ")}`);
-    emitResult({ iteration: it.n, review: saved.record.id, critique: critiqueFile, critiqueGaps: gaps, scores: { ...scores, mean }, passesBar: pass, best: saved.best });
+    emitResult({ iteration: it.n, review: saved.record.id, critique: critiqueFile, critiqueGaps: gaps, recommendation: launch?.recommendation, scores: { ...scores, mean }, passesBar: pass, best: saved.best });
     const next = saved.last === it.n ? "Run ct release to verify delivery readiness." : `ct release signs off only the latest iteration (#${saved.last}), not this one.`;
-    log(pass ? `Creative scores pass. ${next}` : "below the bar (every axis must be ≥ 4) — fix the top issues and iterate.");
+    if (launch && !playback) warn("Launch held. Run ct review and score the encode with --playback.");
+    else if (launch && !launch.ready) warn("Launch review · " + (launch.recommendation ?? "incomplete") + " · hold for creative review.");
+    else log(pass ? `Creative scores pass. ${next}` : "below the bar (every axis must be ≥ 4) — fix the top issues and iterate.");
     return 0;
   },
 };
@@ -139,6 +143,7 @@ export const verdict: Command = {
         const best = s.best ? get(s.best) : undefined;
         if (!w.gate?.ok) warn(`#${winner} has no passing gate — not promoting to best`);
         else if (!AXES.every((k) => (w.scores?.[k] ?? 0) >= 4)) warn("Winner is below the creative bar");
+        else if (launchSnapshot(iterationDir(slug, w.n)) && !launchReady(slug, w)) warn("Winner needs a current launch critique recommending presentation");
         else if (!best || (w.gate.errors <= (best.gate?.errors ?? Infinity) && s.best !== winner)) {
           s.best = winner;
           ok(`#${winner} is now the best iteration`);

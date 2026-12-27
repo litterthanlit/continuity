@@ -449,11 +449,11 @@ export function registerTools(server: McpServer, ws: Workspace) {
     "direction",
     {
       title: "Compare art directions",
-      description: "Test two profiles on a pilot scene using ctx.direction. Reports copy consistency and layout, type and motion differences. Returns a comparison sheet and two silent clips. Record the choice in direction.json.",
-      inputSchema: z.object({ slug, scene: sceneId, a: profileName, b: profileName, themeA: pilotTheme, themeB: pilotTheme, at: z.number().nonnegative().optional() }),
+      description: "Use launch=true with slug alone to challenge a launch storyboard against Hypher, Tempo and Kora before building. For a pilot supply scene, a and b to test two profiles using ctx.direction. Returns a comparison sheet and two silent clips. Record the choice in direction.json.",
+      inputSchema: z.object({ slug, launch: z.boolean().optional(), scene: sceneId.optional(), a: profileName.optional(), b: profileName.optional(), themeA: pilotTheme, themeB: pilotTheme, at: z.number().nonnegative().optional() }),
     },
-    async ({ slug, scene, a, b, themeA, themeB, at }, ctx) => ct(ws, ctx,
-      ["direction", slug, ...flag("scene", scene), ...flag("a", a), ...flag("b", b), ...flag("theme-a", themeA), ...flag("theme-b", themeB), ...flag("at", at)],
+    async ({ slug, launch, scene, a, b, themeA, themeB, at }, ctx) => ct(ws, ctx,
+      ["direction", slug, ...flag("launch", launch), ...flag("scene", scene), ...flag("a", a), ...flag("b", b), ...flag("theme-a", themeA), ...flag("theme-b", themeB), ...flag("at", at)],
       { key: slug, images: r => r.image ? [String(r.image)] : [] }),
   );
   server.registerTool(
@@ -498,7 +498,7 @@ export function registerTools(server: McpServer, ws: Workspace) {
     "score",
     {
       title: "Record critique scores",
-      description: "Record 1–5 scores on the five axes (and the critique) for the current iteration. The bar to ship: every axis ≥ 4 with a clean gate. The critique is optional but should be the whole review: timecodes (00:01.20), a `Strongest moment:` line and a `Keep` line, or the result lists what it lacks in critiqueGaps.",
+      description: "Record 1–5 scores on the five axes (and the critique) for the current iteration. The bar to ship: every axis ≥ 4 with a clean gate. Marked launches also require the five launch review lines including Launch: present for promotion and release. Save the whole review: timecodes (00:01.20), a `Strongest moment:` line and a `Keep` line, or the result lists what it lacks in critiqueGaps.",
       inputSchema: z.object({ slug, intent: axis, composition: axis, typography: axis, temporal: axis, craft: axis, iteration: z.number().int().min(1).optional().describe("Score this recorded iteration when the sources have changed since it"), playback: z.enum(["full", "muted", "sampled"]).optional(), note: z.string().max(300).optional(), critique: z.string().max(60_000).optional().describe("Full critique markdown") }),
     },
     async ({ slug, intent, composition, typography, temporal, craft, iteration, playback, note, critique }, ctx) =>

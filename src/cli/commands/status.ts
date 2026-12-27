@@ -8,6 +8,7 @@ import { feedbackOf, picksOf, readDecisions, winnerOf } from "../lib/decisions.j
 import { color, excerpt, log, printable, warn } from "../lib/log.js";
 import { iterationDir, iterationForHash, readState } from "../lib/store.js";
 import { emitResult } from "../lib/result.js";
+import { launchCritique } from "../lib/launch.js";
 import { critiqueGaps, type CritiqueProblem, readCritique, readReviews, reviewsDir, standing } from "../lib/reviews.js";
 
 interface Reviewed {
@@ -56,7 +57,8 @@ export const status: Command = {
       const reviews = records.map((r) => {
         const file = r.critique && join(reviewsDir(slug, it.n), r.critique);
         const { text, problem } = file ? readCritique(file) : {};
-        return { ...r, standing: standing(slug, r, it, r === latest, combined), file, critiqueGaps: critiqueGaps(text), critiqueProblem: problem };
+        const launch = r.launch ? launchCritique(text) : undefined;
+        return { ...r, standing: standing(slug, r, it, r === latest, combined), file, critiqueGaps: launch?.gaps ?? critiqueGaps(text), recommendation: launch?.recommendation, critiqueProblem: problem };
       });
       if (!latest && damaged.length) broken.set(it.n, damaged.at(-1)!);
       return { ...it, dir: iterationDir(slug, it.n), reviews, damagedReviews: damaged };
@@ -102,7 +104,7 @@ export const status: Command = {
       if (it.note) log(color.dim(`    ${excerpt(it.note)}`));
       for (const r of it.reviews) {
         const video = r.cut && (r.cut.draft ? "draft" : "final");
-        const parts = ["review " + r.id, "mean " + r.scores.mean, video, r.standing, r.standing !== "superseded" && r.critiqueGaps[0] === "no critique" && "critique missing"];
+        const parts = ["review " + r.id, "mean " + r.scores.mean, video, r.standing, r.recommendation, r.standing !== "superseded" && r.critiqueGaps[0] === "no critique" && "critique missing"];
         log(color.dim(`    ${printable(parts.filter(Boolean).join(" · "))}`));
         if (r.critiqueProblem) log(color.yellow(`    review ${printable(r.id)}: its critique ${PROBLEM[r.critiqueProblem]}`));
       }

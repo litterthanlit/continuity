@@ -204,6 +204,13 @@ Using them in a view is a build error (`reserved-id`).
 
 ## Storyboard (`storyboard.json`)
 
+For launches mark four beats with an optional `launch` property, for example
+`{ "id": "turn", "at": 1.2, "launch": "action", "note": "The index lands on 25." }`.
+Once used, include each of `hook`, `action`, `result`, `payoff` exactly once
+in that order across the film. Times may coincide and must fall inside the shot.
+Run `ct direction <slug> --launch` to see the resolved plan. See product-launch
+for the creative tests and critique for the written recommendation.
+
 ```json
 {
   "title": "…", "logline": "…",

@@ -1,10 +1,11 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { buildProject } from "../../build/build.js";
+import { buildProject, loadStoryboard } from "../../build/build.js";
+import { launchReview } from "../lib/launch.js";
 import { buildDir, projectDir, rel, stateDir } from "../../paths.js";
 import { directionSchema, profileName, profiles } from "../../themes/direction.js";
 import { comparePilots, type PilotEvidence } from "../lib/contrast.js";
-import { flagNum, flagStr, requireSlug, sceneFlag, UsageError } from "../lib/args.js";
+import { flagBool, flagNum, flagStr, requireSlug, sceneFlag, UsageError } from "../lib/args.js";
 import { screenshotHtml, serveDir, withBrowser } from "../lib/browser.js";
 import type { Command } from "../lib/command.js";
 import { ffmpeg } from "../lib/ffmpeg.js";
@@ -14,11 +15,23 @@ import { sheetHtml, type SheetCell } from "../lib/sheet.js";
 
 export const direction: Command = {
   name: "direction",
-  summary: "List art directions or compare two treatments on one real scene (3s silent pilots).",
-  usage: "ct direction [<project> --scene <id> --a cinematic --b enterprise [--at localSeconds] [--theme-a litt-dark --theme-b litt-light]]",
-  flags: { scene: "string", a: "string", b: "string", "theme-a": "string", "theme-b": "string", at: "number" },
+  summary: "List art directions, review a launch plan or compare two treatments on one scene (3s silent pilots).",
+  usage: "ct direction [<project> --launch | <project> --scene <id> --a cinematic --b enterprise [--at localSeconds] [--theme-a litt-dark --theme-b litt-light]]",
+  flags: { launch: "boolean", scene: "string", a: "string", b: "string", "theme-a": "string", "theme-b": "string", at: "number" },
   positionals: 1,
   async run(a) {
+    if (flagBool(a, "launch")) {
+      const slug = requireSlug(a);
+      if (Object.keys(a.flags).some(k => k !== "launch")) throw new UsageError("Use --launch separately from pilot flags");
+      const { storyboard, findings } = await loadStoryboard(slug);
+      if (!storyboard) throw new UsageError(findings.map(f => f.message).join("\n"));
+      const launch = launchReview(storyboard);
+      emitResult({ launch });
+      log(`${slug} · director's plan · verify against playback`);
+      for (const b of launch.plan?.beats ?? []) log(`${b.at}s · ${b.launch} · ${b.scene}.${b.beat} ${b.note ?? ""}`);
+      for (const line of [...launch.benchmarks, ...launch.prompts]) log(line);
+      return 0;
+    }
     if (!a._.length) {
       log(JSON.stringify(profiles, null, 2));
       emitResult({ profiles });

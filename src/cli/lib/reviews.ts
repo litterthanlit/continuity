@@ -17,6 +17,8 @@ export interface ReviewRecord {
   /** The five axes and their mean. */
   scores: Record<string, number>;
   playback?: Playback;
+  /** This cut opted into the launch critique at storyboard time. */
+  launch?: true;
   note?: string;
   /** The video judged, when the `ct review` evidence was valid. */
   cut?: { digest: string; editorial: string; draft: boolean };

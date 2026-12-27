@@ -45,7 +45,8 @@ a plugin they are namespaced (`continuity:director`, `continuity:board-critic`, 
    iterations, record a `verdict` (`--winner tie` if the two packs disagree; `--by owner` only for a
    choice the user stated, with their words as the reason), and `npx ct restore <slug> best` if needed.
    Proceed to final review when the gate has 0 errors, the litt warnings are fixed or justified, and
-   every axis ≥ 4.
+   every axis ≥ 4. For marked launches require the completed launch critique and a
+   `Launch: present` recommendation on this encode. A revise holds even at 5/5.
    Pass their words this way, so the shell leaves them as typed (keep `OWNER_WORDS` alone on its
    line, or pick another closing word if their words have that line):
 

@@ -72,6 +72,8 @@ Then `storyboard.json` (schema: `reference/api.md` → Storyboard; `npx ct lint 
   incoming element must have no entrance of its own during it.
 - `npx ct lint <slug>` validates the storyboard immediately.
 
+For new launches, use the product-launch guide’s Hypher, Tempo and Kora tests. Mark the four launch beats and run `ct direction <slug> --launch` before drawing. Save the critique guide’s launch decision and evidence before promoting a cut.
+
 ## Draw the shots
 
 Write `board/board.json` using the Visual storyboard section of `reference/api.md`. Plan the start, change and landing with boxes or sketches. Run `npx ct lint <slug> --storyboard`, then `npx ct board <slug>` (MCP `board`). Review the offline page in notes and phone views. Repeat with `--cut 15 --aspect 9:16` for each requested cut and shape. Supply missing layouts before production. Rough positions come from anchors. Built stills are labelled separately. A board never counts as a check or an approval.
@@ -190,7 +192,8 @@ Run `npx ct review <slug>` and complete the playback procedure above.
 `npx ct strip <slug> --scene <id>` shows a scene's motion paths in one image; with music,
 `npx ct beats <slug>` charts the cuts and every move's start against the beats;
 `npx ct motion <slug>` (after a render) charts the edit's rhythm and flags dead
-zones/jolts. Load the `critique` skill and score the 5 axes with evidence
+zones/jolts. On launches record a cold muted impression before consulting the
+director's beat plan. Load the `critique` skill and score the 5 axes with evidence
 (`npx ct score …`). Fix the top issues only.
 
 ## 6 · Iterate with discipline

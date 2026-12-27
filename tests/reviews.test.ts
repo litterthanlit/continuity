@@ -118,6 +118,25 @@ afterAll(() => {
 });
 
 describe("ct score", () => {
+  it("uses the reviewed launch snapshot and holds a polished but rejected cut", async () => {
+    const slug = "launch";
+    project(slug);
+    writeFileSync(file(slug, "storyboard.json"), JSON.stringify({ scenes: [{ beats: [{ launch: "action" }] }] }));
+    recheck(slug, "export default 2;");
+    writeFileSync(file(slug, "storyboard.json"), "{}");
+    const text = "Strongest moment: 00:17.05 Reminder set\nKeep the button\nRecall: tap\nIdentity: orange orbit\nCut: extra logo\nPayoff: too late";
+    expect((await score(slug, 5, "--iteration=2", "--critique", text + "\nLaunch: present")).result).toMatchObject({ passesBar: false });
+    rendered(slug, true, 2);
+    const rate = (choice: string) => score(slug, 5, "--iteration=2", "--playback=sampled", "--critique", text + "\nLaunch: " + choice);
+    expect((await rate("revise")).result).toMatchObject({ passesBar: false, recommendation: "revise", best: null });
+    expect((await rate("present")).result).toMatchObject({ passesBar: true, best: 2 });
+    const { launchReady } = await import("../src/cli/lib/launch.js");
+    const ready = () => launchReady(slug, store.readState(slug).iterations[1]);
+    expect(ready()).toBe(true);
+    expect((await rate("revise")).result).toMatchObject({ passesBar: false, best: null });
+    expect(ready()).toBe(false);
+    expect((await ct(["verdict", slug, "1", "2", "--winner=2", "--no-reason"])).result).toMatchObject({ winner: 2, best: null });
+  }, 30000);
   it("a missing critique file changes nothing", async () => {
     project("missing");
     expect((await score("missing", 4)).code).toBe(0);

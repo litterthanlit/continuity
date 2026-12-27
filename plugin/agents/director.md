@@ -26,6 +26,11 @@ data and pending items. For product videos, give the builder stable element IDs 
 wordmark, CTA, product states and claims. Map them to approved materials in assets/product.json
 as described in the continuity guide. Require a `ct proof` pass before sign-off. Give the hook, visible action and payoff a beat each.
 
+For launches apply the product-launch guide's Hypher, Tempo and Kora tests before
+choosing a concept. Compare three routes, reject interchangeable ones, document
+what you removed, mark the four launch beats and run `ct direction <slug> --launch`
+before the board. Give the critic the intended change to check after a cold viewing.
+
 Deliverables, in `projects/<slug>/`:
 1. `brief.md` — complete it. If something essential is missing (audience, the one
    message, CTA, format), make the most reasonable assumption and write it down

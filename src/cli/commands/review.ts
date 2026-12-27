@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { buildProject } from "../../build/build.js";
 import { sourceHash } from "../../build/hash.js";
 import { rel } from "../../paths.js";
+import { launchPlan } from "../../spec/storyboard.js";
 import { flagNums, requireSlug, UsageError } from "../lib/args.js";
 import { screenshotHtml, withBrowser } from "../lib/browser.js";
 import type { Command } from "../lib/command.js";
@@ -49,7 +50,8 @@ export const review: Command = {
         alerts.push(f.time, f.data.end);
       }
     }
-    const frames = reviewFrames(b.timeline.scenes, info.fps, info.frames || Math.round(info.fps * info.duration), [...extra, ...alerts, ...energy.spikes, ...energy.deadZones.flat()]);
+    const frames = reviewFrames(b.timeline.scenes, info.fps, info.frames || Math.round(info.fps * info.duration),
+      [...extra, ...alerts, ...energy.spikes, ...energy.deadZones.flat()], b.storyboard && launchPlan(b.storyboard));
     const dir = mkdtempSync(join(it.dir, "review-"));
     const filter = selectFrames(frames.map(f => f.n));
     const r = await ffmpeg(["-v", "error", "-i", file, "-vf", "select='" + filter + "',scale=390:-2", "-fps_mode", "vfr", "-q:v", "2", join(dir, "%d.jpg")]);
