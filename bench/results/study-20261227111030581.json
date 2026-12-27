@@ -1,0 +1,122 @@
+[
+  {
+    "project": "hush",
+    "hash": "20e0097dd7a8",
+    "engine": "7c345ca58f1f",
+    "gate": {
+      "deep": true,
+      "ok": true,
+      "errors": 0,
+      "warnings": 0,
+      "at": "2026-12-27T10:56:28.055Z"
+    },
+    "iterations": 3,
+    "editorial": "fd8051f01fe31d0a6dfaf385fc45dee8e92f5d11a530ceb78ae053e5658dcdda/7ea93d4a231f0513746f3473a202cac4c2cdefb1e8c10a3c6604ba7030e47148",
+    "artifactDigest": "5d55c7a9f06399e71ba4eb7eca5356640321681e7202903b9903c08901e4f98b",
+    "render": "out/hush/hush-20e0097dd7a8.mp4",
+    "technicalPass": true,
+    "brief": "hush",
+    "trial": 1,
+    "method": "authored profiles"
+  },
+  {
+    "project": "bench-hush-cinematic",
+    "hash": "cf2198a26039",
+    "engine": "7c345ca58f1f",
+    "gate": {
+      "deep": true,
+      "ok": true,
+      "errors": 0,
+      "warnings": 0,
+      "at": "2026-12-27T10:59:03.597Z"
+    },
+    "iterations": 1,
+    "editorial": "fd8051f01fe31d0a6dfaf385fc45dee8e92f5d11a530ceb78ae053e5658dcdda/7ea93d4a231f0513746f3473a202cac4c2cdefb1e8c10a3c6604ba7030e47148",
+    "artifactDigest": "e142a95d9c47292e5ed5ede2458f2285195a48b1fc0a13e799ab21a42fb5d632",
+    "render": "out/bench-hush-cinematic/bench-hush-cinematic-cf2198a26039.mp4",
+    "technicalPass": true,
+    "brief": "hush",
+    "trial": 2,
+    "method": "authored profiles"
+  },
+  {
+    "project": "voie",
+    "hash": "df5fb6d41e76",
+    "engine": "7c345ca58f1f",
+    "gate": {
+      "deep": true,
+      "ok": true,
+      "errors": 0,
+      "warnings": 0,
+      "at": "2026-12-27T11:02:50.347Z"
+    },
+    "iterations": 3,
+    "editorial": "0935375aeb875f633a82bc29e55b9777ae0571cd0d588493fa3d6c8eb2d13f9e/9e829c1c2ba277b5cc06cdf95ded7c7f8f574564684b4ae30c0f82b24594a2b7",
+    "artifactDigest": "85e2ffa399433813a29d8b13372da80d100dd405a151ba8b1cc9e5507c399829",
+    "render": "out/voie/voie-df5fb6d41e76.mp4",
+    "technicalPass": true,
+    "brief": "voie",
+    "trial": 1,
+    "method": "authored profiles"
+  },
+  {
+    "project": "bench-voie-editorial",
+    "hash": "8014137214ed",
+    "engine": "7c345ca58f1f",
+    "gate": {
+      "deep": true,
+      "ok": true,
+      "errors": 0,
+      "warnings": 0,
+      "at": "2026-12-27T11:05:18.219Z"
+    },
+    "iterations": 2,
+    "editorial": "0935375aeb875f633a82bc29e55b9777ae0571cd0d588493fa3d6c8eb2d13f9e/9e829c1c2ba277b5cc06cdf95ded7c7f8f574564684b4ae30c0f82b24594a2b7",
+    "artifactDigest": "809ed3c44e338e38e9743f05784dd47228b2ed9be6344da30ec98a9fea523941",
+    "render": "out/bench-voie-editorial/bench-voie-editorial-8014137214ed.mp4",
+    "technicalPass": true,
+    "brief": "voie",
+    "trial": 2,
+    "method": "authored profiles"
+  },
+  {
+    "project": "tinta",
+    "hash": "817d01d0ee31",
+    "engine": "7c345ca58f1f",
+    "gate": {
+      "deep": true,
+      "ok": true,
+      "errors": 0,
+      "warnings": 0,
+      "at": "2026-12-27T11:02:54.170Z"
+    },
+    "iterations": 2,
+    "editorial": "ed97f28fc5bbd06b93f44142a20cadcf67eeeb1a65368610e90dec821931b368/7e9a004bfdf09b1fdab780086f0411a24a5d74623281fd249107eedf441e764a",
+    "artifactDigest": "d0e0b86d2434bbba93285a25f90016eb1cb8c8382f1fad28c0dc549996773c0c",
+    "render": "out/tinta/tinta-817d01d0ee31.mp4",
+    "technicalPass": true,
+    "brief": "tinta",
+    "trial": 1,
+    "method": "authored profiles"
+  },
+  {
+    "project": "bench-tinta-cinematic",
+    "hash": "051dc3551c27",
+    "engine": "7c345ca58f1f",
+    "gate": {
+      "deep": true,
+      "ok": true,
+      "errors": 0,
+      "warnings": 0,
+      "at": "2026-12-27T11:01:03.200Z"
+    },
+    "iterations": 1,
+    "editorial": "ed97f28fc5bbd06b93f44142a20cadcf67eeeb1a65368610e90dec821931b368/7e9a004bfdf09b1fdab780086f0411a24a5d74623281fd249107eedf441e764a",
+    "artifactDigest": "0450c49158c7d070c5729a8d7be968f89a26806bca3c6d49ed81b54674225622",
+    "render": "out/bench-tinta-cinematic/bench-tinta-cinematic-051dc3551c27.mp4",
+    "technicalPass": true,
+    "brief": "tinta",
+    "trial": 2,
+    "method": "authored profiles"
+  }
+]

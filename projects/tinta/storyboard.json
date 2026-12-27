@@ -1,0 +1,92 @@
+{
+  "title": "Tinta",
+  "logline": "Launch a photo palette tool for print designers. Pull five real colours from a single summer photograph and make them feel worth keeping.",
+  "theme": "litt-light",
+  "register": "calm",
+  "format": {
+    "aspect": "16:9",
+    "fps": 30
+  },
+  "scenes": [
+    {
+      "id": "launch",
+      "duration": 12,
+      "intent": "Launch a photo palette tool for print designers. Pull five real colours from a single summer photograph and make them feel worth keeping.",
+      "beats": [
+        {
+          "at": 0.6,
+          "id": "hook",
+          "launch": "hook",
+          "note": "Start with one photograph of a pool in the sun."
+        },
+        {
+          "at": 4,
+          "id": "action",
+          "launch": "action",
+          "note": "Press Extract palette."
+        },
+        {
+          "at": 4.6,
+          "id": "result",
+          "launch": "result",
+          "note": "Five samples leave their source positions in the photograph."
+        },
+        {
+          "at": 7.6,
+          "id": "payoff",
+          "launch": "payoff",
+          "note": "The samples finish as a graphic print beside the image."
+        },
+        {
+          "id": "lockup",
+          "at": 9,
+          "note": "The hero detail leads to the name."
+        },
+        {
+          "id": "read",
+          "at": 10.2
+        }
+      ],
+      "text": {
+        "action": "Extract palette",
+        "name": "Tinta",
+        "call": "Colour from a photo."
+      },
+      "elements": [
+        {
+          "id": "action",
+          "role": "ui"
+        },
+        {
+          "id": "name",
+          "role": "headline"
+        },
+        {
+          "id": "call",
+          "role": "cta"
+        },
+        {
+          "id": "photo",
+          "role": "media"
+        },
+        {
+          "id": "cursor",
+          "role": "decor"
+        },
+        {
+          "id": "swatches",
+          "role": "decor"
+        },
+        {
+          "id": "mark",
+          "role": "logo"
+        }
+      ],
+      "motion": "Let the sampled colours travel all the way from the photograph to the print and final mark. Keep the gesture intelligible on mute."
+    }
+  ],
+  "music": {
+    "src": "assets/score.wav",
+    "beatGrid": false
+  }
+}

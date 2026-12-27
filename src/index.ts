@@ -32,12 +32,14 @@ export function scene(def: SceneDefinition): SceneDefinition {
 export type { SceneContext } from "./kit/context.js";
 export { useScene, ctId } from "./kit/context.js";
 export * from "./kit/core.js";
+export * from "./kit/connection.js";
+export * from "./kit/footage.js";
 export * from "./kit/type.js";
 export * from "./kit/ui.js";
 export * from "./kit/shape.js";
 export * from "./kit/gl.js";
 export type { GlObject, GlPost, GlMaterial, GlGeometry, GlMaterialName } from "./gl/spec.js";
-export type { MotionBuilder, At, Snap, PresetCallOptions, TweenCallOptions } from "./motion/dsl.js";
+export type { MotionBuilder, At, Snap, OrbitOptions, FormationMember, GroupOptions, PresetCallOptions, TweenCallOptions } from "./motion/dsl.js";
 export type { SceneMusic } from "./audio/grid.js";
 export { durations, eases, staggers, readTime, spring, TRAVEL, PRESS_SCALE } from "./motion/tokens.js";
 export type { DurationToken, EaseToken, StaggerToken } from "./motion/tokens.js";

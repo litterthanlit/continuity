@@ -204,6 +204,13 @@ Using them in a view is a build error (`reserved-id`).
 
 ## Storyboard (`storyboard.json`)
 
+For launches mark four beats with an optional `launch` property, for example
+`{ "id": "turn", "at": 1.2, "launch": "action", "note": "The index lands on 25." }`.
+Once used, include each of `hook`, `action`, `result`, `payoff` exactly once
+in that order across the film. Times may coincide and must fall inside the shot.
+Run `ct direction <slug> --launch` to see the resolved plan. See product-launch
+for the creative tests and critique for the written recommendation.
+
 ```json
 {
   "title": "…", "logline": "…",
@@ -286,3 +293,153 @@ It applies whatever the storyboard's `type` says (`ct new` writes `"type": "litt
 `type` still overrides it for that scene. Families come from the registry: keep Geist and Geist
 Mono for litt. For an approved external identity only, a project theme can use `fonts.fraunces`
 or `fonts.fredoka` for display.
+
+## Visual storyboard
+
+Write `board/board.json` beside the film sources. Validate with `ct lint <slug> --storyboard`.
+
+
+```jsonc
+{ "version": 1,
+  "draw": { "decision.track": "track.svg" },          // "scene.element" → a file in board/art/
+  "panels": [{
+    "id": "move-the-date", "scene": "decision",       // panel ids are unique in the file, same rule as scene ids
+    "focus": "runway",
+    "frames": [                                        // the film's own shape, 1 to 4
+      { "at": "start", "place": { "runway": { "box": [8,22,62,24], "text": "before" }, "track": [8,72,84,8] } },
+      { "at": "settle", "place": { "runway": { "box": [8,22,62,24], "text": "after" } } } ],
+    "layouts": { "9:16": [ /* frames */ ], "15s 9:16": [ /* frames */ ] },
+    "camera": { "move": "hold", "to": "runway", "why": "…" },   // to and why optional
+    "sound": [{ "at": "settle", "cue": "one soft click" }],
+    "question": "Can you tell what changed the number?" }] }
+```
+
+- Every object uses `strict()`. `version` is `z.literal(1)`; a larger number says `made by a newer Continuity; update to read it`.
+- `at`: `"start"`, `"end"`, a beat id, or seconds into the scene. A beat named `start` or `end` is an error when a panel uses that word.
+- `box`: `[x, y, w, h]` in percent of the frame, finite; `w` and `h` above 0. It may run past the frame.
+- `place` values: a box, `{ box, text?, layer?, bend? }`, or `null` (gone). `text` names a key in the scene's `text`; without it the element's own id is used
+  if that key exists. The copy itself never appears in `board.json`.
+- A frame may instead have `"sketch": "file.png"` (from `board/art/`: svg, png, jpg, webp), with `place` optional.
+- Give a frame its own `focus` to direct the eye to a placed element. In the annotated view a blue outline marks the target. Clean view hides it.
+- Put `"bend": [0,-12]` on a destination box to arc 12 percentage points above a straight move at its midpoint. Positive Y goes down. Both drawings need the same element. This applies to one incoming move. For production `m.formation` uses pixels, so multiply X by frame width / 100 and Y by height / 100.
+- Use an integer `layer` from −1000 to 1000 for occlusion. Larger numbers sit in front. The default is 0 for art and 1 for copy. The animatic interpolates depth between poses and carries the last explicit layer until changed or removed. Sketches stay behind everything.
+- `camera.move`: `hold | push | pull | pan | tilt | orbit | handheld`.
+- `frames` may be missing only if `layouts` has an entry. Layout keys: a shape, or `"<seconds>s <shape>"`. The film's own shape alone is
+  an error (`put these in "frames"`).
+
+
+Use one panel per shot in scene order. Poses advance strictly in time. Missing items carry through a panel, null removes an item, and each panel starts fresh. Start and end are inside transition overlaps on the clear side. A cut-specific layout wins over an aspect layout. Other shapes need their own drawings. Keep film assets outside the planning folder.
+
+### Planning art and footage
+
+Add an optional `assets` map alongside `draw` in `board/board.json`. Every key names a declared scene element. The brief appears on the annotated board and in the critic packet. Keep sourcing notes out of the brief. Source, rights and file details stay in the project and worklist, including in archived source files.
+
+```json
+{
+  "assets": {
+    "open.wing": {
+      "kind": "illustration",
+      "brief": "Draw a folding copper wing. Keep the hinges legible against the dark sky and leave the left third clear for the title.",
+      "source": "Studio drawing",
+      "rights": "Original artwork for this project",
+      "file": "lib/wing.tsx"
+    }
+  }
+}
+```
+
+Start with `kind` (illustration, photo, footage, cutout, graphic, ui or model) and `brief`. Run `ct assets <slug> --json` for every declared asset plus any unbriefed `media` element. The largest drawn width and height in each panel, layout and cut guide sourcing. Check camera crops and zoom separately. A sketch alone supplies no element measurements.
+
+Keep the final file under `assets/` or `lib/`. Inspect the file and verify its usage rights before copying the reported `actualSha256` into `sha256`. The command never changes a pin. Use `ct assets <slug> --require` (MCP `shot_assets` with `require: true`) to fail on an empty list, missing briefs, missing source or rights notes, or an unpinned, missing, empty, linked or changed file. This checks the listed bytes and the presence of notes. It cannot certify licensing, embedded dependencies, creative merit or use in the final edit. Continue to run `ct proof` and review the render.
+
+## Moving groups and connections
+
+Draw the hub and all members around a common layout centre. In the example the hub and the
+two upright instruments start centred in a 1920 × 1080 stage. Put the lines first so the opaque
+faces cover them. Choose a higher z-index on the hub to keep the readout in front throughout.
+
+```tsx
+import { Connection, El, Stage, scene } from "continuity";
+
+export default scene({
+  view: () => <Stage>
+    <Connection ct="hand" from="hub" to="moon" bend={0.12} />
+    <Connection ct="needle" from="hub" to="sun" />
+    {["hub", "moon", "sun"].map(id =>
+      <El ct={id} key={id} class="absolute rounded-full bg-fg"
+          style={{ left: 904, top: 484, width: 112, height: 112,
+                   zIndex: id === "hub" ? 250 : undefined }} />)}
+  </Stage>,
+  motion(m) {
+    m.orbit(["moon", "sun"], { radius: [520, 260], phase: 15, sweep: 190,
+      depth: 0.18, stack: 110, duration: 2, ease: "out" });
+    m.formation([
+      { target: "moon", x: 520, y: -160, scale: 1, bend: [0, -180] },
+      { target: "sun", x: 520, y: 160, scale: 1 },
+    ], { at: "after:moon", duration: 0.8, stagger: 0.04 });
+  },
+});
+```
+
+- Both group moves default to simultaneous starts, `slow` duration and `inOut` easing. Each
+  member owns a normal timeline move. Time them from beats or use `after:` on the last member.
+- Orbit uses a radius in px or separate radii, optional `center: [x,y]` offsets, `phase` and
+  `sweep` in clockwise degrees from the right, and `spacing` in degrees between members.
+  Defaults are zero phase, a full turn and even spacing. Use a negative sweep to reverse it.
+  `depth` varies scale about 1 by the given fraction (0 ≤ depth < 1). Optional `stack` varies
+  the CSS z-index by ±100 across the orbit. Position members as siblings in one stacking context.
+- Formation inherits earlier positions and moves to layout-relative offsets. Its optional
+  `bend` is the midpoint displacement in px. Set `scale` and `layer` to restore them after an orbit.
+- Connection tracks local DOM ids in the same scene. `start` and `end` are normalized anchors
+  on the transformed bounding boxes, defaulting to their centres. `bend` offsets the midpoint
+  perpendicular to the line by a signed fraction of its length. Animate `draw` or `opacity`
+  on the line. Use a flat overlay for the path. Endpoint geometry is measured after motion on
+  every seek. Check the densest frame and the handoff for crossed labels and tangled lines.
+
+## Compositing local footage
+
+Use `Footage` for pre-cleared video plates, recordings and cutouts. Name the source,
+creator, permitted use, source in-point and any modification in the project notes.
+A recording of a prototype still needs illustrative product bindings.
+
+`ct check` samples text contrast every half second during footage, including one sample for a short clip outside a transition. The timeline treats the clip as authored activity only during its delivery window. Use the encoded motion chart and playback to catch frozen footage, abrupt cuts and legibility problems between samples.
+
+```tsx
+<Stage>
+  <Footage ct="view" src="assets/horizon.mp4" offset={2} at={0.5}
+    duration={3} rate={0.75} fit="cover" position="50% 30%"
+    style={{ left: 720, top: 180, width: 720, height: 720, borderRadius: "50%" }} />
+  <Headline ct="title">{text.title}</Headline>
+  <Footage ct="foreground" src="assets/cutout.mov" alpha />
+</Stage>
+```
+
+- Paths must be regular local files under `assets/` (MP4, MOV, WebM). Audio is discarded.
+  Mix sound separately. Use an alpha-bearing source such as ProRes 4444 or VP9 with
+  `alpha` for transparent foregrounds. A missing track, linked file, impossible time
+  window or incomplete decode fails the build.
+- `at` is the scene-local start. `offset` is the in-point in source seconds.
+  Both default to zero. `duration` defaults to the rest of the scene, `rate` to 1.
+  The picture is visible from start inclusive to end exclusive. Use `cover` (default),
+  `contain` or `fill`. The outer layer fills its parent by default. Give it a size for
+  a window. Animate its `ct` like any other visual, including insets and corner radius.
+- The build uses FFmpeg to sample the requested interval on the delivery clock.
+  Allow scratch space under the build directory for one high-quality JPEG per frame,
+  or one RGBA PNG per frame for alpha. Trim clips and use appropriately sized sources.
+  A standalone visual capture must await `window.__ct.seek(t)` after `window.__ct.ready`.
+- Check a still before, during and after the move. Watch the encoded shot at speed.
+  Compare against the source, particularly a retimed action, the first visible frame
+  and the last useful frame. Check text against the brightest and darkest frames.
+
+## 4K delivery
+
+`ct render <project> --resolution 4k` (MCP `render` with `resolution: "4k"`) keeps the
+layout at 1920 × 1080 or 1080 × 1920 and captures it at twice the device pixel density
+in Chrome. Supply high-resolution source imagery and footage. Existing raster assets and
+fixed-resolution canvases retain their own detail. Square, 4:5 and GIF use native output.
+
+Look for `out/<project>/latest-4k.mp4` or `latest-4k-draft.mp4`. The unqualified
+`latest.mp4` stays at the original size. The last promoted final is the iteration's
+delivery. Render the desired master last, inspect its encoded dimensions and run
+`ct review` and scoring on that exact file before sign-off. A previous encode's playback
+review does not transfer to a different file.

@@ -1,3 +1,4 @@
+import { posix } from "node:path";
 import { z } from "zod";
 import { musicAt, indexAt, onFrame, pointAt, type MusicGrid, type OnMusic } from "../audio/grid.js";
 import { REGISTERS } from "../motion/register.js";
@@ -15,7 +16,7 @@ export const ASPECTS = {
 export type Aspect = keyof typeof ASPECTS;
 
 /** An object that reports a key it does not know, instead of dropping it and rendering with the default. */
-function strict<S extends z.core.$ZodShape>(shape: S) {
+export function strict<S extends z.core.$ZodShape>(shape: S) {
   const known = Object.keys(shape);
   return z.strictObject(shape, {
     error: (issue) =>
@@ -41,7 +42,10 @@ export const OnMusicSchema = z.union([
   z.object({ hit: z.number().int().min(0) }).strict(),
 ]);
 
+export const LAUNCH_BEATS = ["hook", "action", "result", "payoff"] as const;
 export const BeatSchema = strict({
+  /** Opt into launch review. Mark the first visible instance of each moment. */
+  launch: z.enum(LAUNCH_BEATS).optional(),
   id: z.string().regex(/^[a-z][\w-]*$/i, "beat ids are short words like b1, land, cta"),
   /** Seconds into the scene, or a moment on the music ({ "beat": 2 }, { "bar": 1 }, { "hit": 0 }). */
   at: z.union([z.number().min(0), OnMusicSchema]),
@@ -52,9 +56,13 @@ export const BeatSchema = strict({
  * The soundtrack (docs/decisions/0008). The build analyses it (beats, bars, hits) so scenes can be
  * timed in beats and motion can land on them, and the render mixes it in.
  */
+export function inBoard(path: string) {
+  return /^board(?:\/|$)/.test(posix.normalize(path).toLowerCase());
+}
+
 export const MusicSchema = strict({
   /** Audio file inside the project, e.g. "assets/music.wav" (WAV keeps sample-exact timing). */
-  src: z.string().regex(/^(?!\/)(?!.*\.\.)[\w./ -]+$/, "a path inside the project, e.g. assets/music.wav"),
+  src: z.string().regex(/^(?!\/)(?!.*\.\.)[\w./ -]+$/, "a path inside the project, e.g. assets/music.wav").refine(p => !inBoard(p), { error: issue => String(issue.input) + " cannot come from board/; put it in assets/" }),
   /** Video time (s) where the track starts playing. */
   start: z.number().min(0).default(0),
   /** Track time (s) at that moment — skip an intro. */
@@ -186,6 +194,7 @@ export const StoryboardSchema = strict({
 type RawScene = z.infer<typeof SceneSchema>;
 /** A story beat with its time resolved to scene seconds (`on`: the music moment it was written as). */
 export interface BeatSpec {
+  launch?: (typeof LAUNCH_BEATS)[number];
   id: string;
   at: number;
   note?: string;
@@ -217,6 +226,16 @@ export function sceneTimings(sb: Storyboard): { scenes: SceneTiming[]; duration:
   return { scenes: out, duration: round(last.start + last.duration) };
 }
 
+/** Director's predictions in film seconds, including music timing and transition overlaps. */
+export function launchPlan(sb: Storyboard) {
+  if (!sb.scenes.some(s => s.beats.some(b => b.launch))) return;
+  const { scenes, duration } = sceneTimings(sb);
+  const beats = sb.scenes.flatMap((s, i) => s.beats.flatMap(b => b.launch ? [{
+    launch: b.launch, scene: s.id, beat: b.id, at: round(scenes[i].start + b.at), note: b.note,
+  }] : []));
+  return { duration, beats: beats.sort((a, b) => LAUNCH_BEATS.indexOf(a.launch) - LAUNCH_BEATS.indexOf(b.launch)) };
+}
+
 /**
  * The video time the music stops (`music.stop`), on the frame the cut is seen when it names a
  * scene. `grid` resolves a stop written as a moment on the music.
@@ -238,7 +257,7 @@ export function musicStop(sb: Storyboard, grid?: MusicGrid): { at: number } | { 
     let t: number | undefined = stop.at === undefined ? landed : sc.start + (typeof stop.at === "number" ? stop.at : 0);
     if (stop.at !== undefined && typeof stop.at !== "number") t = grid ? musicAt(grid, stop.at, sc.start, 60 / grid.bpm) : undefined;
     if (t === undefined) return { issue: `music.stop: ${JSON.stringify(stop.at)} — the music has no such moment in "${stop.scene}"` };
-    at = Math.ceil(t * sb.format.fps - 1e-6) / sb.format.fps;
+    at = firstFrame(t, sb.format.fps) / sb.format.fps;
   }
   if (at <= music.start || at > duration) return { issue: `music.stop: ${round(at)}s is not while the music plays (from ${music.start}s to the video's end at ${duration}s)` };
   return { at: round(at) };
@@ -286,13 +305,13 @@ function resolveTiming(sb: z.infer<typeof StoryboardSchema>, grid: MusicGrid | u
     }
     const start = t;
     const beats = s.beats.map((b, j): BeatSpec => {
-      if (typeof b.at === "number") return { id: b.id, at: b.at, ...(b.note ? { note: b.note } : {}) };
+      if (typeof b.at === "number") return { ...b, at: b.at };
       const at = grid ? musicAt(grid, b.at, start, step) : undefined;
       if (at === undefined) {
         issues.push(`scenes.${i}.beats.${j}: ${JSON.stringify(b.at)} — ${grid ? "the music has no such moment in this scene" : "the storyboard has no music"}`);
-        return { id: b.id, at: 0, on: b.at };
+        return { ...b, at: 0, on: b.at };
       }
-      return { id: b.id, at: round(Math.max(0, onFrame(at, fps) - start)), on: b.at, ...(b.note ? { note: b.note } : {}) };
+      return { ...b, at: round(Math.max(0, onFrame(at, fps) - start)), on: b.at };
     });
     t += duration - overlap;
     return { ...s, duration, beats, ...(typeof s.duration === "number" ? {} : { span: s.duration }) };
@@ -336,6 +355,23 @@ export function parseStoryboard(raw: unknown, opts: { grid?: MusicGrid } = {}): 
     if (inD && outD && inD + outD > s.duration)
       issues.push(`scenes.${i}: its incoming (${inD}s) and outgoing (${outD}s) transitions overlap inside its ${s.duration}s — lengthen the scene or shorten a transition`);
   });
+  const plan = launchPlan(r.data);
+  if (plan) {
+    let previous = 0;
+    for (const role of LAUNCH_BEATS) {
+      const matches = plan.beats.filter(b => b.launch === role);
+      if (matches.length !== 1) {
+        issues.push(`launch: mark exactly one ${role} beat`);
+        continue;
+      }
+      const beat = matches[0];
+      if (beat.at < previous) issues.push(`launch: ${role} is out of order after transition overlaps`);
+      const end = r.data.scenes.some(s => s.beats.some(b => b.launch === role && b.at >= s.duration));
+      if (end || firstFrame(beat.at, r.data.format.fps) >= firstFrame(plan.duration, r.data.format.fps))
+        issues.push(`launch: ${role} must be inside a visible scene`);
+      previous = beat.at;
+    }
+  }
   const campaign = r.data.format.campaign;
   if (campaign) {
     const length = sceneTimings(r.data).duration;
@@ -346,4 +382,8 @@ export function parseStoryboard(raw: unknown, opts: { grid?: MusicGrid } = {}): 
     }
   }
   return issues.length ? { ok: false, issues } : { ok: true, value: r.data };
+}
+
+export function firstFrame(t: number, fps: number) {
+  return Math.ceil(t * fps - 1e-6) || 0;
 }

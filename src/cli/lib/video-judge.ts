@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { assessmentSchema, recallSchema, type Creative } from "./critic.js";
 import { ffmpeg } from "./ffmpeg.js";
+import { benchmarks } from "./launch.js";
 
 // Explicit CLI opt-in only. No project configuration can select an endpoint or trigger uploads.
 export async function videoJudge(file: string, model: string, brief: string, duration: number, sound: boolean): Promise<Creative> {
@@ -35,6 +36,8 @@ export async function videoJudge(file: string, model: string, brief: string, dur
       'After one silent viewing, identify {"product":"...","action":"...","result":"..."}. Use "unclear" where the picture alone is insufficient.'));
     const assessment = assessmentSchema.parse(await ask(false, [
       "Independently judge this launch against its brief. Check the hook, hierarchy, legibility, pacing, repetitive shots, product proof and payoff.",
+      ...benchmarks,
+      "Identify the first visible result, an expendable shot, and whether the viewer experiences the benefit. Give generic or unproved work an intent score below 4.",
       "Use integer scores 1–5. 3 needs revision, 4 ready, 5 exceptional. Cite 2–6 specific visible moments across the film.",
       "For each, time is in seconds from zero. Give a concrete fix or null. seconds is a proposed scene duration change between -0.75 and 0.75, otherwise 0.",
       sound ? "Describe what is actually audible and how it supports or masks a specific visual moment." : "This video is silent. Return null for sound.",

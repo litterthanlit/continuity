@@ -5,7 +5,7 @@ import { McpServer } from "@modelcontextprotocol/server";
 import { StdioServerTransport } from "@modelcontextprotocol/server/stdio";
 import { z } from "zod";
 import { PKG_ROOT, findWorkRoot } from "../paths.js";
-import { INSTRUCTIONS, makeVideoPrompt, reviewPrompt } from "./prompts.js";
+import { boardCritiquePrompt, INSTRUCTIONS, makeVideoPrompt, reviewPrompt } from "./prompts.js";
 import { listGuides, readGuide } from "./resources.js";
 import { registerTools, type Workspace } from "./tools.js";
 
@@ -52,6 +52,16 @@ export function createServer(): McpServer {
       argsSchema: z.object({ brief: z.string().describe("What the video is for, who it's for, the one thing to remember, CTA, format"), aspect: z.string().optional(), theme: z.string().optional(), type: z.string().optional() }),
     },
     ({ brief, aspect, theme, type }) => ({ messages: [{ role: "user" as const, content: { type: "text" as const, text: makeVideoPrompt({ brief, aspect, theme, type }) } }] }),
+  );
+
+  server.registerPrompt(
+    "board-critique",
+    {
+      title: "Independent storyboard critique",
+      description: "For a fresh reviewer. Inspect the pictures and submit frame-specific findings before operator sign-off.",
+      argsSchema: z.object({ slug: z.string(), cut: z.string().regex(/^[1-9]\d*$/).optional(), aspect: z.enum(["16:9","9:16","1:1","4:5"]).optional() }),
+    },
+    (args) => ({ messages: [{ role: "user" as const, content: { type: "text" as const, text: boardCritiquePrompt(args) } }] }),
   );
 
   server.registerPrompt(

@@ -18,6 +18,28 @@ export function run(bin: string, args: string[]): Promise<{ code: number; stdout
 
 export const ffmpeg = (args: string[]) => run(FFMPEG, args);
 
+// A flat sum of eq(n,…) predicates exhausts FFmpeg's expression depth at
+// about 100 samples. Keep one decode, grouping adjacent frames into ranges
+// and adding the ranges in a balanced tree with logarithmic depth.
+export function selectFrames(frames: readonly number[]) {
+  if (!frames.length) return "0";
+  if (frames.some(n => !Number.isSafeInteger(n) || n < 0)) throw new Error("Expected non-negative integer frame indices");
+  const sorted = [...new Set(frames)].sort((a, b) => a - b);
+  const terms: string[] = [];
+  for (let i = 0; i < sorted.length; i++) {
+    const from = sorted[i];
+    while (sorted[i + 1] === sorted[i] + 1) i++;
+    const to = sorted[i];
+    terms.push(from === to ? "eq(n," + from + ")" : "between(n," + from + "," + to + ")");
+  }
+  function sum(lo: number, hi: number): string {
+    if (hi === lo + 1) return terms[lo];
+    const mid = Math.floor((lo + hi) / 2);
+    return "(" + sum(lo, mid) + "+" + sum(mid, hi) + ")";
+  }
+  return sum(0, terms.length);
+}
+
 export interface ProbeInfo {
   duration: number;
   width: number;

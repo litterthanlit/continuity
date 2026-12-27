@@ -8,42 +8,95 @@ export interface EnergyCurve {
   /** [time, energy] per frame; energy = mean luminance of the frame difference (0–255), downscaled. */
   points: Array<[number, number]>;
   baseline: number;
+  /** Centre of a compact, high-contrast frame difference at the analysis scale. */
+  centres?: Array<[number, number] | undefined>;
 }
 
 /** [time, YAVG] pairs from ffmpeg's `metadata=print` output. */
 export function parseEnergy(text: string): Array<[number, number]> {
+  return parseDifference(text).points;
+}
+
+export function parseDifference(text: string) {
   const points: Array<[number, number]> = [];
+  const centres: NonNullable<EnergyCurve["centres"]> = [];
   let t = 0;
+  let box: Record<string, number> = {};
   for (const line of text.split("\n")) {
     const m = /pts_time:([\d.]+)/.exec(line);
-    if (m) t = Number(m[1]);
+    if (m) {
+      t = Number(m[1]);
+      box = {};
+    }
+    const edge = /^lavfi\.bbox\.(x1|y1|w|h)=(\d+)/.exec(line);
+    if (edge) box[edge[1]] = Number(edge[2]);
     // ffmpeg prints near-zero energy in scientific notation (6.94444e-05): keep the exponent.
     const y = /YAVG=([\d.]+(?:e[-+]?\d+)?)/i.exec(line);
-    if (y) points.push([t, Number(y[1])]);
+    if (!y) continue;
+    points.push([t, Number(y[1])]);
+    // At 320px wide, single pixels are unreliable. Widely scattered
+    // differences (e.g. film grain) cannot locate one subject.
+    const { x1, y1, w, h } = box;
+    centres.push(Number.isFinite(x1 + y1) && w >= 3 && h >= 3 && w <= 64 && h <= 64
+      ? [x1 + w / 2, y1 + h / 2] : undefined);
   }
-  return points;
+  return { points, centres };
 }
 
 /** Frame-to-frame change across the encoded video — the edit's motion "cardiogram". */
 export async function energyCurve(file: string): Promise<EnergyCurve> {
   const r = await ffmpeg([
-    "-v", "error", "-i", file,
-    "-vf", "scale=320:-2,tblend=all_mode=difference,signalstats,metadata=print:key=lavfi.signalstats.YAVG:file=-",
+    "-v", "error", "-i", file, "-an",
+    "-vf", "scale=320:-2,tblend=all_mode=difference,metadata=mode=delete,bbox=min_val=32,signalstats,metadata=print:file=-",
     "-f", "null", "-",
   ]);
-  const points = parseEnergy(r.stdout + r.stderr);
+  const { points, centres } = parseDifference(r.stdout);
   if (r.code || !points.length) throw new Error("No usable motion data: " + r.stderr.slice(-500));
   const sorted = points.map((p) => p[1]).sort((a, b) => a - b);
   const baseline = sorted[Math.floor(sorted.length * 0.1)] ?? 0;
   const fps = points.length > 1 ? Math.round(1 / (points[1][0] - points[0][0])) : 30;
-  return { fps, points, baseline };
+  return { fps, points, centres, baseline };
 }
 
 export interface EnergyAnalysis {
   deadZones: Array<[number, number]>;
+  localMotion: Array<[number, number]>;
   spikes: number[];
   findings: Finding[];
   stats: { mean: number; peak: number; activeShare: number };
+}
+
+/** A small light or pointer can travel across a held title with almost no
+ * effect on mean luminance. Require sustained travel through intermediate
+ * positions. A single cut, blinking caret or two alternating positions
+ * cannot establish a path. Allow held frames from lower-rate sources. */
+function movingRegions({ points, fps, centres }: EnergyCurve, still: number, cuts: number[]) {
+  const active = new Set<number>();
+  const span = Math.max(4, Math.round(fps * 0.4));
+  if (!centres) return active;
+  for (let i = 0; i + span < points.length; i++) {
+    const a = centres[i], b = centres[i + span];
+    if (!a || !b) continue;
+    const dx = b[0] - a[0], dy = b[1] - a[1];
+    const travel = Math.hypot(dx, dy);
+    if (travel < 6 || cuts.some(c => c >= points[i][0] && c <= points[i + span][0])) continue;
+    let support = 0, middle = false;
+    for (let j = 0; j <= span; j++) {
+      if (points[i + j][1] > still) {
+        support = 0;
+        break;
+      }
+      const p = centres[i + j];
+      if (!p) continue;
+      const t = j / span;
+      if (Math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dy) > Math.max(2, travel * 0.2)) continue;
+      support++;
+      const fraction = ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / (travel * travel);
+      if (fraction >= 0.25 && fraction <= 0.75) middle = true;
+    }
+    if (middle && support >= (span + 1) / 2) for (let j = i; j <= i + span; j++) active.add(j);
+  }
+  return active;
 }
 
 /**
@@ -54,10 +107,17 @@ export function analyzeEnergy(curve: EnergyCurve, build: BuildResult): EnergyAna
   const tl = build.timeline!;
   const findings: Finding[] = [];
   const still = Math.max(0.12, curve.baseline * 1.8);
+  const cuts = tl.scenes.slice(1).map((s) => s.start);
+  const travel = movingRegions(curve, still, cuts);
+  const localMotion: Array<[number, number]> = [];
   const deadZones: Array<[number, number]> = [];
   let runStart: number | null = null;
-  for (const [t, e] of curve.points) {
-    if (e <= still) {
+  for (const [i, [t, e]] of curve.points.entries()) {
+    if (travel.has(i)) {
+      if (!travel.has(i - 1)) localMotion.push([t, t]);
+      localMotion.at(-1)![1] = t;
+    }
+    if (e <= still && !travel.has(i)) {
       if (runStart === null) runStart = t;
     } else if (runStart !== null) {
       if (t - runStart >= 1.8) deadZones.push([runStart, t]);
@@ -67,7 +127,6 @@ export function analyzeEnergy(curve: EnergyCurve, build: BuildResult): EnergyAna
   const end = curve.points[curve.points.length - 1]?.[0] ?? 0;
   if (runStart !== null && end - runStart >= 1.8) deadZones.push([runStart, end]);
 
-  const cuts = tl.scenes.slice(1).map((s) => s.start);
   const starts = tl.scenes.flatMap((s) => s.tweens.map((t) => s.start + t.start));
   // Transitions also land hard on purpose (a punch-cut flash dies in two frames).
   const ends = tl.scenes.flatMap((s) => s.tweens.filter((t) => t.kind === "transition").map((t) => s.start + t.start + t.duration));
@@ -129,8 +188,8 @@ export function analyzeEnergy(curve: EnergyCurve, build: BuildResult): EnergyAna
   }
   const mean = vals.reduce((s, v) => s + v, 0) / Math.max(1, vals.length);
   const peak = Math.max(0, ...vals);
-  const activeShare = vals.filter((v) => v > still).length / Math.max(1, vals.length);
-  return { deadZones, spikes, findings, stats: { mean, peak, activeShare } };
+  const activeShare = vals.filter((v, i) => v > still || travel.has(i)).length / Math.max(1, vals.length);
+  return { deadZones, localMotion, spikes, findings, stats: { mean, peak, activeShare } };
 }
 
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;");
@@ -163,12 +222,13 @@ export function energyHtml(curve: EnergyCurve, an: EnergyAnalysis, build: BuildR
     .map((b) => `<line x1="${x(b.t)}" x2="${x(b.t)}" y1="20" y2="${20 + plotH}" stroke="#507afd55" stroke-dasharray="3 4"/><text x="${x(b.t) + 3}" y="34" fill="#507afdaa" font-size="11">${esc(b.k)}</text>`)
     .join("");
   const dead = an.deadZones.map(([a, b]) => `<rect x="${x(a)}" y="20" width="${x(b) - x(a)}" height="${plotH}" fill="#ff756f22" stroke="#ff756f66"/>`).join("");
+  const local = an.localMotion.map(([a, b]) => `<rect x="${x(a)}" y="${plotH + 16}" width="${x(b) - x(a)}" height="4" fill="#59d3bb"/>`).join("");
   const spikes = an.spikes.map((t) => `<circle cx="${x(t)}" cy="26" r="5" fill="#e19b1b"/>`).join("");
   const ticks = Array.from({ length: Math.floor(dur) + 1 }, (_, i) => `<text x="${x(i)}" y="${H - 8}" fill="#6b645f" font-size="11" text-anchor="middle">${i}s</text>`).join("");
   return `<!doctype html><html><head><meta charset="utf-8"><style>body{margin:0;background:#0a0908;color:#f9f8f7;font-family:ui-monospace,monospace;padding:16px;width:${W}px}h1{font-size:15px;margin:0 0 4px}p{font-size:12px;color:#968d86;margin:0 0 10px}</style></head><body>
 <h1>${esc(title)}</h1>
-<p>motion energy (frame-to-frame change) · mean ${an.stats.mean.toFixed(2)} · active ${(an.stats.activeShare * 100).toFixed(0)}% of frames · red = dead zones · yellow = unexplained single-frame jolts · dashed = beats</p>
+<p>motion energy (frame-to-frame change) · mean ${an.stats.mean.toFixed(2)} · active ${(an.stats.activeShare * 100).toFixed(0)}% of frames · green = local travel · red = dead zones · yellow = unexplained single-frame jolts · dashed = beats</p>
 <svg width="${W}" height="${H}" font-family="ui-monospace,monospace">${bands}${dead}${beats}
-<path d="${area}" fill="#507afd22"/><path d="${path}" fill="none" stroke="#f9f8f7" stroke-width="1.5"/>${spikes}${ticks}</svg>
+<path d="${area}" fill="#507afd22"/><path d="${path}" fill="none" stroke="#f9f8f7" stroke-width="1.5"/>${local}${spikes}${ticks}</svg>
 </body></html>`;
 }

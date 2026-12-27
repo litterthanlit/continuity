@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "locks": [
+    { "scene": "set", "kind": "picture" },
+    { "scene": "set", "kind": "timing" },
+    { "scene": "set", "kind": "audio" },
+    { "scene": "mark", "kind": "copy" }
+  ],
+  "edits": [
+    { "at": 9.5, "scene": "detail", "frames": -30 },
+    { "at": 12, "scene": "mark", "frames": 30 }
+  ]
+}

@@ -44,10 +44,11 @@ export const motion: Command = {
     const an = analyzeEnergy(curve, b);
     const out = join(it.dir, "motion.png");
     await screenshotHtml(energyHtml(curve, an, b, `${b.storyboard!.title} — motion energy (iteration ${it.n})`), out, { width: 1568 });
-    writeFileSync(join(it.dir, "motion.json"), JSON.stringify({ baseline: curve.baseline, ...an.stats, deadZones: an.deadZones, spikes: an.spikes }, null, 2) + "\n");
+    const measurements = { ...an.stats, deadZones: an.deadZones, localMotion: an.localMotion, spikes: an.spikes };
+    writeFileSync(join(it.dir, "motion.json"), JSON.stringify({ baseline: curve.baseline, ...measurements }, null, 2) + "\n");
     const prior = readFindings(it.dir, "render-findings.json").filter((f) => !f.rule.startsWith("motion-"));
     writeFindings(it.dir, "render-findings.json", [...prior, ...an.findings]);
-    emitResult({ iteration: it.n, render: file, image: out, stats: an.stats, deadZones: an.deadZones, spikes: an.spikes, findings: an.findings });
+    emitResult({ iteration: it.n, render: file, image: out, stats: an.stats, deadZones: an.deadZones, localMotion: an.localMotion, spikes: an.spikes, findings: an.findings });
     if (an.findings.length) log(formatFindings(an.findings));
     ok(`${rel(out)} · active ${(an.stats.activeShare * 100).toFixed(0)}% of frames · ${an.deadZones.length} dead zone(s) · ${an.spikes.length} jolt(s)`);
     return 0;

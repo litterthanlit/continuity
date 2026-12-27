@@ -6,6 +6,15 @@ import { greyOnFieldFilm, removeFixtureProjects } from "./fixtures/field-scenes.
 describe("contrast over a moving field (docs/decisions/0011)", () => {
   afterAll(removeFixtureProjects);
 
+  it("samples short or overlapping footage once and stays inside the delivery frame", async () => {
+    const b = await buildProject("grey-field", { write: false, srcDir: greyOnFieldFilm(30) });
+    const clip = { scene: b.timeline!.scenes[0].scene, first: 4, count: 1 };
+    const single = { ...b, fields: [], footage: [clip, clip] };
+    const times = fieldTimes(single);
+    expect(times).toHaveLength(1);
+    expect(Math.floor(times[0] * b.timeline!.fps)).toBe(4);
+  });
+
   it("a field scene is sampled through its length, however long the film; other scenes are not", async () => {
     const b = await buildProject("grey-field", { write: false, srcDir: greyOnFieldFilm(30) });
     expect(b.fields).toEqual(["field"]);

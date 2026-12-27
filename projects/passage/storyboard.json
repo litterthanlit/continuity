@@ -1,0 +1,393 @@
+{
+  "title": "Passage · Wave back",
+  "logline": "A moving light over Portland becomes a reminder to catch the station, then we see the city lights from orbit.",
+  "theme": "litt-dark",
+  "register": "energetic",
+  "format": {
+    "aspect": "16:9",
+    "fps": 60
+  },
+  "scenes": [
+    {
+      "id": "spark",
+      "duration": 4,
+      "intent": "Ask about the bright dot climbing across the night sky.",
+      "beats": [
+        {
+          "id": "that",
+          "at": 0
+        },
+        {
+          "id": "star",
+          "at": 1
+        },
+        {
+          "id": "track",
+          "at": 2
+        },
+        {
+          "id": "dive",
+          "at": 3.5
+        }
+      ],
+      "text": {
+        "that": "That moving",
+        "star": "star?"
+      },
+      "elements": [
+        {
+          "id": "that",
+          "role": "headline"
+        },
+        {
+          "id": "star",
+          "role": "headline"
+        },
+        {
+          "id": "trail",
+          "role": "decor"
+        },
+        {
+          "id": "glint",
+          "role": "decor"
+        }
+      ],
+      "motion": "The dot traverses a shallow arc above the typography. Rush into it on the swell."
+    },
+    {
+      "id": "station",
+      "duration": 3,
+      "intent": "Resolve the moving point into an illustrated space station.",
+      "beats": [
+        {
+          "id": "open",
+          "at": 0
+        },
+        {
+          "id": "deploy",
+          "at": 0.5
+        },
+        {
+          "id": "fold",
+          "at": 2.5
+        }
+      ],
+      "text": {
+        "title": "It’s the space station."
+      },
+      "elements": [
+        {
+          "id": "title",
+          "role": "headline"
+        },
+        {
+          "id": "craft",
+          "role": "media"
+        }
+      ],
+      "motion": "Two sets of solar wings unfurl. Collapse the station into the orbital mark."
+    },
+    {
+      "id": "meet",
+      "duration": 3,
+      "intent": "Introduce the app as the way to find the next flyover.",
+      "beats": [
+        {
+          "id": "name",
+          "at": 0
+        },
+        {
+          "id": "job",
+          "at": 0.5
+        },
+        {
+          "id": "through",
+          "at": 2.5
+        }
+      ],
+      "text": {
+        "name": "Passage",
+        "job": "Find your next flyover."
+      },
+      "elements": [
+        {
+          "id": "name",
+          "role": "headline"
+        },
+        {
+          "id": "job",
+          "role": "body"
+        },
+        {
+          "id": "eclipse",
+          "role": "decor"
+        },
+        {
+          "id": "mark",
+          "role": "logo"
+        }
+      ],
+      "motion": "The mark locks beside the name. Its tilted track becomes the dial."
+    },
+    {
+      "id": "orbit",
+      "duration": 6,
+      "intent": "Read the time first, then the three things to know before stepping outside.",
+      "beats": [
+        {
+          "id": "spin",
+          "at": 0
+        },
+        {
+          "id": "clock",
+          "at": 1
+        },
+        {
+          "id": "dock",
+          "at": 2.5
+        },
+        {
+          "id": "read",
+          "at": 3.5
+        },
+        {
+          "id": "focus",
+          "at": 5.5
+        }
+      ],
+      "text": {
+        "place": "Portland, OR",
+        "time": "9:42 PM",
+        "when": "Tonight",
+        "bearing": "Northwest",
+        "length": "4 min",
+        "peak": "62°",
+        "direction": "Look toward",
+        "span": "Visible for",
+        "altitude": "Peak altitude"
+      },
+      "elements": [
+        {
+          "id": "dial",
+          "role": "ui"
+        },
+        {
+          "id": "place",
+          "role": "label"
+        },
+        {
+          "id": "time",
+          "role": "stat"
+        },
+        {
+          "id": "when",
+          "role": "label"
+        },
+        {
+          "id": "compass",
+          "role": "ui"
+        },
+        {
+          "id": "clock",
+          "role": "ui"
+        },
+        {
+          "id": "angle",
+          "role": "ui"
+        },
+        {
+          "id": "bearing",
+          "role": "title"
+        },
+        {
+          "id": "length",
+          "role": "title"
+        },
+        {
+          "id": "peak",
+          "role": "title"
+        },
+        {
+          "id": "direction",
+          "role": "label"
+        },
+        {
+          "id": "span",
+          "role": "label"
+        },
+        {
+          "id": "altitude",
+          "role": "label"
+        }
+      ],
+      "motion": "The three instruments orbit a time dial. Keep the hairlines attached as they resolve into a column of readouts. Push into the time."
+    },
+    {
+      "id": "reminder",
+      "duration": 2.5,
+      "intent": "Make one deliberate tap and see it confirmed.",
+      "beats": [
+        {
+          "id": "enter",
+          "at": 0
+        },
+        {
+          "id": "tap",
+          "at": 1
+        },
+        {
+          "id": "leave",
+          "at": 2.08
+        }
+      ],
+      "text": {
+        "time": "9:42 PM",
+        "action": "Remind me",
+        "result": "Reminder set"
+      },
+      "elements": [
+        {
+          "id": "time",
+          "role": "stat"
+        },
+        {
+          "id": "action",
+          "role": "cta"
+        },
+        {
+          "id": "result",
+          "role": "cta"
+        },
+        {
+          "id": "cursor",
+          "role": "ui"
+        },
+        {
+          "id": "check",
+          "role": "decor"
+        },
+        {
+          "id": "navigator",
+          "role": "ui"
+        },
+        {
+          "id": "forecast",
+          "role": "ui"
+        },
+        {
+          "id": "glint",
+          "role": "decor"
+        }
+      ],
+      "motion": "Keep the time fixed. The compass and the view outside slide in. Confirm one tap, then open the right window until the viewer is outside."
+    },
+    {
+      "id": "sky",
+      "duration": 3.5,
+      "intent": "Pay off the reminder. Follow the point moving over the city.",
+      "beats": [
+        {
+          "id": "tilt",
+          "at": 0
+        },
+        {
+          "id": "pass",
+          "at": 1.6
+        },
+        {
+          "id": "breath",
+          "at": 3
+        }
+      ],
+      "text": {
+        "look": "Look northwest."
+      },
+      "elements": [
+        {
+          "id": "look",
+          "role": "headline"
+        },
+        {
+          "id": "city",
+          "role": "media"
+        },
+        {
+          "id": "glint",
+          "role": "decor"
+        }
+      ],
+      "motion": "Tilt above an illustrated skyline and trace the light. Leave just sky for the break in the score."
+    },
+    {
+      "id": "earth",
+      "duration": 5,
+      "intent": "Reverse the point of view and look down from the station.",
+      "beats": [
+        {
+          "id": "lift",
+          "at": 0
+        },
+        {
+          "id": "wave",
+          "at": 1.5
+        },
+        {
+          "id": "iris",
+          "at": 4.5
+        }
+      ],
+      "text": {
+        "wave": "Wave back."
+      },
+      "elements": [
+        {
+          "id": "earth",
+          "role": "media"
+        },
+        {
+          "id": "wave",
+          "role": "headline"
+        }
+      ],
+      "motion": "Cut on the chord. Hold the orbital time-lapse full bleed. Close its iris into the logo."
+    },
+    {
+      "id": "sign",
+      "duration": 3,
+      "intent": "Give the point of light a name and a reason to remember it.",
+      "beats": [
+        {
+          "id": "resolve",
+          "at": 0
+        },
+        {
+          "id": "hold",
+          "at": 0.5
+        }
+      ],
+      "text": {
+        "name": "Passage",
+        "call": "Look up tonight."
+      },
+      "elements": [
+        {
+          "id": "mark",
+          "role": "logo"
+        },
+        {
+          "id": "name",
+          "role": "headline"
+        },
+        {
+          "id": "call",
+          "role": "body"
+        }
+      ],
+      "motion": "Hold the lockup while the point completes the opening arc."
+    }
+  ],
+  "music": {
+    "src": "assets/score.wav",
+    "beatGrid": false
+  }
+}

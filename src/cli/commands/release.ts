@@ -12,6 +12,8 @@ import { emitResult } from "../lib/result.js";
 import { digest, validReview, type Review } from "../lib/review.js";
 import { iterationDir, readFindings, readState, updateIteration, type IterationRecord } from "../lib/store.js";
 import { AXES } from "./iterate.js";
+import { launchReady } from "../lib/launch.js";
+import { launchPlan } from "../../spec/storyboard.js";
 
 export function releaseIssues(it: IterationRecord, review: Review | undefined, justification?: string) {
   const issues: string[] = [];
@@ -56,6 +58,9 @@ export const release: Command = {
     const build = await buildProject(slug, { write: false });
     if (!build.ok || build.hash !== it.hash) issues.push("Cannot verify current product copy");
     else for (const f of productProof(build).issues) issues.push(f.rule + " · " + f.message);
+    if (build.storyboard && launchPlan(build.storyboard) && !launchReady(slug, it)) {
+      issues.push("Complete the launch critique on the final encode and resolve any revise recommendation");
+    }
     if (sourceHash(slug).combined !== it.hash) issues.push("Sources changed during release");
     for (const name of ["findings.json", "render-findings.json", "qc-final-mp4.json"]) {
       if (!existsSync(join(dir, name))) issues.push("Missing " + name);

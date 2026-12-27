@@ -1,0 +1,117 @@
+{
+  "version": 1,
+  "draw": {
+    "launch.photo": "photo.svg",
+    "launch.swatches": "swatches.svg",
+    "launch.mark": "mark.svg",
+    "launch.cursor": "cursor.svg"
+  },
+  "assets": {
+    "launch.photo": {
+      "kind": "illustration",
+      "brief": "A summer pool with five distinct colours, a striped umbrella and a red arch.",
+      "file": "assets/pool.png",
+      "rights": "Generated for this project. See assets/CREDITS.md.",
+      "source": "OpenAI ImageGen",
+      "sha256": "f899dc895b3ff8bb9e9a164a37b7a9d284d8bebf806340840a830f6064a8d125"
+    }
+  },
+  "panels": [
+    {
+      "id": "launch",
+      "scene": "launch",
+      "focus": "photo",
+      "question": "Can the viewer trace each swatch to the photograph?",
+      "sound": [
+        {
+          "at": "action",
+          "cue": "Click"
+        }
+      ],
+      "frames": [
+        {
+          "at": "start",
+          "focus": "photo",
+          "place": {
+            "photo": [
+              14,
+              8,
+              72,
+              84
+            ]
+          }
+        },
+        {
+          "at": "action",
+          "focus": "action",
+          "place": {
+            "photo": [
+              19,
+              5,
+              62,
+              73
+            ],
+            "action": [
+              35,
+              80,
+              30,
+              10
+            ],
+            "cursor": [
+              61,
+              85,
+              3,
+              6
+            ]
+          }
+        },
+        {
+          "at": "payoff",
+          "focus": "swatches",
+          "place": {
+            "photo": [
+              7,
+              15,
+              58,
+              69
+            ],
+            "action": null,
+            "cursor": null,
+            "swatches": [
+              67,
+              15,
+              26,
+              69
+            ]
+          }
+        },
+        {
+          "at": "read",
+          "focus": "name",
+          "place": {
+            "photo": null,
+            "swatches": null,
+            "mark": [
+              30,
+              38,
+              10,
+              16
+            ],
+            "name": [
+              42,
+              36,
+              27,
+              19
+            ],
+            "call": [
+              30,
+              62,
+              40,
+              8
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

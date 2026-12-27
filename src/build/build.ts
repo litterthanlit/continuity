@@ -1,3 +1,5 @@
+import { extractFootage, planFootage } from "./footage.js";
+import { boardRefs } from "../lint/source.js";
 import { copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -63,6 +65,8 @@ export interface BuildResult {
   partsEstimate: PartCounts;
   /** Scenes whose stage paints a moving gradient field: the contrast audit samples them through time. */
   fields: string[];
+  /** Successfully planned footage intervals on the global delivery clock. */
+  footage?: { scene: string; first: number; count: number }[];
   findings: Finding[];
   hash: string;
 }
@@ -187,21 +191,29 @@ export async function buildProject(
     previewDirection?: Direction;
     /** Build only this scene; the others become timed placeholders (isolates parallel scene-builders). */
     only?: string;
+    draft?: { storyboard: Storyboard; music?: Music; scenes: ReadonlyMap<string, SceneDefinition> };
   } = {},
 ): Promise<BuildResult> {
   const write = opts.write ?? true;
   const src = opts.srcDir ?? projectDir(slug);
   const dir = opts.outDir ?? buildDir(slug);
   const findings: Finding[] = [];
-  const hash = sourceHash(slug, src).combined;
+  const draft = opts.draft;
+  if (draft && (!opts.outDir || resolve(dir) === resolve(buildDir(slug)))) throw new Error("a draft needs its own output folder");
+  const hash = draft ? "draft" : sourceHash(slug, src).combined;
   const empty = { ok: false, slug, dir, elements: [], partsEstimate: {}, fields: [], hash };
   if (!existsSync(src)) {
     return { ...empty, findings: [{ source: "build", rule: "project-missing", severity: "error", message: `${rel(src)} does not exist (try: npx ct new ${slug})` }] };
   }
 
-  const { storyboard: sb, music, findings: sbFindings } = await loadStoryboard(slug, src);
+  const { storyboard: sb, music, findings: sbFindings } = draft
+    ? { storyboard: structuredClone(draft.storyboard), music: structuredClone(draft.music), findings: [] }
+    : await loadStoryboard(slug, src);
   findings.push(...sbFindings);
   if (!sb) return { ...empty, findings };
+  findings.push(...await boardRefs(src));
+  if (findings.some(f => !draft || !f.scene || f.rule !== "scene-import")) return { ...empty, findings };
+  const broken = new Set(findings.filter(f => f.rule === "scene-import").map(f => f.scene));
 
   let direction;
   try {
@@ -240,7 +252,7 @@ export async function buildProject(
   // crossfades; a layered push or carry has no elements to layer, so it moves the planes only.
   const transitionOf = (i: number) => {
     const t = sb.scenes[i].transition;
-    if (!t || !opts.only) return t;
+    if (!t || (!opts.only && !draft)) return t;
     if (t.pairs?.length) return { ...t, pairs: [] };
     if (t.layers) return { ...t, layers: false };
     return t;
@@ -282,15 +294,15 @@ export async function buildProject(
     const tl: SceneTimeline = { scene: sc.id, start: timing.start, duration: sc.duration, beats, tweens: [], loops: [] };
     scenes.set(sc.id, tl);
     let inner = `<div class="absolute inset-0 grid place-items-center text-title text-danger">missing scene ${sc.id}</div>`;
-    if (opts.only && opts.only !== sc.id) {
+    if (broken.has(sc.id) || (opts.only && opts.only !== sc.id)) {
       inner = `<div class="absolute inset-0 bg-canvas"></div>`;
-    } else if (!existsSync(file)) {
+    } else if (!draft?.scenes.has(sc.id) && !existsSync(file)) {
       findings.push({ source: "build", rule: "scene-missing", severity: "error", scene: sc.id, message: `scenes/${sc.id}.tsx not found in ${rel(src)}` });
     } else {
       let def: SceneDefinition | undefined;
       let loaded = false;
       try {
-        def = defaultExport<SceneDefinition>(await import(pathToFileURL(file).href));
+        def = draft?.scenes.get(sc.id) ?? defaultExport<SceneDefinition>(await import(pathToFileURL(file).href));
         loaded = true;
       } catch (e) {
         const msg = errMsg(e);
@@ -514,6 +526,19 @@ export async function buildProject(
       ...(fontTargets.has(id) ? { font: fontInfo(el, sceneKit.get(scene) ?? kit) } : {}),
     });
   }
+  // Validate local DOM endpoints before starting a browser. A connection is a
+  // result of layout and cannot itself be an input to another connection.
+  const paths = Array.from(document.querySelectorAll("[data-ct-connection]"));
+  const linkIds = new Set(paths.map(p => p.getAttribute("data-ct")));
+  for (const path of paths) {
+    const element = path.getAttribute("data-ct")!;
+    const scene = path.closest("[data-ct-scene]")!.getAttribute("data-ct-scene")!;
+    const { from, to } = JSON.parse(path.getAttribute("data-ct-connection")!);
+    for (const id of [from, to]) {
+      if (!seen.has(id) || linkIds.has(id) || !id.startsWith(scene + ".") || RESERVED.has(id.slice(scene.length + 1)))
+        findings.push({ source: "build", rule: "connection-target", severity: "error", scene, element, message: element + " needs a local scene element at " + id });
+    }
+  }
   // GL shots: their objects and camera are timeline targets without DOM elements of their own.
   const glTargets = new Set<string>();
   for (const canvas of document.querySelectorAll("[data-ct-gl]") as unknown as HTMLElement[]) {
@@ -597,9 +622,11 @@ export async function buildProject(
     }
   }
 
+  const clips = await planFootage(document, src, timeline, findings);
+  const footage = clips.map(({ scene, strip: { first, count } }) => ({ scene, first, count }));
   const body = document.querySelector("#root")!.outerHTML;
   const ok = !findings.some((f) => f.severity === "error");
-  const result: BuildResult = { ok, slug, dir, storyboard: sb, music, theme, typeKit: kit, timeline, elements, unboundCopy, partsEstimate, fields, findings, hash };
+  const result: BuildResult = { ok, slug, dir, storyboard: sb, music, theme, typeKit: kit, timeline, elements, unboundCopy, partsEstimate, fields, footage, findings, hash };
   if (!write) return result;
 
   // ---- Emit the HyperFrames project.
@@ -615,6 +642,11 @@ export async function buildProject(
   if (music) {
     mkdirSync(dirname(join(dir, music.spec.src)), { recursive: true });
     copyFileSync(music.file, join(dir, music.spec.src));
+  }
+
+  if (ok && clips.length) {
+    await extractFootage(clips, dir, timeline.fps, findings);
+    if (findings.some(f => f.severity === "error")) return { ...result, ok: false };
   }
 
   const css = fontFaceCss(families) + "\n" + (await compileCss(theme, kit, sceneKits, classCandidates(body), PKG_ROOT, height > width));

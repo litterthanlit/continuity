@@ -107,6 +107,9 @@ is 16 here (8 inside components), its 1px hairline 2px, its 16px travel 32px.
 - **What animates:** transform and opacity; ink (instant); masks and clips for reveals; `draw`
   and `counter` for data. Never tracking, weight, blur or filters for effect
   (`property-motion`). Motion blur on a fast push is the one optical exception (transitions add it).
+- Use `<Path>` for a stroke reveal. For a custom SVG path, put the motion ID on the visible
+  stroke, set `pathLength="1"` and `stroke-dasharray="1"`, then animate `draw` from 0 to 1.
+  Inspect a frame halfway through. A solid path without dashes can appear complete from the start.
 - **Video only — the eye and the hand:** `slow` (0.6s, `inOut`) for a camera focus move, a
   cursor leg, a chart drawing, a playhead; `linger` (1.4s, `out`) for a counter. Never for an
   entrance.

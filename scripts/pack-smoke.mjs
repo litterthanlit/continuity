@@ -18,6 +18,9 @@ const keep = args.includes("--keep");
 
 const work = mkdtempSync(join(tmpdir(), "ct-smoke-"));
 const repo = join(work, "repo");
+// Inspect the shipped gallery with no local exclusions or private projects.
+process.env.CT_LIBRARY_HOME = join(work, "studio");
+process.env.CT_LIBRARY = "on";
 const run = (cmd, argv, cwd = repo) => {
   console.log(`$ ${cmd} ${argv.join(" ")}`);
   return execFileSync(cmd, argv, { cwd, stdio: ["ignore", "pipe", "inherit"], encoding: "utf8", env: { ...process.env, CI: "1" } });
@@ -35,7 +38,10 @@ try {
   run("npm", ["pack", "--pack-destination", work], ROOT);
   const tgz = join(work, readdirSync(work).find((f) => f.endsWith(".tgz")));
   execFileSync("mkdir", ["-p", repo]);
-  writeFileSync(join(repo, "package.json"), JSON.stringify({ name: "smoke", private: true }, null, 2));
+  // The throwaway repo is outside the checkout. Let Corepack use the same
+  // pnpm version here as in the repository and in CI.
+  const packageManager = pm === "pnpm" ? JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8")).packageManager : undefined;
+  writeFileSync(join(repo, "package.json"), JSON.stringify({ name: "smoke", private: true, packageManager }, null, 2));
   run("git", ["init", "-q"]);
   run(pm, pm === "pnpm" ? ["add", "-D", tgz] : ["install", "-D", tgz, "--no-audit", "--no-fund"]);
 
@@ -67,6 +73,8 @@ try {
   ct("new", "demo", "--aspect", "9:16");
   ct("lint", "demo");
   ct("build", "demo");
+  const studies = JSON.parse(ct("library", "--tags", "control,tracking")).entries;
+  assert(studies.some(s => s.id === "studio/tempo-turn" && s.outcome === "reference"), "missing motion library or clip");
   assert(existsSync(join(repo, "build/demo/index.html")), "build/demo/index.html missing");
   if (browser) {
     ct("check", "demo");

@@ -1,5 +1,7 @@
+import { randomUUID } from "node:crypto";
 import { closeSync, cpSync, existsSync, mkdirSync, openSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { verifyPrivateFile } from "./private-files.js";
 import { sourceEntries, sourceHash } from "../../build/hash.js";
 import { projectDir, stateDir } from "../../paths.js";
 import { countBySeverity, type Finding } from "../../spec/findings.js";
@@ -14,7 +16,7 @@ export interface IterationRecord {
   hash: string;
   createdAt: string;
   gate?: { deep?: boolean; ok: boolean; errors: number; warnings: number; at: string };
-  render?: { file: string; draft: boolean; at: string; digest?: string };
+  render?: { file: string; draft: boolean; width?: number; height?: number; at: string; digest?: string };
   review?: { playback: import("./review.js").Playback; digest: string; editorial: string };
   release?: { digest: string; editorial: string; at: string; justification?: string };
   scores?: Record<string, number>;
@@ -46,12 +48,25 @@ export function readState(slug: string): ProjectState {
   return s;
 }
 
-export function writeState(slug: string, s: ProjectState) {
+// Reserve the names before a score or decision can publish an additional copy of the words.
+function stateWriter(slug: string, privateWords: boolean) {
   mkdirSync(stateDir(slug), { recursive: true });
-  // write-then-rename: readers never see a half-written file
-  const tmp = `${statePath(slug)}.${process.pid}.tmp`;
-  writeFileSync(tmp, JSON.stringify(s, null, 2) + "\n");
-  renameSync(tmp, statePath(slug));
+  const file = statePath(slug);
+  const tmp = `${file}.${randomUUID()}.tmp`;
+  if (privateWords) verifyPrivateFile(file, tmp);
+  return (s: ProjectState) => {
+    try {
+      writeFileSync(tmp, JSON.stringify(s, null, 2) + "\n", { flag: "wx", mode: 0o600 });
+      renameSync(tmp, file);
+    } finally {
+      rmSync(tmp, { force: true });
+    }
+  };
+}
+
+export function writeState(slug: string, s: ProjectState) {
+  const privateWords = s.iterations.some((it) => it.note || it.release?.justification) || s.verdicts.some((v) => v.reason);
+  stateWriter(slug, privateWords)(s);
 }
 
 const sleeper = new Int32Array(new SharedArrayBuffer(4));
@@ -60,7 +75,7 @@ const sleeper = new Int32Array(new SharedArrayBuffer(4));
  * Serialize read-modify-write of state.json across processes (parallel
  * scene-builders all record evidence into the same project).
  */
-function withStateLock<T>(slug: string, fn: () => T): T {
+export function withStateLock<T>(slug: string, fn: () => T): T {
   mkdirSync(stateDir(slug), { recursive: true });
   const lock = join(stateDir(slug), "state.lock");
   const deadline = Date.now() + 60_000;
@@ -83,6 +98,17 @@ function withStateLock<T>(slug: string, fn: () => T): T {
   } finally {
     rmSync(lock, { force: true });
   }
+}
+
+/** Read, change and write state.json under the lock. If `fn` throws, nothing is written. */
+export function updateState<T>(slug: string, fn: (state: ProjectState) => T): T {
+  return withStateLock(slug, () => {
+    const state = readState(slug);
+    const save = stateWriter(slug, true);
+    const out = fn(state);
+    save(state);
+    return out;
+  });
 }
 
 export function iterationDir(slug: string, n: number) {

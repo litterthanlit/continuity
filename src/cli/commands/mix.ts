@@ -1,5 +1,6 @@
 import { existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
-import { dirname, join, resolve, sep } from "node:path";
+import { dirname, join, relative, resolve, sep } from "node:path";
+import { inBoard } from "../../spec/storyboard.js";
 import { z } from "zod";
 import { projectDir, rel } from "../../paths.js";
 import { flagStr, requireSlug } from "../lib/args.js";
@@ -56,7 +57,13 @@ export const mix: Command = {
   positionals: 1,
   async run(a) {
     const dir = realpathSync(projectDir(requireSlug(a)));
-    const sheetPath = realpathSync(resolve(dir, flagStr(a, "sheet") ?? "sound.json"));
+    const sheetName = flagStr(a, "sheet") ?? "sound.json";
+    const guard = (file:string) => {
+      if (inBoard(relative(dir,file).split(sep).join("/"))) throw new Error(sheetName+" cannot come from board/; keep it beside storyboard.json");
+    };
+    guard(resolve(dir,sheetName));
+    const sheetPath = realpathSync(resolve(dir,sheetName));
+    guard(sheetPath);
     if (!sheetPath.startsWith(dir + sep)) throw new Error("Cue sheet must be inside the project");
     const sheet = cueSheet.parse(JSON.parse(readFileSync(sheetPath, "utf8")));
     const assets = join(dir, "assets");

@@ -1,0 +1,30 @@
+{
+  "profile": "material",
+  "reason": "A point of light and a physical dial connect the sky to the reminder. Shift viewpoint once the time arrives.",
+  "hook": "That moving star?",
+  "action": "Set a reminder for the local pass.",
+  "payoff": "Look back at Earth from the space station.",
+  "claims": [
+    {
+      "text": "Portland, OR",
+      "kind": "illustrative"
+    },
+    {
+      "text": "9:42 PM",
+      "kind": "illustrative"
+    },
+    {
+      "text": "4 min",
+      "kind": "illustrative"
+    },
+    {
+      "text": "62°",
+      "kind": "illustrative"
+    },
+    {
+      "text": "Northwest",
+      "kind": "illustrative"
+    }
+  ],
+  "productSha256": "2dc0a78452f1a8dad3ff85b9bf93e7ca4a46f9acfb333c0b97dc026bb2f70705"
+}

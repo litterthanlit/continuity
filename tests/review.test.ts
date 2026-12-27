@@ -1,11 +1,32 @@
 import { describe, expect, it } from "vitest";
 import { reviewFrames, type Review } from "../src/cli/lib/review.js";
+import { ffmpeg, selectFrames } from "../src/cli/lib/ffmpeg.js";
 import { releaseIssues } from "../src/cli/commands/release.js";
 import { captions, cueSheet, mixGraph } from "../src/cli/commands/mix.js";
 import type { IterationRecord } from "../src/cli/lib/store.js";
 import { directionSchema, resolveDirection } from "../src/themes/direction.js";
 
 describe("creative evidence", () => {
+  it("compacts contiguous frame runs and keeps individual frame boundaries", () => {
+    expect(selectFrames([])).toBe("0");
+    expect(selectFrames([0])).toBe("eq(n,0)");
+    expect(selectFrames([8, 0, 1, 2, 1])).toBe("(between(n,0,2)+eq(n,8))");
+    expect(selectFrames(Array.from({ length: 1800 }, (_, i) => i))).toBe("between(n,0,1799)");
+    for (const n of [-1, 1.5, NaN, Infinity]) expect(() => selectFrames([n])).toThrow("frame");
+  });
+
+  it.runIf(process.env.CT_SLOW === "1")("extracts every timestamp past FFmpeg's expression depth limit", async () => {
+    const alerts = Array.from({ length: 128 }, (_, i) => (5 * i + 2) / 60);
+    const frames = reviewFrames([], 60, 660, alerts).map(f => f.n);
+    const result = await ffmpeg([
+      "-v", "error", "-f", "lavfi", "-i", "color=size=16x16:rate=60:duration=11",
+      "-vf", "select='" + selectFrames(frames) + "'", "-fps_mode", "passthrough", "-threads:v", "1", "-f", "framecrc", "-",
+    ]);
+    expect(result.code, result.stderr.slice(0, 120)).toBe(0);
+    const rows = result.stdout.split("\n").filter(line => /^\s*0,/.test(line));
+    expect(rows.map(line => Number(line.split(",")[2]))).toEqual(frames);
+  });
+
   it("samples both sides of the actual cut frame, overlap midpoint, alerts and boundaries", () => {
     const points = reviewFrames([
       { scene: "one", start: 0, duration: 1.002, beats: { land: 0.1 } },

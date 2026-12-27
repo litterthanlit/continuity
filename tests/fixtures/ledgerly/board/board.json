@@ -1,0 +1,277 @@
+{
+  "version": 1,
+  "draw": {
+    "decision.track": "track.svg",
+    "decision.handle": "handle.svg",
+    "forecast.old": "old.svg",
+    "forecast.new": "new.svg"
+  },
+  "panels": [
+    {
+      "id": "move-the-date",
+      "scene": "decision",
+      "focus": "runway",
+      "frames": [
+        {
+          "at": "start",
+          "place": {
+            "label": [
+              8,
+              16,
+              30,
+              5
+            ],
+            "runway": {
+              "box": [
+                8,
+                22,
+                62,
+                24
+              ],
+              "text": "before"
+            },
+            "ask": [
+              8,
+              62,
+              36,
+              6
+            ],
+            "track": [
+              8,
+              72,
+              84,
+              8
+            ],
+            "handle": [
+              8.7,
+              71.6,
+              5,
+              8.9
+            ],
+            "month": {
+              "box": [
+                8,
+                83,
+                14,
+                4.5
+              ],
+              "text": "jan"
+            }
+          }
+        },
+        {
+          "at": "settle",
+          "place": {
+            "runway": {
+              "box": [
+                8,
+                22,
+                62,
+                24
+              ],
+              "text": "after"
+            },
+            "handle": [
+              56.7,
+              71.6,
+              5,
+              8.9
+            ],
+            "month": {
+              "box": [
+                56.9,
+                83,
+                14,
+                4.5
+              ],
+              "text": "jun"
+            }
+          }
+        }
+      ],
+      "layouts": {
+        "9:16": [
+          {
+            "at": "start",
+            "place": {
+              "label": [
+                8,
+                18,
+                60,
+                2.6
+              ],
+              "runway": {
+                "box": [
+                  8,
+                  21,
+                  84,
+                  11
+                ],
+                "text": "before"
+              },
+              "ask": [
+                8,
+                50,
+                70,
+                3.4
+              ],
+              "track": [
+                8,
+                56,
+                78,
+                4.5
+              ],
+              "handle": [
+                8.4,
+                55.8,
+                8.9,
+                5
+              ],
+              "month": {
+                "box": [
+                  8,
+                  62,
+                  30,
+                  2.6
+                ],
+                "text": "jan"
+              }
+            }
+          },
+          {
+            "at": "settle",
+            "place": {
+              "runway": {
+                "box": [
+                  8,
+                  21,
+                  84,
+                  11
+                ],
+                "text": "after"
+              },
+              "handle": [
+                53,
+                55.8,
+                8.9,
+                5
+              ],
+              "month": {
+                "box": [
+                  53.4,
+                  62,
+                  30,
+                  2.6
+                ],
+                "text": "jun"
+              }
+            }
+          }
+        ]
+      },
+      "camera": {
+        "move": "hold"
+      },
+      "sound": [
+        {
+          "at": "settle",
+          "cue": "One soft click"
+        }
+      ],
+      "question": "What changed the number?"
+    },
+    {
+      "id": "five-more",
+      "scene": "forecast",
+      "focus": "new",
+      "camera": {
+        "move": "push",
+        "to": "new"
+      },
+      "frames": [
+        {
+          "at": "start",
+          "place": {
+            "title": [
+              8,
+              12,
+              60,
+              11
+            ],
+            "old": [
+              8,
+              34,
+              84,
+              48
+            ],
+            "m14": [
+              66,
+              83.5,
+              8,
+              5
+            ]
+          }
+        },
+        {
+          "at": "close",
+          "place": {
+            "title": null,
+            "old": [
+              -62,
+              14,
+              156,
+              70
+            ],
+            "new": [
+              -62,
+              14,
+              156,
+              70
+            ],
+            "m14": [
+              45.2,
+              86,
+              10,
+              6.5
+            ],
+            "m19": [
+              81.2,
+              86,
+              10,
+              6.5
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "name",
+      "scene": "close",
+      "frames": [
+        {
+          "at": "land",
+          "place": {
+            "name": [
+              8,
+              30,
+              56,
+              20
+            ],
+            "line": [
+              8,
+              54,
+              62,
+              8
+            ],
+            "cta": [
+              8,
+              70,
+              20,
+              9
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

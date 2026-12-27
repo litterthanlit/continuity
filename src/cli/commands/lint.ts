@@ -1,4 +1,4 @@
-import { loadStoryboard } from "../../build/build.js";
+import { loadBoard } from "../lib/board.js";
 import { lintStoryboard } from "../../lint/timeline.js";
 import { sceneTimings } from "../../spec/storyboard.js";
 import { flagBool, requireSlug, sceneFlag } from "../lib/args.js";
@@ -13,7 +13,7 @@ export const lint: Command = {
   usage:
     "ct lint <project> [--scene <id>] [--storyboard] [--fast] [--json]\n" +
     "  --scene       lint one scene in isolation (parallel builders)\n" +
-    "  --storyboard  validate storyboard.json only (before any scene exists) and print timings\n" +
+    "  --storyboard  validate storyboard.json and board/board.json (before any scene exists) and print timings\n" +
     "  --fast        skip HyperFrames lint and write no build (used by the edit hook)",
   flags: { scene: "string", storyboard: "boolean", fast: "boolean", json: "boolean" },
   positionals: 1,
@@ -21,7 +21,18 @@ export const lint: Command = {
     const slug = requireSlug(a);
     const json = flagBool(a, "json");
     if (flagBool(a, "storyboard")) {
-      const { storyboard, findings } = await loadStoryboard(slug);
+      const { file, views, findings } = await loadBoard(slug);
+      const storyboard = views[0]?.storyboard;
+      if (file) {
+        emitResult({board:{views:views.map(({board:b})=>({
+          seconds:b.seconds??null,aspect:b.aspect,frames:b.frames,
+          panels:b.panels.map(({id,scene,status,from,to,rev})=>({id,scene,status,from,to,rev})),
+        }))}});
+        if (!json) for (const {board:b} of views) {
+          if (b.seconds) log(b.seconds+"s "+b.aspect+" · "+b.panels.filter(p=>p.rev).length+" of "+b.panels.length+" drawn");
+          else for (const p of b.panels) log(p.id+"   frames "+p.from+"–"+p.to+"   "+p.status);
+        }
+      }
       if (storyboard) findings.push(...lintStoryboard(storyboard));
       if (storyboard) {
         const t = sceneTimings(storyboard);

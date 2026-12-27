@@ -20,6 +20,8 @@ import type { GlSpec } from "../gl/spec.js";
 import { MATCH_SPEED, matchTravel } from "../motion/match.js";
 import { eases } from "../motion/tokens.js";
 import { prepareCarriers, renderCarrier, rgba, type Carrier } from "./carriers.js";
+import { footageIn } from "./footage.js";
+import { connectionsIn } from "./connections.js";
 import { checkWebglContexts, drawGradients, mountGradients } from "./gradient.js";
 
 interface CtData {
@@ -37,7 +39,7 @@ interface FrameSourceOptions {
 
 interface CtApi {
   ready: Promise<void>;
-  seek: (t: number) => void;
+  seek: (t: number, geometryOnly?: boolean) => void | Promise<void>;
   timeline: Timeline;
   parts: PartCounts;
   compiled: Map<string, CompiledScene>;
@@ -53,6 +55,8 @@ declare global {
 }
 
 const data = window.__CT__ as CtData;
+const footage = new Map<string, (time: number) => Promise<void>>();
+const connections = new Map<string, () => void>();
 const byId = new Map<string, HTMLElement>();
 const sceneEls = new Map<string, HTMLElement>();
 const partEls = new Map<string, HTMLElement[]>();
@@ -261,6 +265,7 @@ function apply(sceneId: string, t: number) {
     const s = styleOf(v, c.counters.get(key), c.fx.get(key), c.tapes.get(key), c.paints.get(key));
     const st = el.style;
     if (s.transform !== undefined) st.transform = s.transform;
+    if (s.zIndex !== undefined) st.zIndex = s.zIndex;
     if (s.opacity !== undefined) st.opacity = s.opacity;
     if (s.motionBlur !== undefined) {
       const mb = motionBlurs.get(el);
@@ -294,6 +299,7 @@ function apply(sceneId: string, t: number) {
       if (car) renderCarrier(car, v.match, t);
     }
   });
+  connections.get(sceneId)?.();
   glScenes.get(sceneId)?.forEach((h) => h.render());
   drawGradients(sceneId, (sceneStarts.get(sceneId) ?? 0) + t);
 }
@@ -579,13 +585,21 @@ async function prepare() {
       document.documentElement.classList.remove("ct-measuring");
     }
   }
+  for (const [id, el] of sceneEls) {
+    const frame = footageIn(el, sceneStarts.get(id)!, data.timeline.fps);
+    if (frame) footage.set(id, frame);
+    const draw = connectionsIn(el, byId);
+    if (draw) connections.set(id, draw);
+  }
   // Paint the first frame of every scene so nothing flashes in its final state.
   for (const s of data.timeline.scenes) apply(s.scene, 0);
+  await Promise.all(Array.from(footage.values(), frame => frame(0)));
 }
 
 const ready = prepare();
 
-function standaloneSeek(t: number) {
+function standaloneSeek(t: number, geometryOnly = false) {
+  const pending: Promise<void>[] = [];
   const scenes = data.timeline.scenes;
   scenes.forEach((s, i) => {
     const el = sceneEls.get(s.scene);
@@ -593,8 +607,13 @@ function standaloneSeek(t: number) {
     const last = i === scenes.length - 1;
     const visible = local >= 0 && (local < s.duration || (last && local <= s.duration));
     if (el) el.style.visibility = visible ? "visible" : "hidden";
-    if (visible) apply(s.scene, Math.min(local, s.duration));
+    if (visible) {
+      apply(s.scene, Math.min(local, s.duration));
+      const frame = footage.get(s.scene);
+      if (frame && !geometryOnly) pending.push(frame(local));
+    }
   });
+  if (pending.length) return Promise.all(pending).then(() => undefined);
 }
 
 // `prepare()` ran `collect()` synchronously before its first await, so scenes are known here.
@@ -604,7 +623,10 @@ if (hf && hf.registerFrameSource) {
     hf.registerFrameSource!({
       element: el,
       ready,
-      render: (t: number) => apply(id, t),
+      render: (t: number) => {
+        apply(id, t);
+        return footage.get(id)?.(t);
+      },
     });
   });
 }

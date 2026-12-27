@@ -1,0 +1,91 @@
+{
+  "origin": "Passage, a fictional skywatching concept. See brief.md and assets/CREDITS.md.",
+  "brand": {
+    "name": "Passage",
+    "theme": "passage-midnight",
+    "type": "litt",
+    "colors": {
+      "canvas": "#080d19",
+      "fg": "#f4f2eb",
+      "accent": "#ff632d"
+    }
+  },
+  "bindings": [
+    {
+      "element": "meet.name",
+      "kind": "brand",
+      "text": "Passage",
+      "source": "brief.md · concept name"
+    },
+    {
+      "element": "sign.name",
+      "kind": "brand",
+      "text": "Passage",
+      "source": "brief.md · concept name"
+    },
+    {
+      "element": "orbit.time",
+      "kind": "illustrative",
+      "text": "9:42 PM",
+      "source": "brief.md · illustrative Portland pass"
+    },
+    {
+      "element": "orbit.place",
+      "kind": "illustrative",
+      "text": "Portland, OR",
+      "source": "brief.md · illustrative Portland pass"
+    },
+    {
+      "element": "orbit.bearing",
+      "kind": "illustrative",
+      "text": "Northwest",
+      "source": "brief.md · illustrative Portland pass"
+    },
+    {
+      "element": "orbit.length",
+      "kind": "illustrative",
+      "text": "4 min",
+      "source": "brief.md · illustrative Portland pass"
+    },
+    {
+      "element": "orbit.peak",
+      "kind": "illustrative",
+      "text": "62°",
+      "source": "brief.md · illustrative Portland pass"
+    },
+    {
+      "element": "reminder.time",
+      "kind": "illustrative",
+      "text": "9:42 PM",
+      "source": "brief.md · illustrative Portland pass"
+    },
+    {
+      "element": "reminder.action",
+      "kind": "cta",
+      "text": "Remind me",
+      "source": "brief.md · reminder demonstration and closing invitation"
+    },
+    {
+      "element": "reminder.result",
+      "kind": "cta",
+      "text": "Reminder set",
+      "source": "brief.md · reminder demonstration and closing invitation"
+    },
+    {
+      "element": "sign.call",
+      "kind": "cta",
+      "text": "Look up tonight.",
+      "source": "brief.md · reminder demonstration and closing invitation"
+    }
+  ],
+  "assets": [
+    {
+      "file": "assets/earth.mp4",
+      "sha256": "09fd46c07a6598da16912a4a6ee150c20c278fcbafac6e8d3701fd3792316d4c"
+    },
+    {
+      "file": "assets/score.wav",
+      "sha256": "470a191824e202f19a476e5f06ee1d653674c051f1c2c48ea0c4a1de60591423"
+    }
+  ]
+}

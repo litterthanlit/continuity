@@ -10,7 +10,7 @@ Your job is not "make it render". It is **make it excellent, and prove it**.
 ## The loop (always)
 
 ```
-brief.md → storyboard.json → style frames → scenes → GATE → LOOK → fix → … → render
+brief.md → storyboard.json → ct board → style frames → scenes → GATE → LOOK → fix → … → render
 ```
 
 1. **Plan before pixels.** Fill `brief.md`, then write `storyboard.json` (scenes,
@@ -68,7 +68,7 @@ brief.md → storyboard.json → style frames → scenes → GATE → LOOK → f
   verification of the generated motion assertions).
 - `npx ct render <p>` succeeded with clean render QC.
 - Review and score the final encode with its actual playback coverage. Use `npx ct release <p>` for local MP4 sign-off. Disclose pending playback and other blockers.
-- `projects/<p>/.continuity/report.md` summarises what was made and known gaps.
+- `projects/<p>/.continuity/report.md` summarises what was made and known gaps (shared; notes, critique and reasons stay in the Git-ignored `review.md` beside it).
 
 ## Where things are
 
@@ -103,6 +103,7 @@ npx ct strip <slug> --scene id    # onion skin: motion paths in one image
 npx ct render <slug> [--draft]
 npx ct motion <slug>          # motion-energy chart of the render: rhythm, dead zones, jolts
 npx ct score|compare|verdict|restore <slug> …   # critique bookkeeping, keep the best
+npx ct similar <slug> [--against a,b]  # how alike its structure is to the other films (advice, never a gate)
 npx ct status <slug> · npx ct report <slug> · npx ct licenses · npx ct doctor
 npx ct mcp [--config]          # MCP server (stdio) for other agent clients — tools wrap these commands
 pnpm verify                    # typecheck + eslint + unit tests (engine changes)

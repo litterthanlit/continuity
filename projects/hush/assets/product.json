@@ -1,0 +1,39 @@
+{
+  "origin": "Hush · fictional brief and illustrative product study",
+  "brand": {
+    "name": "Hush",
+    "theme": "hush-studio",
+    "type": "litt",
+    "colors": {
+      "canvas": "#141514",
+      "fg": "#f3f0e8",
+      "accent": "#ff5a35"
+    }
+  },
+  "bindings": [
+    {
+      "element": "launch.live",
+      "kind": "ui",
+      "text": "Mic live",
+      "source": "brief.md · fictional demonstration"
+    },
+    {
+      "element": "launch.muted",
+      "kind": "ui",
+      "text": "Muted",
+      "source": "brief.md · fictional demonstration"
+    },
+    {
+      "element": "launch.name",
+      "kind": "brand",
+      "text": "Hush",
+      "source": "brief.md · fictional demonstration"
+    },
+    {
+      "element": "launch.call",
+      "kind": "cta",
+      "text": "One tap to mute.",
+      "source": "brief.md · fictional demonstration"
+    }
+  ]
+}

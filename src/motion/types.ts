@@ -28,6 +28,7 @@ export const PROPS = [
   "xPct", // % of own width
   "yPct", // % of own height
   "z", // px (needs perspective on an ancestor)
+  "layer", // stacking order among positioned siblings (rounded CSS z-index)
   "scale",
   "scaleX",
   "scaleY",
@@ -90,6 +91,7 @@ export const BASE_VALUES: Record<PropName, number> = {
   xPct: 0,
   yPct: 0,
   z: 0,
+  layer: 0,
   scale: 1,
   scaleX: 1,
   scaleY: 1,
@@ -186,6 +188,7 @@ export interface Tween {
   mask?: boolean;
   stagger?: Stagger;
   preset?: string;
+  trajectory?: import("./trajectory.js").Trajectory;
   counter?: CounterFormat;
   /**
    * Phrases typed and deleted in turn (m.retype): keystroke k of the tape types phrase 0, then

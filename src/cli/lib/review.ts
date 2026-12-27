@@ -1,3 +1,4 @@
+import { firstFrame, type launchPlan } from "../../spec/storyboard.js";
 import { createHash } from "node:crypto";
 import { closeSync, existsSync, openSync, readFileSync, readSync } from "node:fs";
 import { join } from "node:path";
@@ -57,7 +58,7 @@ export async function measureAudio(file: string) {
 }
 
 interface Shot { scene: string; start: number; duration: number; beats?: Record<string, number> }
-export function reviewFrames(scenes: Shot[], fps: number, count: number, alerts: number[]) {
+export function reviewFrames(scenes: Shot[], fps: number, count: number, alerts: number[], launch?: ReturnType<typeof launchPlan>) {
   const frames = new Map<number, Set<string>>();
   function add(frame: number, label: string) {
     const n = Math.min(count - 1, Math.max(0, frame));
@@ -67,16 +68,24 @@ export function reviewFrames(scenes: Shot[], fps: number, count: number, alerts:
   add(0, "open");
   add(count - 1, "end");
   for (const [i, s] of scenes.entries()) {
-    const start = Math.ceil(s.start * fps - 1e-6);
+    const start = firstFrame(s.start, fps);
     const prev = scenes[i - 1];
     if (prev) {
-      const end = Math.ceil((prev.start + prev.duration) * fps - 1e-6);
+      const end = firstFrame(prev.start + prev.duration, fps);
       for (const n of [start - 1, start, start + 1, Math.round((start + end) / 2), end - 1, end]) add(n, "→ " + s.scene);
     }
     for (const [id, at] of Object.entries(s.beats ?? {})) {
       add(Math.round((s.start + Math.min(at + 0.35, s.duration - 1 / fps)) * fps), s.scene + "." + id);
     }
     for (const t of [0.2, 0.5, 0.85]) add(Math.floor((s.start + s.duration * t) * fps), s.scene);
+  }
+  // Ordinary beat samples show the settled pose. Include the actual change, too:
+  // a transition can still hide the detail when the director expects it to read.
+  for (const beat of launch?.beats ?? []) {
+    const n = firstFrame(beat.at, fps);
+    if (n > 0) add(n - 1, "before " + beat.launch);
+    add(n, "planned " + beat.launch);
+    if (n + 1 < count) add(n + 1, "after " + beat.launch);
   }
   for (const time of alerts) for (const delta of [-1, 0, 1]) add(Math.round(time * fps) + delta, "inspect");
   return [...frames].sort(([a], [b]) => a - b).map(([n, labels]) => ({ n, time: n / fps, label: [...labels].join(" · ") }));

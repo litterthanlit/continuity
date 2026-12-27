@@ -4,6 +4,7 @@ import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { PKG_ROOT, WORK_ROOT } from "../../paths.js";
 import { hfEnv } from "./env.js";
+import { withCaptureEncoder } from "./capture-encoder.js";
 import { withBrowserSlot } from "./lock.js";
 
 const require = createRequire(join(PKG_ROOT, "package.json"));
@@ -26,19 +27,24 @@ const HEAVY = new Set(["render", "check", "snapshot", "benchmark"]);
 /** Run the pinned HyperFrames CLI with the Continuity environment (browser-heavy commands take a slot). */
 export function runHf(
   args: string[],
-  opts: { cwd?: string; quiet?: boolean; onLine?: (line: string) => void; timeoutMs?: number } = {},
+  opts: { cwd?: string; quiet?: boolean; onLine?: (line: string) => void; timeoutMs?: number; captureWidth?: number } = {},
 ): Promise<HfResult> {
+  if (args[0] === "render" && opts.captureWidth) {
+    const width = opts.captureWidth;
+    return withBrowserSlot(() => withCaptureEncoder(width, env => spawnHf(args, opts, env)));
+  }
   return HEAVY.has(args[0]) ? withBrowserSlot(() => spawnHf(args, opts)) : spawnHf(args, opts);
 }
 
 function spawnHf(
   args: string[],
   opts: { cwd?: string; quiet?: boolean; onLine?: (line: string) => void; timeoutMs?: number } = {},
+  env: Record<string, string> = {},
 ): Promise<HfResult> {
   return new Promise((resolve, reject) => {
     const child = spawn(process.execPath, [hfBin(), ...args], {
       cwd: opts.cwd ?? WORK_ROOT,
-      env: hfEnv(),
+      env: hfEnv(env),
       stdio: ["ignore", "pipe", "pipe"],
     });
     let stdout = "";

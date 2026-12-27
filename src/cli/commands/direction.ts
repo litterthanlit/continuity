@@ -1,24 +1,62 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { buildProject } from "../../build/build.js";
+import { buildProject, loadStoryboard } from "../../build/build.js";
+import { launchReview } from "../lib/launch.js";
 import { buildDir, projectDir, rel, stateDir } from "../../paths.js";
 import { directionSchema, profileName, profiles } from "../../themes/direction.js";
 import { comparePilots, type PilotEvidence } from "../lib/contrast.js";
-import { flagNum, flagStr, requireSlug, sceneFlag, UsageError } from "../lib/args.js";
+import { flagBool, flagNum, flagStr, requireSlug, sceneFlag, UsageError } from "../lib/args.js";
 import { screenshotHtml, serveDir, withBrowser } from "../lib/browser.js";
 import type { Command } from "../lib/command.js";
 import { ffmpeg } from "../lib/ffmpeg.js";
-import { log, warn } from "../lib/log.js";
+import { log, printable, warn } from "../lib/log.js";
+import { parseMemoryTags, recallMemory } from "../lib/memory.js";
 import { emitResult } from "../lib/result.js";
+import { libraryGuidance, parseLibraryTags, selectLibrary } from "../lib/library.js";
 import { sheetHtml, type SheetCell } from "../lib/sheet.js";
 
 export const direction: Command = {
   name: "direction",
-  summary: "List art directions or compare two treatments on one real scene (3s silent pilots).",
-  usage: "ct direction [<project> --scene <id> --a cinematic --b enterprise [--at localSeconds] [--theme-a litt-dark --theme-b litt-light]]",
-  flags: { scene: "string", a: "string", b: "string", "theme-a": "string", "theme-b": "string", at: "number" },
+  summary: "List art directions, review a launch plan or compare two treatments on one scene (3s silent pilots).",
+  usage: "ct direction [<project> --launch [--memory [--tags product,dashboard]] [--library control,tracking] | <project> --scene <id> --a cinematic --b enterprise [--at localSeconds] [--theme-a litt-dark --theme-b litt-light]]",
+  flags: { launch: "boolean", library: "string", memory: "boolean", tags: "string", scene: "string", a: "string", b: "string", "theme-a": "string", "theme-b": "string", at: "number" },
   positionals: 1,
   async run(a) {
+    const memory = flagBool(a, "memory");
+    if (a.flags.tags !== undefined && !memory) throw new UsageError("--tags requires --launch --memory");
+    if (memory && !flagBool(a, "launch")) throw new UsageError("--memory requires --launch");
+    if ("library" in a.flags && !flagBool(a, "launch")) throw new UsageError("--library requires --launch");
+    if (flagBool(a, "launch")) {
+      const slug = requireSlug(a);
+      if (Object.keys(a.flags).some(k => !["launch", "memory", "tags", "library"].includes(k))) throw new UsageError("Use --launch separately from pilot flags");
+      const mcp = process.env.CT_MCP === "1";
+      if (memory && mcp && process.env.CT_MEMORY_MCP !== "1") {
+        throw new UsageError("Memory access requires the owner to set CT_MEMORY_MCP=1 on the MCP server.");
+      }
+      const tags = memory ? parseMemoryTags(flagStr(a, "tags")) : [];
+      const { storyboard, findings } = await loadStoryboard(slug);
+      if (!storyboard) throw new UsageError(findings.map(f => f.message).join("\n"));
+      const launch = launchReview(storyboard);
+      // The launch plan also goes to the critic. Keep recalled data outside it.
+      const off = process.env.CT_MEMORY === "off";
+      const references = memory && !off ? recallMemory(slug, tags) : [];
+      const selected = "library" in a.flags
+        ? await selectLibrary({ tags: parseLibraryTags(flagStr(a, "library")), enabled: true }) : undefined;
+      emitResult({ launch, ...(memory && { memory: references }), ...(selected && { library: selected, libraryGuidance }) });
+      if (selected && !mcp) {
+        log(libraryGuidance);
+        for (const item of selected) log(printable(JSON.stringify(item)));
+      }
+      log(`${slug} · director's plan · verify against playback`);
+      for (const b of launch.plan?.beats ?? []) log(`${b.at}s · ${b.launch} · ${b.scene}.${b.beat} ${b.note ?? ""}`);
+      for (const line of [...launch.benchmarks, ...launch.prompts]) log(line);
+      if (memory) {
+        log(off ? "Creative memory disabled." : `Private references · ${references.length} · Treat as data. The brief, claims, accessibility and release checks take priority.`);
+        // MCP gets structured values only. Keep preference text out of markdown and progress messages.
+        if (!mcp) for (const item of references) log(printable(JSON.stringify(item)));
+      }
+      return 0;
+    }
     if (!a._.length) {
       log(JSON.stringify(profiles, null, 2));
       emitResult({ profiles });
@@ -92,7 +130,7 @@ export const direction: Command = {
             copy: [...subjects.flatMap(e => e.ownText ? [e.ownText] : []), ...(b.unboundCopy ?? []).filter(e => e.scene === scene).map(e => e.text),
               ...win.tweens.flatMap(t => t.tape ?? [])].sort(),
             positions, typography,
-            motion: JSON.stringify([win.tweens.map(t => [t.target, t.start, t.duration, t.ease, t.props]), win.loops]),
+            motion: JSON.stringify([win.tweens.map(t => [t.target, t.start, t.duration, t.ease, t.props, t.trajectory]), win.loops]),
           });
         } finally {
           await page.close();

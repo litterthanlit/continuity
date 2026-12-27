@@ -19,7 +19,7 @@ function measureBatch(first: number, end: number, fps: number) {
   const ctx = document.createElement("canvas").getContext("2d")!;
   const metrics = new Map<string, TextMetrics>();
   for (let n = first; n < end; n++) {
-    (window as unknown as { __ct: { seek(t: number): void } }).__ct.seek(n / fps);
+    window.__ct!.seek(n / fps, true);
     const copies = new Map<string, Copy>();
     const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
     for (let node = walker.nextNode(); node; node = walker.nextNode()) {
@@ -58,7 +58,10 @@ function measureBatch(first: number, end: number, fps: number) {
           const values = inset[1].split(" round ")[0].split(/\s+/);
           const [top, right, bottom, left] = [0, 1, 2, 3].map(i => {
             const v = values[i] ?? values[i % 2] ?? values[0];
-            return (parseFloat(v) || 0) * (v.endsWith("%") ? (i % 2 ? box.width : box.height) / 100 : 1);
+            // Convert the percentage first. (113 / 100) * 100 leaves a sliver of
+            // a fully masked line, which can register as a flash while scaling.
+            const value = parseFloat(v) || 0;
+            return v.endsWith("%") ? (value / 100) * (i % 2 ? box.width : box.height) : value;
           });
           l = Math.max(l, box.left + left);
           r = Math.min(r, box.right - right);

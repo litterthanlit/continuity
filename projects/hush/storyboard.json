@@ -1,0 +1,97 @@
+{
+  "title": "Hush",
+  "logline": "Launch a physical one-touch microphone mute switch for people who work on live calls. Make the listener feel the relief of being off mic.",
+  "theme": "litt-dark",
+  "register": "calm",
+  "format": {
+    "aspect": "16:9",
+    "fps": 30
+  },
+  "scenes": [
+    {
+      "id": "launch",
+      "duration": 12,
+      "intent": "Launch a physical one-touch microphone mute switch for people who work on live calls. Make the listener feel the relief of being off mic.",
+      "beats": [
+        {
+          "at": 0.6,
+          "id": "hook",
+          "launch": "hook",
+          "note": "A live meter dances on the desk switch."
+        },
+        {
+          "at": 4,
+          "id": "action",
+          "launch": "action",
+          "note": "The single key travels down on a dry click."
+        },
+        {
+          "at": 4.2,
+          "id": "result",
+          "launch": "result",
+          "note": "The meter drops out. Muted replaces Mic live."
+        },
+        {
+          "at": 6.6,
+          "id": "payoff",
+          "launch": "payoff",
+          "note": "The quiet holds as we pull back to see the whole switch."
+        },
+        {
+          "id": "lockup",
+          "at": 9,
+          "note": "The hero detail leads to the name."
+        },
+        {
+          "id": "read",
+          "at": 10.2
+        }
+      ],
+      "text": {
+        "live": "Mic live",
+        "muted": "Muted",
+        "name": "Hush",
+        "call": "One tap to mute."
+      },
+      "elements": [
+        {
+          "id": "live",
+          "role": "title"
+        },
+        {
+          "id": "muted",
+          "role": "title"
+        },
+        {
+          "id": "name",
+          "role": "headline"
+        },
+        {
+          "id": "call",
+          "role": "cta"
+        },
+        {
+          "id": "unit",
+          "role": "decor"
+        },
+        {
+          "id": "pad",
+          "role": "decor"
+        },
+        {
+          "id": "meter",
+          "role": "decor"
+        },
+        {
+          "id": "mark",
+          "role": "logo"
+        }
+      ],
+      "motion": "The meter itself connects noise and relief. Protect the point of contact, the hard mute and a full breath of space."
+    }
+  ],
+  "music": {
+    "src": "assets/score.wav",
+    "beatGrid": false
+  }
+}

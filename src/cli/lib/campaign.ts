@@ -3,12 +3,27 @@ import { copyFileSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSy
 import { dirname, join, posix } from "node:path";
 import type { Page } from "puppeteer-core";
 import type { BuildResult } from "../../build/build.js";
-import { campaignFrame, type campaignPlans } from "../../spec/campaign.js";
+import { campaignFrame, campaignPlans, campaignSchema } from "../../spec/campaign.js";
 import type { Finding } from "../../spec/findings.js";
-import { PROJECTS_DIR } from "../../paths.js";
+import { loadMusic, type Music } from "../../audio/music.js";
+import { projectDir, PROJECTS_DIR } from "../../paths.js";
 import { cueSheet } from "../commands/mix.js";
 
 type Plan = ReturnType<typeof campaignPlans>[number];
+export async function loadCampaign(slug: string, dir = projectDir(slug)) {
+  const read = (file:string) => JSON.parse(readFileSync(join(dir,file),"utf8"));
+  const manifest = campaignSchema.parse(read("campaign.json"));
+  const music = new Map<number,Music>();
+  for (const cut of manifest.cuts) {
+    if (cut.music && existsSync(join(dir,cut.music.src))) {
+      assertRegularUnder(dir, posix.normalize(cut.music.src));
+      music.set(cut.seconds,await loadMusic(dir,cut.music));
+    }
+  }
+  const grids = new Map([...music].map(([seconds,m])=>[seconds,m.grid]));
+  return campaignPlans(read("storyboard.json"),manifest,grids).map(p=>({...p,music:music.get(p.seconds)}));
+}
+
 const AUDIO_ASSET = /\.(wav|mp3|m4a|aac|ogg|flac|vtt)$/i;
 
 function assertRegularUnder(root: string, relPath: string): string {
@@ -35,7 +50,7 @@ export function fingerprint(root: string) {
     const stat = lstatSync(path);
     if (stat.isDirectory()) {
       for (const name of readdirSync(path).sort()) {
-        if (!key && name === ".continuity") continue;
+        if (!key && (name === ".continuity" || name === "board")) continue;
         visit(join(path, name), key + "/" + name);
       }
     } else if (stat.isFile()) {
@@ -46,7 +61,7 @@ export function fingerprint(root: string) {
   return hash.digest("hex");
 }
 
-export function prepareVariant(master: string, plan: Plan, projects = PROJECTS_DIR) {
+export function prepareVariant(master: string, plan: Plan, projects = PROJECTS_DIR, expectedSlug?: string) {
   const root = join(projects, master);
   if (!lstatSync(root).isDirectory()) throw new Error("Expected a project directory");
   const stage = mkdtempSync(join(projects, ".ct-campaign-"));
@@ -118,6 +133,9 @@ export function prepareVariant(master: string, plan: Plan, projects = PROJECTS_D
     const hash = fingerprint(stage);
     const slug = `${master}-campaign-${plan.seconds}s-${plan.aspect.replace(":", "x")}-${hash.slice(0,12)}`;
     const dest = join(projects, slug);
+    // Board-linked revisions may check an existing cut but must never regenerate it.
+    if (expectedSlug !== undefined && (expectedSlug !== slug || !existsSync(dest)))
+      throw new Error("The reviewed cut no longer matches the master campaign.");
     if (existsSync(dest)) {
       if (fingerprint(dest) !== hash) throw new Error(`Existing variant ${slug} was edited. Preserving it. Move it before regenerating.`);
     } else renameSync(stage, dest);
@@ -135,8 +153,8 @@ export async function inspectCampaign(page: Page, build: BuildResult, only?: str
   for (const point of format.campaign.reviews) {
     if (only && only !== point.scene) continue;
     const time = build.timeline.scenes.find(s => s.scene === point.scene)!.start + point.at;
-    const failures = await page.evaluate(({ time, point, safe }) => {
-      (window as unknown as { __ct: { seek(t: number): void } }).__ct.seek(time);
+    const failures = await page.evaluate(async ({ time, point, safe }) => {
+      await window.__ct!.seek(time);
       const failures = [];
       for (const name of point.elements) {
         const id = point.scene + "." + name;

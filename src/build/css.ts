@@ -112,6 +112,10 @@ html, body { margin: 0; padding: 0; background: var(--color-canvas); }
   font-family: var(--font-sans); -webkit-font-smoothing: antialiased; text-rendering: geometricPrecision;
   font-kerning: normal; }
 .ct-scene { position: absolute; inset: 0; overflow: hidden; perspective: 2200px; }
+/* Both hosts set inline visibility through CSSOM. Chromium can still composite
+   an empty SVG shutter filter as black pixels on top of the active shot.
+   Suppress paint on the hidden root, preserving geometry and transition fades. */
+.ct-scene:is([style^="visibility: hidden"], [style*="; visibility: hidden"]) { opacity: 0 !important; }
 .ct-camera { position: absolute; inset: 0; transform-origin: 50% 50%; }
 .ct-measuring .ct-scene { display: block !important; visibility: hidden !important; }
 h1, h2, h3, h4, h5, h6, b, strong { font-weight: ${WEIGHTS.title}; }

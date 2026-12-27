@@ -1,0 +1,113 @@
+{
+  "title": "Voie",
+  "logline": "Launch a live platform alert for travellers standing in a station. Make it possible to find the right train even on a silent phone.",
+  "theme": "litt-dark",
+  "register": "energetic",
+  "format": {
+    "aspect": "9:16",
+    "fps": 30
+  },
+  "scenes": [
+    {
+      "id": "launch",
+      "duration": 12,
+      "intent": "Launch a live platform alert for travellers standing in a station. Make it possible to find the right train even on a silent phone.",
+      "beats": [
+        {
+          "at": 0.8,
+          "id": "hook",
+          "launch": "hook",
+          "note": "Find the 08:42 to Lyon at platform 03."
+        },
+        {
+          "at": 4,
+          "id": "action",
+          "launch": "action",
+          "note": "The departure board gets a live update."
+        },
+        {
+          "at": 4.8,
+          "id": "result",
+          "launch": "result",
+          "note": "The platform flips to 08 while the same train stays put."
+        },
+        {
+          "at": 7.2,
+          "id": "payoff",
+          "launch": "payoff",
+          "note": "The new 08 settles into a confident wayfinding sign."
+        },
+        {
+          "id": "lockup",
+          "at": 9,
+          "note": "The hero detail leads to the name."
+        },
+        {
+          "id": "read",
+          "at": 10.2
+        }
+      ],
+      "text": {
+        "train": "Paris → Lyon",
+        "time": "08:42",
+        "label": "Platform",
+        "before": "03",
+        "after": "08",
+        "change": "Platform changed",
+        "name": "Voie",
+        "call": "Live rail alerts."
+      },
+      "elements": [
+        {
+          "id": "train",
+          "role": "title"
+        },
+        {
+          "id": "time",
+          "role": "label"
+        },
+        {
+          "id": "label",
+          "role": "label"
+        },
+        {
+          "id": "before",
+          "role": "stat"
+        },
+        {
+          "id": "after",
+          "role": "stat"
+        },
+        {
+          "id": "change",
+          "role": "label"
+        },
+        {
+          "id": "name",
+          "role": "headline"
+        },
+        {
+          "id": "call",
+          "role": "cta"
+        },
+        {
+          "id": "board",
+          "role": "decor"
+        },
+        {
+          "id": "track",
+          "role": "decor"
+        },
+        {
+          "id": "mark",
+          "role": "logo"
+        }
+      ],
+      "motion": "Preserve train identity across the change. Use real flap motion and the sound of turning leaves to explain the new number."
+    }
+  ],
+  "music": {
+    "src": "assets/score.wav",
+    "beatGrid": false
+  }
+}
