@@ -58,6 +58,7 @@ export const render: Command = {
     const t0 = Date.now();
     let lastPct = -1;
     const r = await runHf(["render", buildDir(slug), "-o", file, "-q", quality, "-w", workers, "--format", format, ...size.flags], {
+      captureWidth: size.width,
       timeoutMs: 60 * 60_000,
       onLine: (line) => {
         const m = /^@hf-progress (.*)$/.exec(line);

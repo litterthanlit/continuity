@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { promisify } from "node:util";
 import { expect, it } from "vitest";
 import { render } from "../src/cli/commands/render.js";
+import { withCaptureEncoder } from "../src/cli/lib/capture-encoder.js";
 import { deliverySize, outputResolution } from "../src/cli/lib/delivery.js";
 import { probe } from "../src/cli/lib/ffmpeg.js";
 import { PKG_ROOT } from "../src/paths.js";
@@ -28,7 +29,13 @@ it("refuses unsupported output instead of falling back to an ordinary encode", a
   }
 });
 
-it.skipIf(process.env.CT_SLOW !== "1")("renders and checks a real 4K vertical encode without replacing the native copy", async () => {
+it("keeps the configured encoder untouched for aligned output widths", async () => {
+  for (const width of [1920, 2160, 3840]) {
+    expect(await withCaptureEncoder(width, async env => env)).toEqual({});
+  }
+});
+
+it.skipIf(process.env.CT_SLOW !== "1")("keeps 4K separate and renders the right edge of a native vertical encode", async () => {
   const parent = join(PKG_ROOT, "build");
   mkdirSync(parent, { recursive: true });
   const dir = mkdtempSync(join(parent, "ct-uhd-"));
@@ -42,7 +49,7 @@ it.skipIf(process.env.CT_SLOW !== "1")("renders and checks a real 4K vertical en
     }));
     writeFileSync(join(project, "scenes/mark.tsx"), `
       import { scene, Stage, El } from "continuity";
-      export default scene({view: () => <Stage grain={false}><El ct="line" class="absolute inset-0 bg-fg"/></Stage>,
+      export default scene({view: () => <Stage grain={false} style={{ background: "white" }}><El ct="line" class="absolute inset-0 bg-fg"/></Stage>,
         motion: m => { m.tween("line", { scale: [.5, .8] }, { at: 0, duration: .4, ease: "out" }); }});
     `);
     const out = join(dir, "out/demo");
@@ -55,5 +62,14 @@ it.skipIf(process.env.CT_SLOW !== "1")("renders and checks a real 4K vertical en
     const it = JSON.parse(readFileSync(join(project, ".continuity/state.json"), "utf8")).iterations.at(-1);
     expect(it.render).toMatchObject({ width: 2160, height: 3840, draft: false });
     expect(existsSync(join(dir, it.render.file))).toBe(true);
+
+    await promisify(execFile)(process.execPath, [join(PKG_ROOT, "bin/ct.mjs"), "render", "demo", "--workers", "1"],
+      { cwd: dir, env: { ...process.env, CT_ROOT: dir } });
+    const { stdout } = await promisify(execFile)(process.env.HYPERFRAMES_FFMPEG_PATH || "ffmpeg", [
+      "-v", "error", "-i", join(out, "latest.mp4"), "-vf", "crop=16:2:iw-16:0,extractplanes=y",
+      "-frames:v", "1", "-f", "rawvideo", "-",
+    ], { encoding: "buffer" });
+    expect(stdout.length).toBe(32);
+    expect(Math.min(...stdout)).toBeGreaterThan(210);
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
