@@ -315,6 +315,16 @@ export function registerTools(server: McpServer, ws: Workspace) {
   );
 
   server.registerTool(
+    "board_compare",
+    {
+      title: "Compare drawings with the reviewed film",
+      description: "After video_review, pair the current master cut with an exact drawn study in a single offline HTML player. Includes the pictures and film audio. Leaves timing evidence, approvals and release unchanged.",
+      inputSchema: z.strictObject({ slug, animatic: sha.describe("Full digest from animatic with drawn=true") }),
+    },
+    async ({ slug, animatic }, ctx) => ct(ws, ctx, ["board-compare", slug, ...flag("animatic", animatic)], { key: slug }),
+  );
+
+  server.registerTool(
     "board_review",
     {
       title: "Inspect storyboard approvals",

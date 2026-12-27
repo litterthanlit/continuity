@@ -64,6 +64,9 @@ describe("MCP server (stdio)", () => {
     const { tools } = await client.listTools();
     expect(tools.find(t => t.name === "board_review")?.inputSchema.properties).not.toHaveProperty("decision");
     expect(tools.find(t => t.name === "board_critique")?.inputSchema.properties).not.toHaveProperty("file");
+    expect(tools.find(t => t.name === "board_compare")?.inputSchema.required).toEqual(["slug", "animatic"]);
+    expect((await call("board_compare", { slug: "demo", animatic: "latest" })).isError).toBe(true);
+    expect((await call("board_compare", { slug: "demo", animatic: "a".repeat(64), file: "review.mp4" })).isError).toBe(true);
     expect((await call("board_review", { slug: "demo", decision: "approve" })).isError).toBe(true);
     expect((await call("board_critique", { slug: "demo", file: "brief.md" })).isError).toBe(true);
   });

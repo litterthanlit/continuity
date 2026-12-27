@@ -1,4 +1,5 @@
 import { animatic } from "./animatic.js";
+import { boardCompare } from "./board-compare.js";
 import { assets } from "./assets.js";
 import { boardReview } from "./board-review.js";
 import { boardCritique } from "./board-critique.js";
@@ -42,6 +43,7 @@ export const COMMANDS: Command[] = [
   boardCritique,
   animatic,
   boardReview,
+  boardCompare,
   campaign,
   direction,
   mix,

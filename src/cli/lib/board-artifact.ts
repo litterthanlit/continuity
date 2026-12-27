@@ -260,6 +260,14 @@ export function pastBoard(slug: string, target: string) {
   throw new UsageError("No matching storyboard snapshot for this project");
 }
 
+/** Only reopen evidence here. A comparison must never redraw a changed board. */
+export function currentBoardSnapshot(slug: string, target: string) {
+  const saved = pastBoard(slug, target);
+  if (saved.inputs !== identity(slug, saved.seconds ?? undefined, saved.aspect))
+    throw new UsageError("The board has changed. Run ct animatic --drawn again and compare the new digest.");
+  return saved;
+}
+
 type Result = { findings: Finding[]; artifact?: BoardArtifact; snapshot?: ReturnType<typeof verify> };
 export async function prepareBoard(slug: string, cut?: number, aspect?: string): Promise<Result> {
   let initial: string;

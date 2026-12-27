@@ -409,13 +409,31 @@ npx ct board-review my-video
 
 To compare the film with its drawings after production, run `ct animatic my-video --drawn` (MCP `drawn: true`). Every panel needs a drawing. This renders the current poses on the same clock, saves a separate snapshot and leaves the regular animatic in place for timing review.
 
+After `ct review my-video`, use the full digest printed by the drawing study.
+
+```sh
+npx ct board-compare my-video --animatic <drawn-study-digest>
+```
+
+Open the printed HTML file offline. **Compare** plays the drawing and reviewed
+MP4 on a single clock. Switch to **Film** or **Storyboard** without losing your
+place. Select a shot, step with ← / → or hold Shift to jump between shots.
+The film's soundtrack plays in all three views when present. Press M to mute.
+
+The export contains the pictures, soundtrack, project slug, panel IDs and timing.
+Check those before sharing. Private review notes stay local. The command accepts
+the current master cut and shape, including a reviewed draft. If the board changed,
+make a fresh drawing study. For campaign variants use their own review players.
+Use the original encode for playback sign-off. MCP exposes the same export as
+`board_compare` with `slug` and `animatic`.
+
 Revisit earlier evidence with `ct board my-video --snapshot <board-digest>` or `ct animatic my-video --snapshot <animatic-digest>`. Capture the owner's exact words using `ct feedback my-video --board <board-digest> --panel <id> --file -` or `ct feedback my-video --animatic <animatic-digest> --at 2.5 --file -`. These notes do not change approvals.
 
 By default, the project’s ignored `.continuity/` directory holds snapshots, animatics, private critiques, decisions and feedback. On ephemeral machines, back it up privately. To keep critiques and decisions outside the checkout, set `CT_BOARD_REVIEW_DIR` to an existing absolute private directory dedicated to this workspace. Git must ignore the records if the directory is inside another checkout. This setting does not move earlier records, media or feedback. Keep private records out of shared repositories.
 
 ## CLI
 
-`npx ct <command>` — `init · new · board · board-critique · animatic · board-review · build · lint · check · timeline · stills · sheet ·
+`npx ct <command>` — `init · new · board · board-critique · animatic · board-review · board-compare · build · lint · check · timeline · stills · sheet ·
 strip · campaign · direction · proof · mix · review · critic · release · render · motion · status · score · compare · verdict · feedback · restore · report ·
 docs · licenses · gate-status · doctor · mcp`. `npx ct <command> --help` for options.
 
