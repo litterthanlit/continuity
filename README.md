@@ -281,6 +281,34 @@ scores. It accepts a documented warning rationale via `--justify`. Playback is s
 Sampled review alone cannot approve release. Nothing is published. `ct report` summarizes
 the current iteration, keeping earlier winners separate.
 
+### Keep the dial turn, shorten the close-up
+
+A director can translate a timecoded note into a [revision request](bench/revisions/tempo.json).
+On Tempo's 15-second landscape cut, the close-up loses 30 frames and the wordmark
+gets the second back. The turn must look, sound and land exactly as before.
+The closing copy stays fixed while its motion can change.
+
+```sh
+pnpm ct revise "$original" --plan bench/revisions/tempo.json
+pnpm ct revise "$original" --create bench/revisions/tempo.json
+# Use the returned candidate slug. Keep the original render quality.
+pnpm ct check "$candidate"
+pnpm ct render "$candidate"
+pnpm ct review "$candidate"
+pnpm ct revise "$original" --verify "$candidate"
+pnpm ct revise "$original"                     # current comparisons
+pnpm ct revise "$original" --undo "$candidate" # withdraw, keep both projects
+```
+
+Planning also works through MCP `revision_plan`. Creation requires an original
+with current check, render and review evidence. The offline comparison lets you
+swap sides, listen to either cut and jump to a changed join or failed frame.
+To carry protections across proposals, the owner can pin a reviewed iteration
+in a private terminal. Release still requires its own sign-off.
+
+See the [Tempo walkthrough](bench/revisions/README.md) and
+[request format, locks and measurement limits](docs/decisions/0018-directed-revisions.md).
+
 ### Product and brand evidence
 
 Run `npx ct proof example-launch` (or MCP `product_proof`) to see the compiled text,

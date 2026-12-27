@@ -3,7 +3,7 @@
  * `node bin/ct.mjs mcp` with CT_ROOT pointing at a throwaway repo.
  * Browser-backed tools (images, check, render) run with CT_SLOW=1.
  */
-import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Client } from "@modelcontextprotocol/client";
@@ -104,6 +104,53 @@ describe("MCP server (stdio)", () => {
     for (const extra of [{ choice: "none" }, { file: "concepts.json" }, { tags: ["dashboard"] }])
       expect((await call("concept_brief", { slug: "demo", ...extra })).isError).toBe(true);
   }, 30_000);
+
+  it("plans a protected revision over stdio without echoing copy or changing the project", async () => {
+    const slug = "revision-check";
+    const dir = join(repo, "projects", slug);
+    const board = join(dir, "storyboard.json");
+    const original = JSON.stringify({
+      title: "Test", format: { aspect: "16:9", fps: 30 },
+      scenes: [
+        { id: "open", duration: 2, intent: "Show the control" },
+        { id: "close", duration: 3, intent: "Land the name", text: { line: "Original" } },
+      ],
+    });
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(board, original);
+    const tool = (await client.listTools()).tools.find(t => t.name === "revision_plan");
+    expect(tool?.annotations?.readOnlyHint).toBe(true);
+    expect(tool?.inputSchema.required).toEqual(["slug", "request"]);
+    const copy = "PRIVATE-COPY-TEST";
+    const edits = [{ scene: "close", at: 2.5, text: { line: copy } }];
+    const request = { version: 1, locks: [{ kind: "picture", scene: "open", from: 6, to: 24 }], edits };
+    const ok = await call("revision_plan", { slug, request });
+    expect(ok.structuredContent).toMatchObject({
+      exitCode: 0, ok: true, frames: 150, ranges: [{ before: 6, after: 6, count: 18 }],
+    });
+    expect(JSON.stringify(ok)).not.toContain(copy);
+    const blocked = await call("revision_plan", { slug, request: { ...request, locks: [{ kind: "copy", scene: "close" }] } });
+    expect(blocked.structuredContent).toMatchObject({ ok: false, exitCode: 1 });
+    expect(JSON.stringify(blocked)).toContain("Locked copy");
+    expect(JSON.stringify(blocked)).not.toContain(copy);
+    for (const extra of [
+      { file: "request.json" }, { unlock: true }, { pin: true }, { create: "candidate" },
+      { request: { ...request, [copy]: true } }, { request: { ...request, edits: [{ text: { line: copy } }] } },
+    ]) {
+      const refused = await call("revision_plan", { slug, request, ...extra });
+      expect(refused.isError).toBe(true);
+      expect(JSON.stringify(refused)).not.toContain(copy);
+    }
+    expect(serverStderr).not.toContain(copy);
+    expect(readdirSync(dir)).toEqual(["storyboard.json"]);
+    expect(readFileSync(board, "utf8")).toBe(original);
+    // A JSON parse error from the CLI can contain a slice of the source.
+    writeFileSync(board, copy);
+    const invalid = await call("revision_plan", { slug, request });
+    expect(invalid.isError).toBe(true);
+    expect(JSON.stringify(invalid)).not.toContain(copy);
+    writeFileSync(board, original);
+  }, 60_000);
 
   it("compares a project's structure with the others", async () => {
     for (const slug of ["twin", "third", "spare"]) expect((await call("new_project", { slug, aspect: "9:16" })).isError).toBeFalsy();

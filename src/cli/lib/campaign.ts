@@ -61,7 +61,7 @@ export function fingerprint(root: string) {
   return hash.digest("hex");
 }
 
-export function prepareVariant(master: string, plan: Plan, projects = PROJECTS_DIR) {
+export function prepareVariant(master: string, plan: Plan, projects = PROJECTS_DIR, expectedSlug?: string) {
   const root = join(projects, master);
   if (!lstatSync(root).isDirectory()) throw new Error("Expected a project directory");
   const stage = mkdtempSync(join(projects, ".ct-campaign-"));
@@ -133,6 +133,9 @@ export function prepareVariant(master: string, plan: Plan, projects = PROJECTS_D
     const hash = fingerprint(stage);
     const slug = `${master}-campaign-${plan.seconds}s-${plan.aspect.replace(":", "x")}-${hash.slice(0,12)}`;
     const dest = join(projects, slug);
+    // Board-linked revisions may check an existing cut but must never regenerate it.
+    if (expectedSlug !== undefined && (expectedSlug !== slug || !existsSync(dest)))
+      throw new Error("The reviewed cut no longer matches the master campaign.");
     if (existsSync(dest)) {
       if (fingerprint(dest) !== hash) throw new Error(`Existing variant ${slug} was edited. Preserving it. Move it before regenerating.`);
     } else renameSync(stage, dest);

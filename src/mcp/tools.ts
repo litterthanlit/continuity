@@ -4,6 +4,7 @@ import type { CallToolResult, McpServer, ServerContext } from "@modelcontextprot
 import { z } from "zod";
 import { catalog } from "../cli/commands/docs.js";
 import { readWorkConfig } from "../paths.js";
+import { revisionSchema } from "../spec/revision.js";
 import { themes } from "../themes/index.js";
 import { profileName } from "../themes/direction.js";
 import { KIT_NAMES } from "../themes/kits.js";
@@ -17,6 +18,15 @@ export interface Workspace {
 
 const slug = z.string().regex(SLUG, "lowercase kebab-case project slug").describe("Project slug (folder under the projects dir)");
 const sceneId = z.string().regex(/^[a-z0-9][a-z0-9-]*$/).describe("Scene id from the storyboard");
+
+// MCP returns validation issues to the caller. A malformed request can contain
+// private words even in its keys. Preserve the advertised schema, redact errors.
+const revisionInput = z.strictObject({ slug, request: revisionSchema });
+const privateRevisionInput = z.preprocess((value, ctx) => {
+  if (revisionInput.safeParse(value).success) return value;
+  ctx.addIssue({ code: "custom", message: "Expected a project slug and a version 1 revision request with locks and edits." });
+  return z.NEVER;
+}, revisionInput);
 
 const text = (t: string) => ({ type: "text" as const, text: t });
 const tail = (log: string, n = 40) => log.trim().split("\n").slice(-n).join("\n");
@@ -35,7 +45,7 @@ async function ct(
   ws: Workspace,
   ctx: ServerContext,
   args: string[],
-  opts: { key?: string; stdin?: string; images?: (r: Record<string, unknown>) => string[]; headline?: (r: Record<string, unknown>, run: CtRun) => string; timeoutMs?: number } = {},
+  opts: { key?: string; stdin?: string; redactErrors?: boolean; images?: (r: Record<string, unknown>) => string[]; headline?: (r: Record<string, unknown>, run: CtRun) => string; timeoutMs?: number } = {},
 ): Promise<CallToolResult> {
   const root = await ws.root();
   const token = ctx.mcpReq._meta?.progressToken;
@@ -50,7 +60,7 @@ async function ct(
           ? undefined
           : (s, last) =>
               void ctx.mcpReq
-                .notify({ method: "notifications/progress", params: { progressToken: token, progress: Math.round(s), message: last || `ct ${args[0]} running (${Math.round(s)}s)` } })
+                .notify({ method: "notifications/progress", params: { progressToken: token, progress: Math.round(s), message: (!opts.redactErrors && last) || `ct ${args[0]} running (${Math.round(s)}s)` } })
                 .catch(() => undefined),
     });
   let run: CtRun;
@@ -61,7 +71,10 @@ async function ct(
   }
   const hasResult = Object.keys(run.result).length > 0;
   // Exit 2 = usage error; a non-zero exit without a result = crash. Gate findings (exit 1 + result) are data, not errors.
-  if (run.code === 2 || (run.code !== 0 && !hasResult)) return err(`ct ${args.join(" ")} — exit ${run.code}\n\n${tail(run.log, 60)}`);
+  if (run.code === 2 || (run.code !== 0 && !hasResult)) {
+    if (opts.redactErrors) return err(`ct ${args[0]} could not read this request or project. Check the inputs locally.`);
+    return err(`ct ${args.join(" ")} — exit ${run.code}\n\n${tail(run.log, 60)}`);
+  }
   const files = opts.images?.(run.result) ?? [];
   const { blocks, omitted } = await imageBlocks(files);
   const head = opts.headline?.(run.result, run) ?? `ct ${args[0]} — exit ${run.code}`;
@@ -444,6 +457,18 @@ export function registerTools(server: McpServer, ws: Workspace) {
     async ({ slug, seconds, aspect, mode }, ctx) => ct(ws, ctx,
       ["campaign", slug, ...flag("seconds", seconds), ...flag("aspect", aspect), ...(mode === "inspect" ? [] : ["--" + mode])],
       { key: slug, images: r => strs(r, "images"), timeoutMs: 3600000 }),
+  );
+  server.registerTool(
+    "revision_plan",
+    {
+      title: "Plan a protected edit",
+      description: "Preview fixed-duration edits against picture, audio, copy and timing locks. Use the exact project or cut slug. Picture and audio offsets are scene-local frames, end exclusive. Edits use signed frame deltas or replacement text, with optional at in original film seconds. Returns conflicts, alternatives and affected scenes without changing files or recording decisions.",
+      inputSchema: privateRevisionInput,
+      annotations: { readOnlyHint: true },
+    },
+    async ({ slug, request }, ctx) => ct(ws, ctx, ["revise", slug, "--plan", "-"], {
+      key: slug, stdin: JSON.stringify(request), redactErrors: true,
+    }),
   );
   server.registerTool(
     "concept_brief",

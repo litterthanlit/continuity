@@ -29,6 +29,12 @@ OWNER_WORDS
    Only the agent talking with the user saves feedback; a subagent never does, even for notes
    passed on from the user.
 2. `npx ct status <slug>` — note the current and best iterations.
+   When the owner names something to keep, or `npx ct revise <slug>` shows
+   active protections, use the protected edit workflow in the Continuity skill.
+   Plan first and make all changes on the returned candidate. Compare it with
+   `npx ct revise <slug> --verify <candidate>` in place of the same-project
+   comparison below. A protection conflict blocks delivery. Only the owner
+   can pin or unlock. Never enter their confirmation.
 3. Apply the notes — only what they ask, one change per issue, preserving what
    the critique said to keep. Scene-local work can go to `scene-builder`
    subagents in parallel. You saved the notes in step 1: they save no feedback.

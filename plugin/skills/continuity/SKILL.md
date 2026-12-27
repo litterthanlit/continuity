@@ -232,6 +232,39 @@ director's beat plan. Load the `critique` skill and score the 5 axes with eviden
   (`npx ct restore <slug> <n>`) instead of polishing.
 - Change one thing per finding; don't refactor a working scene to fix a nit.
 
+### Protected edits
+
+When asked to keep part of a reviewed film, save the user's exact words as
+described below. Separately translate the note into a private JSON request.
+For example, to keep the dial turn in place and shorten the close-up by a second
+at 30 fps, give the time back to the wordmark.
+
+```json
+{
+  "version": 1,
+  "locks": [{"scene":"set","kind":"picture"},{"scene":"set","kind":"timing"}],
+  "edits": [{"at":9.5,"scene":"detail","frames":-30},{"scene":"mark","frames":30}]
+}
+```
+
+- Inspect `ct revise <slug>`. Use the exact cut and aspect. Picture and audio
+  support scene-local frame ranges [from, to). Timing and copy cover the shot.
+  Edit `at` is in original film seconds. To replace copy, use `text` with
+  existing keys in place of `frames`.
+- Run `ct revise <slug> --plan <file>` or MCP `revision_plan` first. Explain
+  affected joins, cues and alternatives. Get direction on any tradeoff.
+  Never weaken a lock, pin on someone's behalf or answer a terminal challenge.
+- With current check, render and review evidence, `ct revise <slug> --create <file>`
+  returns a separate project. Confine scene work to that candidate. Leave
+  sibling deliveries and the original alone. A timing or copy change to the
+  storyboard needs a fresh plan.
+- Run `ct check`, `ct render` (same quality) and `ct review` on the candidate,
+  then `ct revise <slug> --verify <candidate>`. Watch both orders, inspect
+  both joins and listen to each mix. Ask the critic to review the candidate.
+  Show conflicts to the creator. A match confers no release approval.
+- To withdraw the proposal, `ct revise <slug> --undo <candidate>` verifies the
+  original artifact and preserves the candidate files. Do not copy edits back.
+
 ## The user's feedback
 Only the agent talking with the user saves feedback; a subagent never does, even for notes passed
 on from the user. If you were spawned, the "user" you hear is the orchestrator: skip this section.
