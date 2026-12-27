@@ -24,6 +24,7 @@ import { compare, restore, score, verdict } from "./iterate.js";
 import { licenses } from "./licenses.js";
 import { lint } from "./lint.js";
 import { mcp } from "./mcp.js";
+import { memory } from "./memory.js";
 import { motion, strip } from "./motion.js";
 import { newProject } from "./new.js";
 import { render } from "./render.js";
@@ -66,6 +67,7 @@ export const COMMANDS: Command[] = [
   compare,
   verdict,
   feedback,
+  memory,
   restore,
   reportCmd,
   docs,
