@@ -1,0 +1,435 @@
+{
+  "version": 1,
+  "draw": {
+    "bearing.scale": "scale.svg",
+    "bearing.needle": "needle.svg",
+    "forecast.unit": "frame.svg",
+    "forecast.button": "button.svg",
+    "forecast.cursor": "pointer.svg",
+    "forecast.check": "tick.svg",
+    "forecast.scale": "scale.svg",
+    "forecast.track": "arc.svg",
+    "forecast.point": "disc.svg",
+    "pass.point": "disc.svg",
+    "pass.guide": "arc.svg",
+    "sign.mark": "mark.svg",
+    "sign.point": "disc.svg",
+    "forecast.sky": "night.png",
+    "pass.sky": "night.png",
+    "sign.sky": "night.png"
+  },
+  "assets": {
+    "forecast.sky": {
+      "kind": "illustration",
+      "brief": "Keep the horizon low and dark, preserve the warm lights and an uncluttered sky.",
+      "rights": "Original generated artwork for this project. See assets/CREDITS.md.",
+      "source": "OpenAI ImageGen · imagined Portland skyline",
+      "file": "assets/night.png",
+      "sha256": "2ece7663d05da7b56efdd13e044da1f0546931e0b21e0366d3bd5c04be46581a"
+    },
+    "pass.sky": {
+      "kind": "illustration",
+      "brief": "Keep the horizon low and dark, preserve the warm lights and an uncluttered sky.",
+      "rights": "Original generated artwork for this project. See assets/CREDITS.md.",
+      "source": "OpenAI ImageGen · imagined Portland skyline",
+      "file": "assets/night.png",
+      "sha256": "2ece7663d05da7b56efdd13e044da1f0546931e0b21e0366d3bd5c04be46581a"
+    },
+    "sign.sky": {
+      "kind": "illustration",
+      "brief": "Keep the horizon low and dark, preserve the warm lights and an uncluttered sky.",
+      "rights": "Original generated artwork for this project. See assets/CREDITS.md.",
+      "source": "OpenAI ImageGen · imagined Portland skyline",
+      "file": "assets/night.png",
+      "sha256": "2ece7663d05da7b56efdd13e044da1f0546931e0b21e0366d3bd5c04be46581a"
+    }
+  },
+  "panels": [
+    {
+      "id": "bearing",
+      "scene": "bearing",
+      "focus": "nw",
+      "question": "Does the index read as a compass before the reveal?",
+      "sound": [
+        {
+          "at": "turn",
+          "cue": "Watch ratchet"
+        }
+      ],
+      "frames": [
+        {
+          "at": "start",
+          "focus": "needle",
+          "place": {
+            "scale": [
+              0,
+              34,
+              100,
+              24
+            ],
+            "needle": [
+              47,
+              22,
+              6,
+              11
+            ],
+            "nw": [
+              56,
+              55,
+              26,
+              26
+            ],
+            "west": [
+              13,
+              57,
+              15,
+              20
+            ]
+          }
+        },
+        {
+          "at": "lock",
+          "focus": "nw",
+          "place": {
+            "nw": [
+              37,
+              55,
+              26,
+              26
+            ],
+            "west": [
+              8,
+              58,
+              8,
+              15
+            ],
+            "north": [
+              84,
+              58,
+              8,
+              15
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "forecast",
+      "scene": "forecast",
+      "focus": "time",
+      "question": "Can you see what has been saved at phone width?",
+      "sound": [
+        {
+          "at": "tap",
+          "cue": "Clack and first bass note"
+        }
+      ],
+      "frames": [
+        {
+          "at": "start",
+          "focus": "time",
+          "place": {
+            "unit": {
+              "box": [
+                10,
+                16,
+                80,
+                68
+              ],
+              "layer": -3
+            },
+            "sky": {
+              "box": [
+                45,
+                18,
+                44,
+                64
+              ],
+              "layer": -2
+            },
+            "event": [
+              16,
+              26,
+              21,
+              6
+            ],
+            "time": [
+              15,
+              34,
+              29,
+              15
+            ],
+            "bearing": [
+              16,
+              51,
+              16,
+              6
+            ],
+            "length": [
+              34,
+              51,
+              8,
+              6
+            ],
+            "button": {
+              "box": [
+                16,
+                61,
+                23,
+                11
+              ],
+              "layer": -1
+            },
+            "action": [
+              19,
+              63,
+              18,
+              7
+            ],
+            "nw": [
+              65,
+              68,
+              5,
+              6
+            ],
+            "scale": [
+              50,
+              60,
+              34,
+              9
+            ],
+            "track": [
+              56,
+              28,
+              26,
+              24
+            ],
+            "point": [
+              79,
+              47,
+              3,
+              5
+            ]
+          }
+        },
+        {
+          "at": "tap",
+          "focus": "cursor",
+          "place": {
+            "cursor": {
+              "box": [
+                34,
+                68,
+                3,
+                6
+              ],
+              "layer": 4
+            }
+          }
+        },
+        {
+          "at": "set",
+          "focus": "result",
+          "place": {
+            "action": null,
+            "result": [
+              21,
+              63,
+              17,
+              7
+            ],
+            "check": [
+              17,
+              64,
+              3,
+              5
+            ],
+            "cursor": null
+          }
+        },
+        {
+          "at": "end",
+          "focus": "point",
+          "place": {
+            "event": null,
+            "time": null,
+            "button": null,
+            "bearing": null,
+            "length": null,
+            "unit": null,
+            "result": null,
+            "check": null,
+            "nw": null,
+            "scale": null,
+            "sky": {
+              "box": [
+                0,
+                0,
+                100,
+                100
+              ],
+              "layer": -2
+            },
+            "track": [
+              33,
+              29,
+              45,
+              34
+            ],
+            "point": [
+              76,
+              60,
+              3,
+              5
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "pass",
+      "scene": "pass",
+      "focus": "point",
+      "question": "Can you find the light when the drawing disappears?",
+      "sound": [
+        {
+          "at": "arrival",
+          "cue": "Strings rise"
+        }
+      ],
+      "frames": [
+        {
+          "at": "start",
+          "focus": "time",
+          "place": {
+            "sky": {
+              "box": [
+                0,
+                0,
+                100,
+                100
+              ],
+              "layer": -2
+            },
+            "guide": [
+              33,
+              29,
+              45,
+              34
+            ],
+            "point": [
+              76,
+              60,
+              3,
+              5
+            ],
+            "time": [
+              10,
+              26,
+              15,
+              7
+            ],
+            "look": [
+              10,
+              36,
+              49,
+              12
+            ]
+          }
+        },
+        {
+          "at": "sight",
+          "focus": "point",
+          "place": {
+            "time": null,
+            "guide": null,
+            "look": null,
+            "point": [
+              73,
+              54,
+              3,
+              5
+            ]
+          }
+        },
+        {
+          "at": "land",
+          "focus": "point",
+          "place": {
+            "point": {
+              "box": [
+                32,
+                30,
+                3,
+                5
+              ],
+              "bend": [
+                6,
+                -12
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "sign",
+      "scene": "sign",
+      "focus": "name",
+      "question": "Does the point read as part of the mark?",
+      "sound": [
+        {
+          "at": "signal",
+          "cue": "Piano resolves"
+        }
+      ],
+      "frames": [
+        {
+          "at": "start",
+          "focus": "point",
+          "place": {
+            "sky": {
+              "box": [
+                0,
+                0,
+                100,
+                100
+              ],
+              "layer": -2
+            },
+            "point": [
+              32,
+              30,
+              3,
+              5
+            ]
+          }
+        },
+        {
+          "at": "hold",
+          "focus": "name",
+          "place": {
+            "mark": [
+              25,
+              33,
+              10,
+              18
+            ],
+            "name": [
+              37,
+              32,
+              39,
+              20
+            ],
+            "call": [
+              37,
+              55,
+              30,
+              9
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

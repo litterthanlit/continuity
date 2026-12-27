@@ -85,7 +85,41 @@ Build locally with `docker build -t continuity .` (`--target toolchain` for the 
 
 ## Art direction and encoded review
 
-### Passage · Wave back
+### Direct a product launch
+
+Three [reference films](plugin/skills/product-launch/SKILL.md) set the creative standard.
+Follow a detail across tools in Hypher, prove cause and effect in one turn like
+[Tempo](projects/tempo/treatment.md), and check that sound adds meaning to an
+action that already reads muted like [Kora](projects/kora/treatment.md).
+
+On a new launch mark four beats with `"launch": "hook"`, `"action"`, `"result"`
+and `"payoff"` respectively. Run `ct direction <slug> --launch` before coding
+to see planned film times and challenge the opening. The [critic](plugin/skills/critique/SKILL.md)
+checks what viewers actually see. `ct review` extracts the frame before, at
+and after each predicted moment from the encoded video. A revise recommendation or missing launch
+evidence holds promotion and release even with high scores. Unmarked cuts keep
+the existing workflow.
+
+Try the [17.5-second Passage comparison cut](projects/passage-night/treatment.md).
+It keeps the same fictional flyover and invitation as the 30-second case
+study below. Look for the first readable confirmation at 4.45 seconds and
+follow the light from the preview into the sky. Both projects are independent.
+
+The [render report and contact sheet](projects/passage-night/.continuity/report.md)
+record two stillness warnings. Check the moving light against the fixed skyline.
+In the 1080p encode its center moves from x=949 at frame 686 to x=640 at frame
+804, where it becomes the mark. The whole-frame detector misses that small subject.
+
+```sh
+pnpm -s ct direction passage-night --launch
+pnpm -s ct board passage-night
+pnpm -s ct check passage-night --deep
+pnpm -s ct render passage-night --workers 2
+pnpm -s ct review passage-night
+pnpm -s ct critic passage-night
+```
+
+### Engineering case study · Passage · Wave back
 
 ![A light over the hills, the station, the app, a local pass, a reminder, the skyline, the view from orbit and the end card](docs/passage-study.jpg)
 

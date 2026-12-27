@@ -1,0 +1,302 @@
+{
+  "title": "Passage · The reminder",
+  "logline": "The forecast on your screen becomes the light you step outside to see.",
+  "theme": "litt-dark",
+  "register": "calm",
+  "format": {
+    "aspect": "16:9",
+    "fps": 60
+  },
+  "scenes": [
+    {
+      "id": "bearing",
+      "duration": 1.8,
+      "intent": "Turn until northwest locks beneath the index.",
+      "beats": [
+        {
+          "id": "turn",
+          "at": 0
+        },
+        {
+          "id": "lock",
+          "at": 1.2,
+          "launch": "hook",
+          "note": "The bearing lands on NW."
+        }
+      ],
+      "text": {
+        "west": "W",
+        "nw": "NW",
+        "north": "N"
+      },
+      "elements": [
+        {
+          "id": "scale",
+          "role": "decor"
+        },
+        {
+          "id": "needle",
+          "role": "decor"
+        },
+        {
+          "id": "west",
+          "role": "label"
+        },
+        {
+          "id": "nw",
+          "role": "headline"
+        },
+        {
+          "id": "north",
+          "role": "label"
+        },
+        {
+          "id": "dial",
+          "role": "decor"
+        }
+      ],
+      "motion": "The ticks decelerate beneath a single amber needle. Match it to the scale in the sky window."
+    },
+    {
+      "id": "forecast",
+      "duration": 4.9,
+      "intent": "Set a reminder for the next local ISS pass.",
+      "beats": [
+        {
+          "id": "reveal",
+          "at": 0
+        },
+        {
+          "id": "read",
+          "at": 0.65
+        },
+        {
+          "id": "tap",
+          "at": 2.6,
+          "launch": "action",
+          "note": "The pointer presses Remind me."
+        },
+        {
+          "id": "set",
+          "at": 2.65,
+          "launch": "result",
+          "note": "The time stays put and the button reads Reminder set."
+        },
+        {
+          "id": "open",
+          "at": 4.116667
+        }
+      ],
+      "text": {
+        "event": "ISS flyover",
+        "time": "9:42 PM",
+        "bearing": "Northwest",
+        "length": "4 min",
+        "action": "Remind me",
+        "result": "Reminder set",
+        "nw": "NW"
+      },
+      "elements": [
+        {
+          "id": "window",
+          "role": "decor"
+        },
+        {
+          "id": "unit",
+          "role": "decor"
+        },
+        {
+          "id": "sky",
+          "role": "media"
+        },
+        {
+          "id": "scale",
+          "role": "decor"
+        },
+        {
+          "id": "nw",
+          "role": "label"
+        },
+        {
+          "id": "point",
+          "role": "decor"
+        },
+        {
+          "id": "track",
+          "role": "decor"
+        },
+        {
+          "id": "event",
+          "role": "title"
+        },
+        {
+          "id": "time",
+          "role": "stat"
+        },
+        {
+          "id": "bearing",
+          "role": "label"
+        },
+        {
+          "id": "length",
+          "role": "label"
+        },
+        {
+          "id": "button",
+          "role": "ui"
+        },
+        {
+          "id": "action",
+          "role": "cta"
+        },
+        {
+          "id": "result",
+          "role": "cta"
+        },
+        {
+          "id": "before",
+          "role": "decor"
+        },
+        {
+          "id": "after",
+          "role": "decor"
+        },
+        {
+          "id": "cursor",
+          "role": "decor"
+        },
+        {
+          "id": "check",
+          "role": "decor"
+        },
+        {
+          "id": "info",
+          "role": "decor"
+        },
+        {
+          "id": "trim",
+          "role": "decor"
+        },
+        {
+          "id": "base",
+          "role": "decor"
+        }
+      ],
+      "motion": "Pull back to a single piece of glass. Land the pointer, compress the button, replace the label, then travel into the forecast."
+    },
+    {
+      "id": "pass",
+      "duration": 6.7,
+      "intent": "The reminder arrives and a real light traces the forecast path.",
+      "beats": [
+        {
+          "id": "arrival",
+          "at": 0
+        },
+        {
+          "id": "notice",
+          "at": 0.66
+        },
+        {
+          "id": "clear",
+          "at": 2.8
+        },
+        {
+          "id": "sight",
+          "at": 2.9,
+          "launch": "payoff",
+          "note": "The prompt clears and the point has the whole sky."
+        },
+        {
+          "id": "land",
+          "at": 6.36
+        }
+      ],
+      "text": {
+        "time": "9:42 PM",
+        "look": "Look northwest."
+      },
+      "elements": [
+        {
+          "id": "sky",
+          "role": "media"
+        },
+        {
+          "id": "time",
+          "role": "label"
+        },
+        {
+          "id": "look",
+          "role": "headline"
+        },
+        {
+          "id": "point",
+          "role": "decor"
+        },
+        {
+          "id": "guide",
+          "role": "decor"
+        },
+        {
+          "id": "notice",
+          "role": "decor"
+        },
+        {
+          "id": "halo",
+          "role": "decor"
+        }
+      ],
+      "motion": "The bell, time and bearing clear to leave a moving white point over the same city."
+    },
+    {
+      "id": "sign",
+      "duration": 4.1,
+      "intent": "Invite the viewer outside tonight.",
+      "beats": [
+        {
+          "id": "signal",
+          "at": 0
+        },
+        {
+          "id": "name",
+          "at": 0.76
+        },
+        {
+          "id": "hold",
+          "at": 1.4
+        }
+      ],
+      "text": {
+        "name": "Passage",
+        "call": "Look up tonight."
+      },
+      "elements": [
+        {
+          "id": "sky",
+          "role": "media"
+        },
+        {
+          "id": "name",
+          "role": "headline"
+        },
+        {
+          "id": "call",
+          "role": "cta"
+        },
+        {
+          "id": "mark",
+          "role": "logo"
+        },
+        {
+          "id": "point",
+          "role": "decor"
+        }
+      ],
+      "motion": "The point lands on the rising arc of the mark. Give the invitation one last breath."
+    }
+  ],
+  "music": {
+    "src": "assets/night.wav",
+    "beatGrid": false
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "profile": "material",
+  "reason": "Keep the compass, time, press and sky on one instrument. Let the forecast grow to fill the screen.",
+  "hook": "Find northwest.",
+  "action": "Set the reminder.",
+  "payoff": "Find the light in the exact place you were shown.",
+  "claims": [
+    {
+      "text": "9:42 PM",
+      "kind": "illustrative"
+    },
+    {
+      "text": "Northwest",
+      "kind": "illustrative"
+    },
+    {
+      "text": "4 min",
+      "kind": "illustrative"
+    }
+  ],
+  "productSha256": "d49ec7613401d3e142328916c876162e270aea03db37baaf0a99e019a3993d14"
+}

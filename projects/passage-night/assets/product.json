@@ -1,0 +1,109 @@
+{
+  "origin": "Passage · illustrative UI and imagery. See brief.md and assets/CREDITS.md.",
+  "brand": {
+    "name": "Passage",
+    "theme": "passage-midnight",
+    "type": "litt",
+    "colors": {
+      "canvas": "#080d19",
+      "fg": "#f4f2eb",
+      "accent": "#ff632d"
+    }
+  },
+  "bindings": [
+    {
+      "element": "bearing.west",
+      "kind": "ui",
+      "text": "W",
+      "source": "brief.md · fictional demonstration"
+    },
+    {
+      "element": "bearing.nw",
+      "kind": "illustrative",
+      "text": "NW",
+      "source": "brief.md · fictional demonstration"
+    },
+    {
+      "element": "bearing.north",
+      "kind": "ui",
+      "text": "N",
+      "source": "brief.md · fictional demonstration"
+    },
+    {
+      "element": "forecast.event",
+      "kind": "ui",
+      "text": "ISS flyover",
+      "source": "brief.md · fictional demonstration"
+    },
+    {
+      "element": "forecast.time",
+      "kind": "illustrative",
+      "text": "9:42 PM",
+      "source": "brief.md · fictional demonstration"
+    },
+    {
+      "element": "forecast.bearing",
+      "kind": "illustrative",
+      "text": "Northwest",
+      "source": "brief.md · fictional demonstration"
+    },
+    {
+      "element": "forecast.length",
+      "kind": "illustrative",
+      "text": "4 min",
+      "source": "brief.md · fictional demonstration"
+    },
+    {
+      "element": "forecast.action",
+      "kind": "cta",
+      "text": "Remind me",
+      "source": "brief.md · fictional demonstration"
+    },
+    {
+      "element": "forecast.result",
+      "kind": "cta",
+      "text": "Reminder set",
+      "source": "brief.md · fictional demonstration"
+    },
+    {
+      "element": "forecast.nw",
+      "kind": "illustrative",
+      "text": "NW",
+      "source": "brief.md · fictional demonstration"
+    },
+    {
+      "element": "pass.time",
+      "kind": "illustrative",
+      "text": "9:42 PM",
+      "source": "brief.md · fictional demonstration"
+    },
+    {
+      "element": "pass.look",
+      "kind": "ui",
+      "text": "Look northwest.",
+      "source": "brief.md · fictional demonstration"
+    },
+    {
+      "element": "sign.name",
+      "kind": "brand",
+      "text": "Passage",
+      "source": "brief.md · fictional demonstration"
+    },
+    {
+      "element": "sign.call",
+      "kind": "cta",
+      "text": "Look up tonight.",
+      "source": "brief.md · fictional demonstration"
+    }
+  ],
+  "assets": [
+    {
+      "file": "assets/night.png",
+      "sha256": "2ece7663d05da7b56efdd13e044da1f0546931e0b21e0366d3bd5c04be46581a"
+    },
+    {
+      "file": "assets/night.wav",
+      "sha256": "1dd41e037446c3275833b45d45458538b7db38be6bfb70b63fbb92dc4231f95c"
+    }
+  ]
+}
