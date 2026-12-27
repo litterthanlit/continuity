@@ -10,9 +10,10 @@
  */
 import { randomInt } from "node:crypto";
 import { spawnSync } from "node:child_process";
-import { appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve, sep } from "node:path";
 import { UsageError } from "../src/cli/lib/args.js";
+import { verifyPrivateFile } from "../src/cli/lib/private-files.js";
 import { digest } from "../src/cli/lib/review.js";
 
 export type Choice = "A" | "B" | "tie" | "neither";
@@ -257,7 +258,10 @@ export function compare(dirs: Dirs, a: string, b?: string, pack: Packer = strip)
 function loadComparison(dirs: Dirs, id: string): Comparison {
   const file = join(dirs.results, `${id}.json`);
   if (!/^cmp-\d+$/.test(id ?? "") || !existsSync(file)) throw new UsageError(`"${id ?? ""}" is not a comparison in ${dirs.results}`);
-  return JSON.parse(readFileSync(file, "utf8")) as Comparison;
+  const c = JSON.parse(readFileSync(file, "utf8")) as Comparison;
+  if (c?.id !== id || !Array.isArray(c.pairs) || c.pairs.some((p, i) => p?.id !== `p${i + 1}`))
+    throw new UsageError("Invalid comparison or pair ids");
+  return c;
 }
 
 function parsePick(text: string, file: string): StoredPick {
@@ -287,9 +291,10 @@ function checkedPack(dirs: Dirs, cmp: string, p: Pair, pass: 1 | 2) {
   const dir = passDir(dirs, cmp, p.id, pass);
   const files = { A: join(dir, "A.mp4"), B: join(dir, "B.mp4") };
   if (p.missing || !existsSync(keyFile(dirs, cmp, p.id)) || !existsSync(files.A) || !existsSync(files.B)) {
-    throw new Error(`no pack for ${p.id} (${p.brief}) pass ${pass}`);
+    throw new Error(`no pack for ${p.id} pass ${pass}`);
   }
   const key = JSON.parse(readFileSync(keyFile(dirs, cmp, p.id), "utf8")) as Key;
+  if (key?.first !== "left" && key?.first !== "right") throw new Error("Invalid screening key");
   for (const letter of ["A", "B"] as const) {
     if (digest(files[letter]) !== key.digests[pass][letter]) throw new Error(`${files[letter]} has changed since it was packed: nothing recorded`);
   }
@@ -308,8 +313,35 @@ export function screening(dirs: Dirs, cmp: string, pass: number) {
   return pairs;
 }
 
+/** A private snapshot for the confirmation prompt. Never send these digests to the viewer. */
+export function screeningStatus(dirs: Dirs, cmp: string, pass: 1 | 2) {
+  const pairs = screening(dirs, cmp, pass);
+  return {
+    comparison: digest(join(dirs.results, `${cmp}.json`)),
+    pairs: pairs.map(({ id }) => ({
+      id,
+      key: digest(keyFile(dirs, cmp, id)),
+      recorded: existsSync(join(privatePicks(dirs, cmp), `${id}-${pass}.json`)),
+    })),
+  };
+}
+
+function privateTarget(dirs: Dirs, file: string) {
+  const root = resolve(dirs.out);
+  for (let dir = dirname(resolve(file)); ; dir = dirname(dir)) {
+    const info = lstatSync(dir, { throwIfNoEntry: false });
+    if (info && !info.isDirectory()) throw new Error("Private judging needs an unlinked directory");
+    if (dir === root) break;
+    if (dirname(dir) === dir) throw new Error("Private judging needs a path inside the output directory");
+  }
+  mkdirSync(dirname(file), { recursive: true, mode: 0o700 });
+  const old = lstatSync(file, { throwIfNoEntry: false });
+  if (old && (!old.isFile() || old.nlink !== 1)) throw new Error("Private judging needs regular files without other links");
+  verifyPrivateFile(file);
+}
+
 /** Store one pick. It is final, and nothing about the answer comes back. */
-export function judge(dirs: Dirs, cmp: string, pair: string, pass: number, pick: string, note?: string): { notes?: string } {
+export function judge(dirs: Dirs, cmp: string, pair: string, pass: number, pick: string, note?: string, recall?: string): { notes?: string } {
   const c = loadComparison(dirs, cmp);
   const p = c.pairs.find((x) => x.id === pair);
   if (!p) throw new UsageError(`unknown pair "${pair ?? ""}" in ${cmp}: ${c.pairs.map((x) => x.id).join(", ")}`);
@@ -321,19 +353,25 @@ export function judge(dirs: Dirs, cmp: string, pair: string, pass: number, pick:
   const aSide = pass === 1 ? key.first : key.first === "left" ? "right" : "left";
   const outcome: Outcome = choice === "A" ? aSide : choice === "B" ? (aSide === "left" ? "right" : "left") : choice;
   const at = new Date().toISOString();
-  mkdirSync(privatePicks(dirs, cmp), { recursive: true });
+  const file = join(privatePicks(dirs, cmp), `${p.id}-${pass}.json`);
+  privateTarget(dirs, file);
+  const notes = note || recall !== undefined ? notesFile(dirs, cmp) : undefined;
+  if (notes) privateTarget(dirs, notes);
   try {
     const stored: StoredPick = { comparison: cmp, pair: p.id, pass, choice, outcome, at };
-    writeFileSync(join(privatePicks(dirs, cmp), `${p.id}-${pass}.json`), JSON.stringify(stored) + "\n", { flag: "wx" });
+    writeFileSync(file, JSON.stringify(stored) + "\n", { flag: "wx", mode: 0o600 });
   } catch (e) {
     if ((e as NodeJS.ErrnoException).code !== "EEXIST") throw e;
     throw new Error(`${p.id} pass ${pass} already has a pick, and a pick is final`);
   }
-  if (!note) return {};
+  if (!notes) return {};
   // Outside the pack, which gets shared, and outside results: the repository is public.
-  const notes = notesFile(dirs, cmp);
-  mkdirSync(dirname(notes), { recursive: true });
-  appendFileSync(notes, JSON.stringify({ pair: p.id, pass, note, at }) + "\n");
+  const line = JSON.stringify({ pair: p.id, pass, note, recall, at }).replace(/\u2028/g, "\\u2028").replace(/\u2029/g, "\\u2029");
+  try {
+    appendFileSync(notes, line + "\n", { mode: 0o600 });
+  } catch {
+    throw new Error("Pick recorded. The private notes could not be saved. Keep the original words separately.");
+  }
   return { notes };
 }
 

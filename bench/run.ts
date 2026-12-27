@@ -4,6 +4,7 @@
  *   pnpm bench list                         # briefs
  *   pnpm bench study                        # three authored pairs, no model calls
  *   pnpm bench screen <cmp> --pass 1        # offline blind screening of a single pass
+ *   pnpm bench intake <cmp> --file <path> [--pair p1]  # preview or confirm a single answer
  *   pnpm bench run [brief…] [--model m]     # run /make-video headlessly per brief
  *   pnpm bench summary <runId>              # table of a run's results
  *   pnpm bench compare <runA> <runB>        # blind packs, one pair per brief and trial
@@ -28,6 +29,7 @@ import { digest, editorialHash } from "../src/cli/lib/review.js";
 import { iterationDir, readState } from "../src/cli/lib/store.js";
 import { launchReady, launchSnapshot } from "../src/cli/lib/launch.js";
 import { writeScreening } from "./screen.js";
+import { intake } from "./intake.js";
 import { study } from "./study.js";
 import { claudeArgs, compare, judge, loadRun, tallyComparison, unrecognisedSame, type Dirs } from "./judge.js";
 
@@ -84,7 +86,7 @@ function runBrief(brief: string, runId: string, trial: number, claudeVersion: st
   const engine = ["src", "bin", "plugin", "templates", "tests", "bench", "scripts", ".claude"].flatMap((d) => [`Edit(${d}/**)`, `Write(${d}/**)`]);
   const args = claudeArgs(prompt, allow, engine, model);
   const t0 = Date.now();
-  const env = { ...process.env, CLAUDE_CODE_DISABLE_AUTO_MEMORY: "1" };
+  const env = { ...process.env, CT_MEMORY: "off", CLAUDE_CODE_DISABLE_AUTO_MEMORY: "1" };
   const r = spawnSync("claude", args, { cwd: ROOT, env, encoding: "utf8", timeout: 3 * 60 * 60_000, maxBuffer: 64 * 1024 * 1024 });
   const wallSeconds = Math.round((Date.now() - t0) / 1000);
   let meta: { total_cost_usd?: number; num_turns?: number; is_error?: boolean; result?: string } = {};
@@ -156,11 +158,12 @@ const COMMANDS: Record<string, Pick<Command, "flags" | "positionals">> = {
   summary: { flags: {}, positionals: 1 },
   compare: { flags: { self: "boolean" }, positionals: 2 },
   screen: { flags: { pass: "number" }, positionals: 1 },
+  intake: { flags: { file: "string", pair: "string" }, positionals: 1 },
   judge: { flags: { pass: "number", pick: "string", note: "string" }, positionals: 2 },
   tally: { flags: { reveal: "boolean" }, positionals: 1 },
 };
 
-function main() {
+async function main() {
   const [cmd = "list", ...rest] = process.argv.slice(2);
   if (!Object.hasOwn(COMMANDS, cmd)) throw new UsageError(`unknown command ${cmd}`);
   const args = parseArgs(rest, COMMANDS[cmd].flags);
@@ -219,6 +222,11 @@ function main() {
     emitResult({ file });
     return;
   }
+  if (cmd === "intake") {
+    const file = flagStr(args, "file");
+    if (!args._[0] || !file) throw new UsageError("intake <cmp> --file <path> [--pair p1]");
+    return intake(DIRS, args._[0], file, flagStr(args, "pair"));
+  }
   if (cmd === "judge") {
     const [id, pair] = args._;
     const { notes } = judge(DIRS, id, pair, flagNum(args, "pass") ?? NaN, flagStr(args, "pick") ?? "", flagStr(args, "note"));
@@ -233,7 +241,7 @@ function main() {
 }
 
 try {
-  main();
+  await main();
 } catch (e) {
   console.error((e as Error).message);
   process.exitCode = e instanceof UsageError ? 2 : 1;

@@ -39,8 +39,8 @@ unsaved notes. Saving that file never records a verdict.
 1. Keep the printed comparison ID and the private `out/judge-keys` directory.
 2. Use `pnpm bench screen <cmp> --pass 2` for the reverse pass, ideally in a
    later session. Each page contains only one order, with the original video
-   and audio streams. Keep exports outside Git. Only record explicitly chosen
-   answers for the matching comparison, pair and pass with `bench judge` below.
+   and audio streams. Keep exports outside Git. Use the private intake below
+   for exported answers, or `bench judge` for a choice given directly.
 3. Use `pnpm bench tally <cmp>` for progress. Revealing publishes the choices to
    the results folder and closes voting. Wait until judging is complete.
 
@@ -57,6 +57,29 @@ Audio streams matched within each pair. The motion check found no jolts.
 Both Voie cuts hold the end card for about two seconds. One Tinta cut had
 54% active frames, just below the 55% guideline. Keep those observations
 separate from the viewer's choice. Judging and release approval remain open.
+
+### Record a viewer's exported choice
+
+Use the original JSON from **Save my notes** on the machine holding the
+comparison and private key. The first command checks the comparison, every
+pair and both video files for the saved pass. It prints only which pairs have
+a choice ready, which remain unanswered and which have already been recorded.
+
+```bash
+pnpm bench intake <cmp> --file <path>
+pnpm bench intake <cmp> --file <path> --pair p1
+```
+
+Run the second command in a private terminal. Check the pass, pair, choice,
+recall and reason against what the viewer gave you. Type the displayed
+confirmation only for their intended vote. A confirmed pick is final for
+that pair and pass. Repeat for each desired pair. Changing the export, key
+or video during confirmation cancels the save.
+
+The viewer's exact recall and reason stay in `out/judge-notes/<cmp>.jsonl`.
+The terminal checks operator intent only. It cannot authenticate the viewer.
+Keep the original export private. A vote never authorizes reuse as a creative
+preference and never approves a film for release.
 
 ## Across harness versions (blind pairs)
 
