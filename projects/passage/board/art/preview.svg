@@ -3,5 +3,12 @@
   <path fill="#5c566b" d="M0 318L135 230 225 292 317 259 492 301 599 202 800 292V450H0Z"/>
   <path fill="#283344" d="M0 333L129 284 286 334 422 282 535 335 654 250 800 333V450H0Z"/>
   <path fill="#090d18" d="M0 393h124v-66h34v23h14v-41h24v30h44v-15h100v35h78v-83h24v35h46v-19h39v62h43v-42h89v62h75v-37h66v113H0Z"/>
-  <path stroke="#ff9d45" stroke-width="4" stroke-dasharray="4 10 5 5 6 28" d="M0 410H800M194 363H612M298 385H718"/>
+  <path stroke="#ff9d45" stroke-width="4" stroke-dasharray="4 10 5 5 6 28" d="M194 363H612M298 385H718"/>
+  <path fill="#172334" d="M0 397H800V450H0z"/>
+  <g stroke="#0a0c15" fill="none">
+    <path d="M48 417V277H61V417M304 417V277H317V417M0 376H407" stroke-width="7"/>
+    <path d="M0 326L54 284Q175 391 311 284L407 376M54 284V376M311 284V376" stroke-width="4"/>
+    <path d="M93 316V376M137 332V376M180 337V376M223 333V376M268 315V376" stroke-width="2"/>
+  </g>
+  <path stroke="#ffac59" stroke-width="3" stroke-dasharray="4 13" d="M0 379H407M133 413H429M470 426H763"/>
 </svg>

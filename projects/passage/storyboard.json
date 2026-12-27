@@ -44,6 +44,10 @@
           "role": "headline"
         },
         {
+          "id": "trail",
+          "role": "decor"
+        },
+        {
           "id": "glint",
           "role": "decor"
         }
@@ -113,6 +117,10 @@
         {
           "id": "job",
           "role": "body"
+        },
+        {
+          "id": "eclipse",
+          "role": "decor"
         },
         {
           "id": "mark",

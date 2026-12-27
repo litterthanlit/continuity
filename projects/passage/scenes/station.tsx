@@ -19,7 +19,7 @@ export default scene({
           left: 145,
           width: 695,
           fontSize: 166,
-          letterSpacing: "-.073em",
+          letterSpacing: "-.055em",
           fontWeight: 500,
           lineHeight: 1,
         }}

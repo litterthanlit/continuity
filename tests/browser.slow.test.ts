@@ -45,6 +45,12 @@ d("seeded layout defects (projects/_defects-layout)", () => {
     }
     // Text over a moving field: the contrast audit samples the rendered frame, canvas included (0011)
     expect(found.some((f) => f.rule === "contrast_aa_failure" && f.element?.endsWith("over-field"))).toBe(true);
+    // Both the normalized <Path> and a raw path inheriting its dash style work.
+    const strokes = probe.filter(f => f.rule === "draw-stroke");
+    expect(strokes.map(f => f.element).sort()).toEqual([
+      "layout.no-dash", "layout.no-gaps", "layout.no-length", "layout.no-stroke", "layout.transparent",
+    ]);
+    expect(strokes.every(f => f.scene === "layout" && f.severity === "warning")).toBe(true);
   });
 });
 

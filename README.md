@@ -91,8 +91,8 @@ Build locally with `docker build -t continuity .` (`--target toolchain` for the 
 
 [Passage](projects/passage/treatment.md) is a 30-second launch for a fictional
 skywatching app. Follow one point of light from an illustrated night sky through
-the product and back into orbit. The checkout includes the drawings, two pilot
-treatments, eight editable scenes, an original score and a time-lapse made from
+the product and back into orbit. The checkout includes 25 storyboard drawings,
+two pilot treatments, eight editable scenes, an original score and a time-lapse made from
 [150 photographs taken aboard the station](projects/passage/assets/CREDITS.md).
 
 Replay the drawings and compare the dial treatments before rendering the film.
@@ -102,7 +102,15 @@ pnpm -s ct animatic passage --drawn
 pnpm -s ct direction passage --scene orbit --a material --b cinematic --at 1.5
 pnpm -s ct check passage --deep
 pnpm -s ct render passage --resolution 4k --workers 2
+pnpm -s ct review passage --at 9.98,15.98,17.05,18.42,26.9
 ```
+
+Use the digest printed by the first command with
+`pnpm -s ct board-compare passage --animatic <digest>`. Open the resulting HTML
+file and choose **Compare**. Step from frame 599 to 600 to see the logo become
+the dial. At frame 1023 the button switches from “Remind me” to “Reminder set”.
+See the [render report](projects/passage/.continuity/report.md) for measured
+results and remaining review steps.
 
 ### Industrial study · Tempo T–01
 
@@ -427,7 +435,7 @@ Check those before sharing. Private review notes stay local. The command accepts
 the current master cut and shape, including a reviewed draft. If the board changed,
 make a fresh drawing study. For campaign variants use their own review players.
 Use the original encode for playback sign-off. MCP exposes the same export as
-`board_compare` with `slug` and `animatic`.
+`board_compare` with `slug`, `animatic` and optional `format` (`mp4` or `webm`).
 
 Revisit earlier evidence with `ct board my-video --snapshot <board-digest>` or `ct animatic my-video --snapshot <animatic-digest>`. Capture the owner's exact words using `ct feedback my-video --board <board-digest> --panel <id> --file -` or `ct feedback my-video --animatic <animatic-digest> --at 2.5 --file -`. These notes do not change approvals.
 

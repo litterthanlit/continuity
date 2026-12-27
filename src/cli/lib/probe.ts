@@ -272,6 +272,37 @@ export async function probeProject(build: BuildResult, opts: { scene?: string; d
         findings.push({ source: "probe", rule: "font-not-loaded", severity: "error", message: `font "${f}" is used but not loaded — text will render in a fallback face`, suggestion: "use a theme font family (font-display/font-sans/font-mono)" });
       }
 
+      // draw animates stroke-dashoffset from 1 to 0. A plain path can
+      // accept that style and still show the entire stroke on every frame.
+      const strokes = [...new Set(build.timeline!.scenes
+        .filter(s => !win || s.scene === win.scene)
+        .flatMap(s => s.tweens.filter(t => t.props.draw).map(t => t.target)))];
+      if (strokes.length) {
+        const issues = await page.evaluate((ids: string[]) => {
+          const out: { id: string; reason: string }[] = [];
+          for (const el of document.querySelectorAll<SVGGeometryElement>("[data-ct]")) {
+            const id = el.getAttribute("data-ct")!;
+            if (!ids.includes(id) || !(el instanceof SVGGeometryElement)) continue;
+            const style = getComputedStyle(el);
+            // Odd lists repeat once, so every value in them also serves as a gap.
+            const dashes = style.strokeDasharray.split(/[,\s]+/);
+            const hasGap = dashes.some((d, i) => (dashes.length % 2 || i % 2) && parseFloat(d) > 0);
+            if (style.stroke === "none" || parseFloat(style.strokeWidth) === 0 || parseFloat(style.strokeOpacity) === 0)
+              out.push({ id, reason: "has no visible stroke" });
+            else if (!hasGap)
+              out.push({ id, reason: "has no gaps in its dash pattern, so changing the dash offset has no effect" });
+            else if (el.pathLength.baseVal !== 1)
+              out.push({ id, reason: "does not scale its path length to the 0–1 reveal" });
+          }
+          return out;
+        }, strokes);
+        for (const { id, reason } of issues) findings.push({
+          source: "probe", rule: "draw-stroke", severity: "warning", scene: id.split(".")[0], element: id,
+          message: `draw target "${id}" ${reason}`,
+          suggestion: 'Use <Path> or a visible SVG stroke with pathLength="1" and stroke-dasharray="1".',
+        });
+      }
+
       await page.evaluate(FACE_SCRIPT);
       const counters = [...new Set(build.timeline!.scenes.flatMap((s) => s.tweens.filter((t) => t.props.counter).map((t) => t.target)))].filter(
         (id) => !win || id.startsWith(`${win.scene}.`),

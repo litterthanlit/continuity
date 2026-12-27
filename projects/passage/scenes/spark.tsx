@@ -17,7 +17,15 @@ export default scene({
             <stop offset="1" stop-color={paper} stop-opacity=".6" />
           </linearGradient>
         </defs>
-        <path data-ct={ctId("trail")} fill="none" stroke="url(#pass-track)" stroke-width="2.9" d="M154 358Q952 -95 1454 465" />
+        <path
+          data-ct={ctId("trail")}
+          pathLength="1"
+          stroke-dasharray="1"
+          fill="none"
+          stroke="url(#pass-track)"
+          stroke-width="2.9"
+          d="M154 358Q952 -94.5 1454 465"
+        />
       </svg>
       <div style={{ position: "absolute", left: 157, top: 333, letterSpacing: "-.076em", lineHeight: 1.04, fontWeight: 500 }}>
         <El ct="that" style={{ fontSize: 201 }}>
@@ -41,7 +49,13 @@ export default scene({
       ease: "linear",
       allow: ["ease-linear"],
     });
-    m.tween("trail", { draw: [0, 0.96] }, { at: 0.13, duration: 3.85, ease: "linear" });
+    // The light follows the quadratic's parameter. SVG dashes advance by distance.
+    // This curve fits the accumulated length of that same arc over the four seconds.
+    m.tween("trail", { draw: [0, 1] }, {
+      at: 0,
+      duration: 4,
+      ease: { type: "bezier", p: [0.36166, 0.46325, 0.66250, 0.64537] },
+    });
     m.tween("trail", { opacity: [1, 0] }, { at: 3.2, duration: 0.64, ease: "inOut" });
     m.tween("rays", { rotate: [-27, 50] }, { at: 0, duration: 3.85, ease: "linear" });
     m.tween("glint", { scale: [0.44, 0.95] }, { at: 0, duration: 3.45, ease: "inOut" });

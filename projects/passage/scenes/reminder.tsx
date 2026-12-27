@@ -1,4 +1,4 @@
-import { Cursor, El, Stage, ctId, scene } from "continuity";
+import { Cursor, El, Path, Stage, ctId, scene } from "continuity";
 import { center, fire, ink, paper } from "../lib/instruments.js";
 import { night } from "../lib/sky.js";
 import { BearingWindow, Forecast } from "../lib/forecast.js";
@@ -71,19 +71,7 @@ export default scene({
             <El ct="action">{text.action}</El>
           </El>
           <El ct="after" style={row}>
-            <svg
-              width={76}
-              height={78}
-              viewBox="0 0 80 80"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="9"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              data-layout-ignore
-            >
-              <path data-ct={ctId("check")} d="M10 41L32 62L69 18" />
-            </svg>
+            <Path ct="check" viewBox="0 0 80 80" width={76} height={78} d="M10 41L32 62L69 18" stroke="currentColor" strokeWidth={9} />
             <El ct="result">{text.result}</El>
           </El>
         </El>
@@ -126,9 +114,11 @@ export default scene({
     m.click("cursor", { at: "tap" });
     m.tween("button", { scale: [1, 0.94] }, { at: 0.96, duration: 0.1, ease: "out" });
     m.tween("button", { scale: [0.94, 1] }, { at: 1.06, duration: 0.35, ease: "expressive" });
-    m.tween("before", { opacity: [1, 0], y: [0, -17] }, { at: 0.97, duration: 0.085, ease: "inOut" });
-    m.tween("after", { opacity: [0, 1], y: [20, 0] }, { at: 1.055, duration: 0.125, ease: "out" });
-    m.tween("check", { draw: [0, 1] }, { at: 1.07, duration: 0.25, ease: "out" });
+    // Exchange both labels at maximum compression. Every frame has one readable state.
+    const confirm = { at: 1.05, duration: 0 };
+    m.tween("before", { opacity: [1, 0] }, confirm);
+    m.tween("after", { opacity: [0, 1] }, confirm);
+    m.tween("check", { draw: [0, 1] }, { at: 1.05, duration: 0.25, ease: "out" });
     m.tween("cursor", { opacity: [1, 0], x: [-139, -86], y: [-101, -42] }, { at: 1.24, duration: 0.35, ease: "inOut" });
   },
 });

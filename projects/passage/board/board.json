@@ -4,6 +4,7 @@
     "spark.glint": "spark.svg",
     "station.craft": "craft.svg",
     "meet.mark": "mark.svg",
+    "meet.eclipse": "eclipse.svg",
     "orbit.dial": "dial.svg",
     "orbit.compass": "point.svg",
     "orbit.clock": "clock.svg",
@@ -45,11 +46,11 @@
     },
     "orbit.dial": {
       "kind": "ui",
-      "brief": "Keep the clock upright and ahead of the instruments. The orange stroke traces a pass around the printed scale.",
+      "brief": "Keep the clock upright and ahead of the instruments. The orange stroke traces a pass around the printed scale. Show four minutes on a separate timer with one hand.",
       "source": "Original Passage artwork",
       "rights": "Original vector work for the project",
       "file": "lib/instruments.tsx",
-      "sha256": "41299ccdaaaa46e47b7cc14eb84f1fb394cae29a152a0af059854972ee12be1a"
+      "sha256": "8a13b073188f49d4fb82cfaa103087f5eb389a82de88f0a7afe98a5abb020469"
     },
     "sky.city": {
       "kind": "illustration",
@@ -189,24 +190,40 @@
           "focus": "mark"
         },
         {
-          "at": 0.55,
+          "at": 0.8,
           "focus": "mark",
           "place": {
             "mark": {
               "box": [18, 33, 19, 34],
               "bend": [0, -4]
-            }
+            },
+            "name": [38, 32, 45, 22],
+            "job": [39, 58, 47, 9]
           }
         },
         {
-          "at": 0.8,
+          "at": 2.45,
           "place": {
-            "name": [38, 32, 45, 22],
-            "job": [39, 58, 47, 9]
+            "mark": [17.6, 33, 19, 34]
           },
           "focus": "name"
+        },
+        {
+          "at": "end",
+          "focus": "eclipse",
+          "place": {
+            "name": null,
+            "job": null,
+            "mark": null,
+            "eclipse": [27, 9, 46, 82]
+          }
         }
-      ]
+      ],
+      "camera": {
+        "move": "push",
+        "to": "eclipse",
+        "why": "Carry the orbiting point to the orange end of the dial track. Keep it fixed across the cut."
+      }
     },
     {
       "id": "orbit",
@@ -217,11 +234,11 @@
           "at": "start",
           "place": {
             "dial": {
-              "box": [29, 13, 42, 74],
+              "box": [27, 9, 46, 82],
               "layer": 3
             },
             "compass": {
-              "box": [44, 78, 11, 20],
+              "box": [44, 63, 11, 20],
               "layer": -1
             },
             "clock": {
@@ -405,7 +422,7 @@
               "layer": -2
             },
             "glint": [5, 30, 6, 11],
-            "look": [19, 31, 65, 16]
+            "look": [19, 26, 65, 16]
           },
           "focus": "look"
         },

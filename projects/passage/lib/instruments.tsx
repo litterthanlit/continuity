@@ -36,9 +36,11 @@ export function Instrument({ kind }: { kind: string }) {
       )}
       {kind === "clock" && (
         <g stroke-linecap="round">
-          <path d="M0 -47V0L33 18" stroke-width="8" />
-          <circle r="6" fill={ink} />
-          <path d="M-7 12L29 -50" stroke={fire} stroke-width="4" />
+          {/* Four minutes span four of the sixty divisions. The main dial gives the time of day. */}
+          <path d="M0 -67A67 67 0 0 1 27.25 -61.21" stroke={fire} stroke-width="11" />
+          <path d="M0 -84V-57" stroke-width="6" />
+          <path transform="rotate(24)" d="M0 16V-43" stroke={fire} stroke-width="8" />
+          <circle r="7" fill={ink} />
         </g>
       )}
       {kind === "angle" && (
